@@ -184,8 +184,8 @@ vec4 goldenLanding(vec3 p,float t){
     float frayed=mix(1.,smoothstep(.31,.69,n.g+.22*fold),smoothstep(13.,32.,local));
     float skin=live*((sheet*(.24+1.02*lamina)+line*.47)*frayed*fade(25.,43.,local)+face);
     // A material highlight runs up each edge. The dying column becomes separate glowing strands.
-    vec3 metal=mix(vec3(.85,.24,.021),vec3(1.,.78,.12),lamina);
-    metal=mix(metal,ivory,sat(.89*line+.82*sheet*lamina+.26*roll*face));
+    vec3 metal=mix(vec3(1.,.52,.028),vec3(1.24,1.09,.08),lamina);
+    metal=mix(metal,ivory,sat(.88*line+.57*sheet*lamina+.22*roll*face));
     vec2 pilot=xy-vec2(.13*sin(.12*adv),.10*cos(.10*adv));
     float pilotHeight=max(0.,t)*14.7;
     float tip=fade(pilotHeight-3.,pilotHeight+.15,h);
@@ -202,7 +202,7 @@ vec4 goldenLanding(vec3 p,float t){
     float hot=skin+lead+inner*1.52+sail*.84+flare;
     vec3 flame=mix(vec3(1.,.42,.04),vec3(1.10,1.,.36),roll);
     return vec4((metal*skin+ivory*(lead+inner*1.52)+panel*sail*.84+flame*flare)/max(.0001,hot),
-                hot*smoothstep(-.82,-.28,base)*fade(99.,105.,h)*fade(47.,53.,t));
+                1.28*hot*smoothstep(-.82,-.28,base)*fade(99.,105.,h)*fade(47.,53.,t));
 }
 // Both surfaces of the pressure ribbon have depth: the far side disappears behind the shaft.
 void plumeCrests(vec3 eye,vec3 dir,float nearT,float farT,float t,
@@ -228,7 +228,8 @@ void plumeCrests(vec3 eye,vec3 dir,float nearT,float farT,float t,
             float centre=1.15+2.4*k+age*(.84+.17*k)+(.42+.20*age)*bend;
             float whip=.5+.5*sin(2.*a+phase+.76*sin(3.*a-.18*age));
             vec3 paint=flow(vec3(radial*13.,(eye.z+dir.z*z-centre)*1.8),age*.53);
-            float whipEdge=.65+.30*sin(7.*a+phase+1.7*paint.g)+.29*paint.b;
+            float barb=sin(13.*a+phase-age*.40+paint.g*4.);
+            float whipEdge=.55+.26*sin(7.*a+phase+1.7*paint.g)+.28*paint.b+.24*barb*barb*barb;
             float width=(.65+1.60*whip)*whipEdge*(1.+.17*k)*(.32+.68*sin(3.14159*u));
             float across=(eye.z+dir.z*z-centre)/max(width,.10);
             if(abs(across)>1.)continue;
@@ -237,8 +238,8 @@ void plumeCrests(vec3 eye,vec3 dir,float nearT,float farT,float t,
             float shear=sin(across*14.+paint.b*4.9+6.*a);
             float alpha=smoothstep(0.,1.20,age)*fade(.57,1.,u)*fade(.57+.16*shear,1.,abs(across))*holes;
             if(alpha<.005)continue;
-            vec3 tint=mix(vec3(1.,.60,.095),vec3(1.,.995,.81),
-                          sat(.39+.48*whip+.64*abs(across)+.26*shear));
+            vec3 tint=mix(vec3(1.,.80,.028),vec3(1.18,1.15,.89),
+                          sat(.26+.52*whip+.64*abs(across)+.13*shear));
             vec4 surface=vec4(tint,alpha);
             if(frontZ<0. || z<frontZ){backZ=frontZ;back=front;frontZ=z;front=surface;}
             else if(backZ<0. || z<backZ){backZ=z;back=surface;}
@@ -358,15 +359,15 @@ vec4 blackLanding(vec3 p,vec3 ray,float t){
         float radial=length(xy), gesture=sin(3.*a+.077*(y-8.*t)+2.65*(n.b-.51));
         float rim=.89+.19*gesture;
         float band=exp(-sq((radial-rim)/.15)), torn=smoothstep(-.42,.40,gesture);
-        jet=(fade(.41,.92,radial)*.62+band*(.21+.98*torn))*
+        jet=(fade(.43,1.,radial)*1.38+band*(.32+.68*torn))*
             smoothstep(10.18,11.31,local)*fade(25.,42.,local);
         float splitJet=abs(abs(xy.x+.19*sin(.087*(y-6.*t)))-(.29+.14*n.r));
         float slit=exp(-8.*splitJet)*fade(.26,.82,abs(xy.y));
         float vein=sin(3.*a+.059*y-1.18*local+1.47*(n.g-.5));
         float negativeSpace=smoothstep(.49,.72,vein)*fade(.80,1.31,radial);
-        erupt=mix(vec3(.19,.006,.22),red,.65+.35*torn);
+        erupt=mix(vec3(.26,.004,.18),vec3(1.22,.014,.11),.67+.33*torn);
         float white=smoothstep(.66,.93,band*torn+.27*max(-vein,0.));
-        erupt=mix(erupt,vec3(1.,.95,.995),sat(slit*2.12+.94*white));
+        erupt=mix(erupt,vec3(1.,.95,.995),sat(slit*1.62+.21*white));
         erupt=mix(erupt,vec3(.085,.005,.098),negativeSpace*.95);
     }
     vec4 wings=vec4(0.);
@@ -385,12 +386,29 @@ vec4 tail(vec3 p,float t,bool dark){
     float haze=exp(-sq((r-rim)/(2.7+adv*.082))-
                     sq((h-(.65+4.2*n.g+adv*.14))/(2.2+adv*.072)));
     float embers=smoothstep(.55,.86,n.b+.14*sin(r*1.4+h*.72-t*.27));
-    float pressure=exp(-sq((r-(.8+t*1.92))/(.85+t*.065)))*exp(-sq((h-1.25)/1.9))*fade(2.,15.,t);
+    float roll=smoothstep(.27,.71,n.g+.12*sin(r*.74-h*.62));
+    float pressure=exp(-sq((r-(.8+t*1.92+2.75*(n.r-.5)))/(.85+t*.065)))
+                  *exp(-sq((h-.68-1.3*roll)/(.63+1.14*roll)))*fade(2.,15.,t)*(.19+.81*roll);
     float fog=born*haze*(.16+.56*n.g)*fade(32.,52.8,t)*smoothstep(-1.,.4,h);
     vec3 col=dark?mix(vec3(.13,.056,.17),vec3(.77,.13,.29),embers):
                    mix(vec3(.39,.23,.089),vec3(1.,.66,.19),embers);
     col=mix(col,dark?pink:ivory,sat(pressure));
-    return vec4(col,fog*(dark?.26:.16)+pressure*.65);
+    float veil=fog*(dark?.21:.14)+pressure*.47;
+    // The binding pulse is followed by a second blast as the crater opens.
+    // Lift the ash from the rim in irregular crests; leave the jet itself clear.
+    if(dark && t>11.4 && t<21. && r>6. && h<6.){
+        float after=t-11.4-.098*r;
+        float lag=after+.81*(n.b-.46);
+        float height=.12+1.35*max(after,0.)*roll;
+        float dust=smoothstep(-.56,.53,lag)*fade(1.3,5.3,lag)*smoothstep(6.,12.,r)
+                  *fade(22.,33.,r)*exp(-sq((h-height)/(1.4+2.8*n.g)))*fade(4.,6.,h);
+        dust*=.09+.18*roll;
+        vec3 ash=mix(vec3(.038,.013,.056),vec3(.53,.017,.094),roll*roll);
+        ash+=vec3(.81,.33,.17)*embers*fade(.0,2.9,lag);
+        col=mix(col,ash,dust/max(.00001,dust+veil));
+        veil+=dust;
+    }
+    return vec4(col,veil);
 }
 vec4 gather(vec3 p,float t,float charge,bool dark){
     float r=length(p.xy),y=p.z;
@@ -443,8 +461,7 @@ float closestToAxis(vec3 o,vec3 d,float start,float end,float zMax) {
 }
 // Thin crossing leaders on the outside of the red jet. The analytic intersection
 // keeps the white filaments intact even where a volume step is wider than the arc.
-vec4 jetLeaders(vec3 o,vec3 d,float start,float end,float t,out float at){
-    at=-1.;
+vec4 jetLeaders(vec3 o,vec3 d,float start,float end,float t){
     if(t<=12. || t>=47.)return vec4(0.);
     float dd=dot(d.xy,d.xy);
     if(dd<.00001)return vec4(0.);
@@ -459,21 +476,113 @@ vec4 jetLeaders(vec3 o,vec3 d,float start,float end,float t,out float at){
     if(z<start || z>end)return vec4(0.);
     vec3 p=o+d*z;
     float local=t-max(0.,p.z)*.046;
-    float power=smoothstep(11.8,13.45,local)*fade(28.,40.,local)*fade(43.,47.,t)
-                *smoothstep(.09,1.2,p.z)*fade(98.,113.,p.z);
+    float base=p.z+Style.y;
+    float power=smoothstep(12.,13.65,local)*fade(30.,42.,local)*fade(43.,47.,t)
+                *smoothstep(-.82,-.28,base)*fade(98.,113.,p.z);
     if(power<=.004)return vec4(0.);
     float a=atan(p.y,p.x);
     float travelling=p.z-5.3*t;
-    float kick=.11*sin(travelling*.48)+.044*sin(travelling*1.18+.6);
-    float leader=abs(sin(2.*a+.145*p.z+.10*t+kick));
-    float branch=abs(sin(1.5*a-.091*p.z-.076*t+.19*sin(.36*travelling)+.48));
+    float kick=.053*sin(travelling*.48)+.026*sin(travelling*1.18+.6);
+    float kink=abs(fract(travelling*.31+.22*sin(a))-.5)-.25;
+    kick+=kink*(.064+.27*fade(0.,7.,base));
+    float leader=abs(sin(2.*a+.16*p.z+.073*t+kick));
+    float branch=abs(sin(1.5*a-.134*p.z-.056*t+.33-.91*kick));
     float bite=.43+.57*smoothstep(-.52,.71,sin(.31*travelling+3.*a));
     float wire=min(leader,branch/bite);
-    float flash=fade(.027,.114,wire);
-    float fringe=exp(-7.*wire);
-    vec3 colour=mix(vec3(.72,.11,.92),vec3(1.,.985,1.),flash);
-    at=z;
-    return vec4(colour,power*sat(.29*fringe+.92*flash));
+    // Foreshortened wires cover less than one light-buffer texel near the silhouette.
+    float facing=abs(dot(normalize(p.xy),normalize(d.xy)));
+    float px=3.7*z/(float(textureSize(Sampler0,0).y)*radius*max(.09,facing));
+    float aa=clamp(px,.033,.35);
+    float flash=fade(.07-aa,.07+aa,wire)*min(1.,.10/aa);
+    float fringe=.58*exp(-5.8*wire);
+    // Tall, white incisions inside the arc cage. They narrow to pointed
+    // streaks and detach upwards as the supply at the crater bed runs out.
+    float rush=p.z-7.1*t;
+    float rail=abs(sin(3.5*a+.19*sin(.12*rush+2.*a)+.054*sin(.39*rush-a)));
+    float width=.41+.18*cos(.19*rush+4.*a)+.12*sin(.32*rush-2.*a);
+    width-=.67*smoothstep(22.,39.,local);
+    float white=fade(width-.063,width+.075,rail)*smoothstep(.64,.92,facing);
+    float ink=smoothstep(.77,.97,rail)*smoothstep(.68,.95,facing);
+    float live=sat(flash+white);
+    vec3 colour=mix(vec3(.065,.004,.096),vec3(.75,.14,1.),sat(fringe*2.8));
+    colour=mix(colour,vec3(1.22,1.13,1.25),live);
+    return vec4(colour,power*smoothstep(.04,.22,facing)*sat(fringe+live+.62*ink*fade(23.,35.,local)));
+}
+// Hot air outside the opaque shaft. Work in the landing's world frame:
+// both ignition and the final break-up move from the floor up to the crown.
+vec4 risingLight(vec3 p,float t,bool dark){
+    float h=max(p.z,0.),base=p.z+Style.y;
+    float local=t-h*(dark?.046:.105);
+    float life=dark?smoothstep(11.1,14.7,local)*fade(27.,42.,local)
+                   :smoothstep(.48,3.8,local)*fade(19.,39.,local);
+    life*=smoothstep(-.81,-.10,base)*fade(91.,dark?113.:104.,h)*fade(45.,51.,t);
+    if(life<=.001)return vec4(0.);
+    float width=dark?5.+.026*h:2.85+.033*h;
+    float r=length(p.xy)/width;
+    if(r>=6.)return vec4(0.);
+    vec3 cloud=flow(vec3(.46*p.xy,.28*(p.z-3.1*t)),.28*t);
+    float heat=exp(-1.35*max(0.,r-.80))*(.51+.87*cloud.b);
+    float shadow=fade(.55,6.,r)*(.64+.36*cloud.r);
+    vec3 flare=dark?vec3(.87,.006,.14):vec3(1.06,.41,.018);
+    vec3 air=heat*flare;
+    // Fine discontinuous tongues peel away just outside the turbulent edge.
+    if(r<2.6){
+        float travel=p.z-(dark?9.4:7.1)*t;
+        vec3 fine=flow(vec3(p.xy*1.84,travel*.25),t*.23);
+        float edge=1.23+.94*(cloud.g-.54)+.86*(fine.r-.48);
+        float burn=fade(edge-.31,edge+.06,r)*smoothstep(.42,.74,fine.b+.19*cloud.r);
+        vec3 tongue=dark?vec3(.42,.03,.24):vec3(.72,.65,.038);
+        air+=tongue*burn+vec3(.68,.65,.60)*smoothstep(.73,.86,fine.b)*burn;
+    }
+    return vec4(air,shadow*(dark?.91:.62))*life;
+}
+// Streaks thrown off the lip of the jet. Intersect the two sides of a
+// widening cone so a narrow streak doesn't flicker between volume steps.
+vec3 ejectLight(vec3 o,vec3 d,float nearT,float farT,float t,bool dark,float opacity){
+    float age=t-(dark?12.:.35);
+    if(age<=0. || age>=39.)return vec3(0.);
+    float heel=dark?5.43:2.7, slope=dark?.33:.39;
+    o.z+=Style.y;
+    float r=heel+slope*o.z,dr=slope*d.z;
+    float a=dot(d.xy,d.xy)-dr*dr,b=dot(o.xy,d.xy)-dr*r,c=dot(o.xy,o.xy)-r*r;
+    float disc=b*b-a*c;
+    if(disc<=0.)return vec3(0.);
+    // Use the product of the roots for the near-linear, grazing case.
+    float q=-b+(b>=0.?-sqrt(disc):sqrt(disc));
+    vec3 glow=vec3(0.);
+    for(int side=0;side<2;side++){
+        if(side==0 && abs(a)<.000001)continue;
+        float at=side==0?q/a:c/q;
+        if(at<nearT || at>farT)continue;
+        vec3 p=o+d*at;
+        float h=p.z;
+        if(h<-.70 || h>31.)continue;
+        float turn=atan(p.y,p.x);
+        float fold=sin(3.*turn+.24*h-age*.18);
+        float az=(turn+.046*fold+.047*sin(.29*h+4.*turn))*(35./6.283185);
+        float lane=mod(floor(az),35.);
+        float rand=fract(lane*(.5471+.3173*lane));
+        float spread=.18+.80*rand;
+        float launch=age-h/(2.6+1.5*rand);
+        float live=smoothstep(.0,1.1,launch)*fade(dark?13.:17.,29.,launch);
+        live*=smoothstep(-.70,.03,h)*fade(17.*spread,31.*spread,h);
+        // A broken trail travels with its own crest instead of blinking in place.
+        float phase=fract(launch*(.18+.17*rand)+lane*.61);
+        float dart=sat(min(phase*25.,(spread*.36-phase)*5.));
+        float burst=fade(0.,spread*(4.8+2.*fold),h)*(.77+.23*cos(2.3*age+az));
+        float body=max(dart*.64,burst);
+        float size=body*(.10+.22*rand);
+        float x=abs(fract(az)-(.38+.22*rand));
+        float aa=clamp(9.*at/(float(textureSize(Sampler0,0).y)*(heel+slope*h)),.025,.40);
+        float mark=fade(size-aa,size+aa,x)*min(1.,size/aa);
+        float filament=mark*body, glowEdge=body*exp(-6.*x);
+        vec3 ember=dark?vec3(.95,.025,.20):vec3(1.,.48,.035);
+        vec3 light=mix(ember,dark?vec3(1.,.81,1.):ivory,sat(.35+dart+fold));
+        float front=dot(p.xy,d.xy)-slope*(heel+slope*h)*d.z;
+        float grazing=smoothstep(.025,.31,abs(front)/(heel+slope*h));
+        glow+=live*grazing*(front>0.?1.-opacity:1.)*(ember*.59*glowEdge+1.76*light*filament);
+    }
+    return glow;
 }
 // Insert the visible molten surface in depth order between the volume strata.
 // Its projected thickness determines the colour of the rim. The violet shell can still occlude it.
@@ -587,10 +696,7 @@ void main(){
         const int steps=32;
         float firstDepth=-1.,secondDepth=-1.;
         vec4 firstSurface=vec4(0.),secondSurface=vec4(0.);
-        float leaderDepth=-1.;
-        vec4 leaders=vec4(0.);
         if(dark){
-            leaders=jetLeaders(o,d,nearT,farT,t,leaderDepth);
             firstSurface=binding(o,d,nearT,farT,t,firstDepth);
             secondSurface=moltenFace(o,d,nearT,farT,t,secondDepth);
             if(secondDepth>=0. && (firstDepth<0. || firstDepth>secondDepth)){
@@ -599,25 +705,23 @@ void main(){
             }
         }
         else plumeCrests(o,d,nearT,farT,t,firstDepth,firstSurface,secondDepth,secondSurface);
-        // Concentrate strata on the narrow shaft inside the wider pressure fronts.
-        float centre=clamp(-dot(o.xy,d.xy)/max(.0001,dot(d.xy,d.xy)),nearT,farT);
+        // Terrain clips the last sample, but must not shift the entire integration
+        // grid. Otherwise every step in a crater cuts a band into the visible jet.
+        float centre=clamp(-dot(o.xy,d.xy)/max(.0001,dot(d.xy,d.xy)),nearT,hit.y);
         float offset=.5+.047*(hash(floor(gl_FragCoord.xy))-.5);
         float cursor=nearT;
         for(int i=0;i<steps;i++){
-            float next=focusedDepth(nearT,farT,centre,float(i+1)/float(steps));
+            float next=min(farT,focusedDepth(nearT,hit.y,centre,float(i+1)/float(steps)));
             float stepSize=next-cursor,depthT=mix(cursor,next,offset);
             cursor=next;
-            if(firstDepth>=0. && (depthT>=firstDepth || i==steps-1)){
+            bool last=next>=farT || i==steps-1;
+            if(firstDepth>=0. && (depthT>=firstDepth || last)){
                 float coverage=(1.-alpha)*firstSurface.a*power;
                 color+=firstSurface.rgb*coverage;alpha+=coverage;firstDepth=-1.;
             }
-            if(secondDepth>=0. && (depthT>=secondDepth || i==steps-1)){
+            if(secondDepth>=0. && (depthT>=secondDepth || last)){
                 float coverage=(1.-alpha)*secondSurface.a*power;
                 color+=secondSurface.rgb*coverage;alpha+=coverage;secondDepth=-1.;
-            }
-            if(leaderDepth>=0. && (depthT>=leaderDepth || i==steps-1)){
-                float coverage=(1.-alpha)*leaders.a*power;
-                color+=leaders.rgb*coverage;alpha+=coverage;leaderDepth=-1.;
             }
             vec3 p=o+d*depthT;
             vec4 sampleFx=dark?blackLanding(p,d,t):goldenLanding(p,t);
@@ -627,7 +731,15 @@ void main(){
             float sum=sampleFx.a+dust.a;
             sampleFx=vec4((sampleFx.rgb*sampleFx.a+dust.rgb*dust.a)/max(.00001,sum),sum);
             integrate(sampleFx,stepSize,power,color,alpha);
-            if(alpha>.986)break;
+            if(last || alpha>.986)break;
+        }
+        // The outer arcs already test against scene depth. Compositing them
+        // directly keeps successive volume strata from banding their white face.
+        if(dark){
+            vec4 arcs=jetLeaders(o,d,nearT,farT,t);
+            float cover=arcs.a*power;
+            color=mix(color,arcs.rgb,cover);
+            alpha+=(1.-alpha)*cover;
         }
     }
     // Integrate the thin incandescent spine analytically; it can be narrower than a volume step.
@@ -640,7 +752,9 @@ void main(){
             if(Kind==2){
                 float local=t-s*.105;
                 float head=smoothstep(0.,5.,limit-s);
-                radius=(.12+.32*smoothstep(.3,4.8,local))*(.12+.88*head)*(1.-.62*smoothstep(11.,24.,local));
+                float pulse=.5+.5*cos(.34*s-1.82*t);
+                radius=(.13+(1.02+.14*pulse)*smoothstep(.30,3.65,local))
+                     *(.12+.88*head)*(1.-.73*smoothstep(11.,26.,local));
                 feed=head*smoothstep(.20,1.95,local)*fade(15.,28.,local);
             } else if(Kind==1){
                 feed=mix(1.,smoothstep(0.,3.6,s),smoothstep(0.,1.2,Style.y));
@@ -652,7 +766,7 @@ void main(){
                 feed=cut?cutFeed(s,Style.y,t):1.;
             }
             float distance=length(p.xy)/max(.025,radius);
-            float white=fade(.27,1.30,distance)*feed*sat(power);
+            float white=fade(Kind==2?.58:.27,1.30,distance)*feed*sat(power);
             color=mix(color,vec3(1.,1.,.955),white*.97);alpha=max(alpha,white);
         }
     }
@@ -705,6 +819,7 @@ void main(){
             }
         }
         vec3 ground=dark?vec3(.90,.055,.30):vec3(1.,.56,.115);
+        if(Kind==2)ground=dark?vec3(.93,.018,.16):vec3(1.,.62,.069);
         color+=(1.-alpha)*ground*(.76*glow*power);
     }
     // Dust lifted off a large ground impact. Sample three moving layers over the
@@ -732,6 +847,21 @@ void main(){
             vec3 dust=ash*(.55+f.r)+hot*temp+vec3(.95,.80,.60)*max(0.,temp-1.);
             color+=(1.-alpha)*mist*dust;
             alpha+=(1.-alpha)*mist;
+        }
+    }
+    if(Kind==2 && farT>nearT)
+        color+=power*ejectLight(o,d,nearT,farT,t,dark,alpha);
+    if(Kind==2 && alpha<.998){
+        // Partial chords at the near bank have less hot air in front of them.
+        float z=closestToAxis(o+vec3(0.,0.,Style.y+.78),d,.18*rayScale,land*rayScale,
+                              (dark?115.:105.)+Style.y+.78);
+        if(z>=0.){
+            vec3 p=o+d*z;
+            float behind=dot(p.xy,d.xy);
+            float chord=smoothstep(-6.,0.,behind)*smoothstep(0.,1.5,land*rayScale);
+            vec4 air=risingLight(p,t,dark)*(chord*power*(1.-alpha));
+            color+=air.rgb;
+            alpha+=air.a;
         }
     }
     fragColor=vec4(color,alpha);
