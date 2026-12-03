@@ -60,13 +60,44 @@ public final class LocalTime {
             return new BlockBefore(state,be == null ? null : be.saveWithFullMetadata(level.registryAccess()));
         }
     }
-    private record EntityBefore(CompoundTag tag, AABB extent, Pose pose, float head, float body, int age, UUID vehicle) {
+    // Age advances even for a seed lying still. Keep the changing values apart so
+    // consecutive snapshots can share the rest of the serialized entity.
+    private record DropTick(short age, short delay, Vec3 pos, Vec3 motion) {
+        static DropTick take(CompoundTag tag) {
+            var tick = new DropTick(tag.getShort("Age"),tag.getShort("PickupDelay"),
+                    vector(tag,"Pos"),vector(tag,"Motion"));
+            tag.remove("Age");
+            tag.remove("PickupDelay");
+            tag.remove("Pos");
+            tag.remove("Motion");
+            return tick;
+        }
+        private static ListTag encode(Vec3 v) {
+            var list=new ListTag();
+            list.add(net.minecraft.nbt.DoubleTag.valueOf(v.x));
+            list.add(net.minecraft.nbt.DoubleTag.valueOf(v.y));
+            list.add(net.minecraft.nbt.DoubleTag.valueOf(v.z));
+            return list;
+        }
+        void restore(CompoundTag data) {
+            data.putShort("Age",age);
+            data.putShort("PickupDelay",delay);
+            data.put("Pos",encode(pos));
+            data.put("Motion",encode(motion));
+        }
+    }
+    private record EntityBefore(CompoundTag tag, AABB extent, Pose pose, float head, float body, int age, UUID vehicle, DropTick drop) {
         static EntityBefore capture(Entity e, EntityBefore previous) {
-            CompoundTag tag = new CompoundTag();
+            boolean item = e.getClass() == ItemEntity.class;
+            CompoundTag tag = previous==null ? new CompoundTag() :
+                    new CompoundTag(previous.tag.size() + (item ? 4 : 0));
             boolean saved = e instanceof FlyingStructure flight ? flight.saveSnapshot(tag) : e.saveAsPassenger(tag);
             if (!saved) return null;
             tag.remove("Passengers");
+            DropTick drop=item?DropTick.take(tag):null;
+            var box=LocalTime.extent(e);
             if (previous != null) {
+                if(box.equals(previous.extent))box=previous.extent;
                 if (tag.equals(previous.tag)) tag = previous.tag;
                 else {
                     // Large inventories, equipment, attributes and flight shape lists rarely change.
@@ -76,9 +107,9 @@ public final class LocalTime {
                     }
                 }
             }
-            return new EntityBefore(tag,LocalTime.extent(e),e.getPose(),e.getYHeadRot(),
+            return new EntityBefore(tag,box,e.getPose(),e.getYHeadRot(),
                 e instanceof LivingEntity living ? living.yBodyRot : e.getYRot(),e.tickCount,
-                e.getVehicle()==null ? null : e.getVehicle().getUUID());
+                e.getVehicle()==null ? null : e.getVehicle().getUUID(),drop);
         }
         CompoundTag forLoad() {
             // Registries and NeoForge attachments may retain nested tags passed to load.
@@ -86,6 +117,7 @@ public final class LocalTime {
             CompoundTag copy=new CompoundTag();
             for (String key : tag.getAllKeys()) copy.put(key,key.equals("blocks") && tag.getString("id").equals("cleavetime:flying_structure")
                 ? tag.get(key) : tag.get(key).copy());
+            if(drop!=null)drop.restore(copy);
             return copy;
         }
         void load(Entity e) {
@@ -190,7 +222,7 @@ public final class LocalTime {
             Frame f=frames.next();
             if(f.entities.containsKey(entity.getUUID())) sample=f.entities.get(entity.getUUID());
             if(sample==null) break;
-            result.add(vector(sample.tag,"Pos"));
+            result.add(sample.drop!=null ? sample.drop.pos : vector(sample.tag,"Pos"));
         }
         return result;
     }

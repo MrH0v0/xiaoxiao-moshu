@@ -118,8 +118,24 @@ public final class LocalTimeTests {
             pig.setPos(Vec3.atCenterOf(pos.above()));
             pig.setHealth(6);
             level.addFreshEntity(pig);
+            var seed=new ItemEntity(level,pos.getX()+3.5,pos.getY()+2,pos.getZ(),new ItemStack(Items.WHEAT_SEEDS,7));
+            seed.setPickUpDelay(29);
+            seed.setDeltaMovement(.25,-.125,0);
+            var saved=new net.minecraft.nbt.CompoundTag();
+            seed.saveAsPassenger(saved);
+            saved.putShort("Age",(short)5000);
+            seed.load(saved);
+            level.addFreshEntity(seed);
             HistoryFixture.start(level,pos);
-            HistoryFixture.advance(level,400);
+            var initialPos=seed.position();
+            seed.tick();
+            seed.setPos(initialPos.add(3,1,2));
+            LocalTime.tickEnd(level);
+            h.assertTrue(LocalTime.pastPath(level,seed,1).getLast().equals(initialPos),"lost the moving drop's path");
+            seed.getItem().shrink(2);
+            seed.setDeltaMovement(Vec3.ZERO);
+            seed.discard();
+            HistoryFixture.advance(level,399);
             chest.setItem(0,ItemStack.EMPTY);
             p.getInventory().setItem(2,new ItemStack(Items.DIAMOND,3));
             p.getEnderChestInventory().setItem(7,new ItemStack(Items.DIAMOND));
@@ -133,6 +149,11 @@ public final class LocalTimeTests {
             h.assertTrue(level.getBlockEntity(pos) instanceof ChestBlockEntity restored && restored.getItem(0).getCount()==4,"chest contents");
             h.assertTrue(p.getInventory().getItem(2).isEmpty() && p.getEnderChestInventory().getItem(7).isEmpty() && p.totalExperience==0,"inventory and XP");
             h.assertTrue(level.getEntity(pig.getUUID()) instanceof Pig restored && restored.getHealth()==6,"entity identity and health");
+            var restoredSeed=new net.minecraft.nbt.CompoundTag();
+            h.assertTrue(level.getEntity(seed.getUUID()) instanceof ItemEntity item && item.saveAsPassenger(restoredSeed),
+                    "lost the original drop");
+            for(var key : new String[]{"Age","PickupDelay","Pos","Motion","Item"})
+                h.assertTrue(saved.get(key).equals(restoredSeed.get(key)), "wrong drop "+key);
             h.assertTrue(level.getEntity(drop.getUUID())==null && !level.getBlockTicks().hasScheduledTick(pos,Blocks.STONE),"duplicate drop or abandoned block tick");
             h.succeed();
         } finally { LocalTime.unload(level); p.discard(); }
