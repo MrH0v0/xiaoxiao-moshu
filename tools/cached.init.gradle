@@ -1,0 +1,14 @@
+// Used only with checkpoint.py --offline-cache. Keep project repositories unchanged.
+def repo = new File(System.getenv('CLEAVETIME_MAVEN_CACHE')).toURI()
+gradle.beforeSettings { s ->
+    s.pluginManagement.repositories.maven { url = repo }
+}
+gradle.beforeProject { p ->
+    p.repositories.maven {
+        url = repo
+        metadataSources { gradleMetadata(); mavenPom(); artifact() }
+    }
+    p.repositories.withType(MavenArtifactRepository).all { r ->
+        if (r.url?.scheme == 'https') r.url = repo
+    }
+}

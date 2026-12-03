@@ -72,6 +72,8 @@
 
 ## 构建和测试
 
+本地试玩包按 Git 标签放在 `releases/`。每包附源码提交号、SHA-256 和服务端测试记录。普通 Gradle 构建带 `-local` 标记。[版本管理、并行开发与回退方法](docs/VERSIONING.md)
+
 使用 JDK 21 和随项目提供的 Gradle Wrapper。在 Windows 上运行以下命令。
 
 ```powershell
@@ -80,6 +82,6 @@
 .\gradlew.bat runClient
 ```
 
-模组 JAR 位于 `build/libs`。游戏测试覆盖真实笔迹、10/11 格分界、山脊贯通、法阵中断、20 秒回溯与物品守恒。[0.5.0 同机位原速实录与概念图](docs/playtest/0.5.0/README.md) · [早期设计审查](REVIEW.md)
+普通构建的 JAR 位于 `build/libs`。游戏测试覆盖真实笔迹、原地切割、生物击杀、山脊贯通、法阵中断、20 秒回溯与物品守恒。[0.5.0 同机位原速实录与概念图](docs/playtest/0.5.0/README.md) · [早期设计审查](REVIEW.md)
 
 玩法参考《Small Magic》v2.2.1，项目随 JAR 附带该版本的版权和 MIT 许可。[原作许可](https://patch.gg/api/v1/projects/blendi/small-magic/repo/raw?ref=v2.2.1&path=LICENSE)

@@ -4,8 +4,27 @@ plugins {
 }
 
 group = 'dev.cleavetime'
-version = '0.5.0'
+// Keep the descriptor usable by IDE launches and standalone resource tests.
+def descriptor = file('src/main/resources/META-INF/neoforge.mods.toml')
+def versions = (descriptor.getText('UTF-8') =~ /(?m)^version="([0-9]+\.[0-9]+\.[0-9]+(?:-dev)?)"\s*$/)
+if (versions.count != 1) throw new GradleException('Expected one mod version (X.Y.Z or X.Y.Z-dev)')
+def base = versions[0][1]
+def commit = providers.gradleProperty('checkpointCommit').orNull
+if (commit != null && !(commit ==~ /[a-f0-9]{40}/)) throw new GradleException('Invalid checkpointCommit')
+version = commit == null ? base + '-local' : (base.endsWith('-dev') ? base + '.g' + commit.take(12) : base)
+def buildVersion = version.toString()
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+tasks.named('processResources') {
+    filteringCharset = 'UTF-8'
+    inputs.property('buildVersion', buildVersion)
+    filesMatching('META-INF/neoforge.mods.toml') {
+        filter { line -> line.trim() == 'version="' + base + '"' ? 'version="' + buildVersion + '"' : line }
+    }
+}
+tasks.named('jar') {
+    manifest.attributes('Implementation-Version': buildVersion, 'Git-Commit': commit ?: 'local')
+}
 
 neoForge {
     version = '21.1.268'
@@ -14,10 +33,22 @@ neoForge {
         gameTestServer {
             type = 'gameTestServer'
             systemProperty 'neoforge.enabledGameTestNamespaces', 'cleavetime'
+            if (commit != null) {
+                loadedMods.set([])
+                gameDirectory = file('build/checkpoint-world')
+                jvmArguments.addAll('-Xmx1024m', '-XX:ActiveProcessorCount=4')
+            }
         }
     }
     mods {
         cleavetime { sourceSet sourceSets.main }
     }
+}
+if (commit != null) {
+    def install = tasks.register('installCheckpoint', Copy) {
+        from tasks.named('jar')
+        into 'build/checkpoint-world/mods'
+    }
+    tasks.named('runGameTestServer') { dependsOn install }
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
