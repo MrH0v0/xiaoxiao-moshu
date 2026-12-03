@@ -4,6 +4,8 @@ import dev.cleavetime.cleave.FlyingStructure;
 import dev.cleavetime.mixin.BlockEventAccessor;
 import dev.cleavetime.mixin.LivingDeathAccessor;
 import dev.cleavetime.mixin.LoadedChunksAccessor;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -179,10 +181,13 @@ public final class LocalTime {
     }
     private static final class Timeline {
         final Deque<Frame> history = new ArrayDeque<>();
-        final Map<Long,ChunkHistory> chunks = new HashMap<>();
+        // ChunkPos packs x and z into a long. Boxed Long hashes collapse nearby
+        // diagonals (x ^ z). Reuse primitive-key storage across full-world samples.
+        final LongOpenHashSet loaded = new LongOpenHashSet();
+        final Long2ObjectOpenHashMap<ChunkHistory> chunks = new Long2ObjectOpenHashMap<>();
         final Map<BlockPos,BlockBefore> blockEntities = new HashMap<>();
         final Map<UUID,EntityBefore> entities = new HashMap<>();
-        final Map<Long,ScheduledWork> schedules = new HashMap<>();
+        final Long2ObjectOpenHashMap<ScheduledWork> schedules = new Long2ObjectOpenHashMap<>();
         final Map<UUID,PlayerSample> players = new HashMap<>();
         final Map<UUID,AABB> opened = new HashMap<>();
         final Map<UUID,AABB> paths = new HashMap<>();
@@ -323,7 +328,8 @@ public final class LocalTime {
     }
 
     private static void sample(ServerLevel level, Timeline t, boolean initial) {
-        Set<Long> loaded = new HashSet<>();
+        var loaded=t.loaded;
+        loaded.clear();
         Map<BlockPos,BlockBefore> nextBlocks = new HashMap<>();
         for (var holder : ((LoadedChunksAccessor)level.getChunkSource().chunkMap).cleavetime$loadedChunks()) {
             ChunkPos pos = holder.getPos();
