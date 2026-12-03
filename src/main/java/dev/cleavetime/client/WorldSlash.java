@@ -31,13 +31,50 @@ final class WorldSlash {
     static boolean draw(VertexConsumer out,Matrix4f pose,CleaveEffects.Blade blade,Vec3 camera,long age) {
         Vec3 hit=blade.contact().subtract(camera);
         double fade=Math.clamp((age-REVEAL)/(double)(DURATION-REVEAL),0,1);
+        if (blade.disc()!=null) disc(out,pose,blade.disc(),camera,age,fade);
         Vec3 incoming=blade.contact().subtract(blade.start()),outgoing=blade.end().subtract(blade.contact());
         if(incoming.lengthSqr()<1e-10)incoming=outgoing.normalize().scale(.20);
         boolean visible=section(out,pose,hit.subtract(incoming),incoming,hit,fade,false);
         // The outgoing half grows from the contact. Shared endpoints make consecutive stroke segments meet.
         double reach=age<REVEAL?0:Math.min(1,.35+(age-REVEAL)/74.0);
         if(reach>0)visible|=section(out,pose,hit,outgoing.scale(reach),hit,fade,blade.terrain());
-        return visible;
+        return visible || blade.disc()!=null;
+    }
+
+    static Vec3 discCenter(CleaveEffects.Disc d,Vec3 camera,long age) {
+        double enter=Math.max(0,1-age/80.0);
+        return d.center().subtract(camera).subtract(d.inward().scale(d.radius()*.22*enter*enter));
+    }
+
+    static Vec3 radial(CleaveEffects.Disc d,double angle) {
+        return d.right().scale(Math.cos(angle)).add(d.inward().scale(Math.sin(angle)));
+    }
+
+    private static void disc(VertexConsumer out,Matrix4f pose,CleaveEffects.Disc d,Vec3 camera,long age,double fade) {
+        Vec3 c=discCenter(d,camera,age);
+        double r=d.radius();
+        Vec3 thickness=d.right().cross(d.inward()).scale(Math.max(.016,r*.004));
+        int alpha=(int)(255*(1-fade*fade));
+        for (int i=0;i<96;i++) {
+            Vec3 a=radial(d,i*Math.PI/48).scale(r), b=radial(d,(i+1)*Math.PI/48).scale(r);
+            // A physical luminous bevel remains visible when the caster looks edge-on.
+            Brush rim=new Brush(out,pose,c.add(a),b.subtract(a),thickness,alpha);
+            rim.strip(0,-1,1,1,-1,1,0xbe82ff,0xffffff);
+            band(out,pose,c,a,b,.982,1,alpha,0xffffff);
+            band(out,pose,c,a,b,.946,.982,alpha/2,0xa15aff);
+            band(out,pose,c,a,b,.928,.935,alpha,0xe6bbff);
+            band(out,pose,c,a,b,.712,.722,alpha,0xd6adff);
+            if(i%12!=0) band(out,pose,c,a,b,.685,.690,alpha,ICE);
+            if(i%12<10) band(out,pose,c,a,b,.318,.325,alpha,0xe6bbff);
+            if(i%12==0) band(out,pose,c,a,b,.905,.95,alpha,ICE);
+        }
+    }
+
+    private static void band(VertexConsumer out,Matrix4f pose,Vec3 c,Vec3 a,Vec3 b,
+                             double inner,double outer,int alpha,int color) {
+        Brush ring=new Brush(out,pose,c,a,b,alpha);
+        ring.vertex(inner,0,color); ring.vertex(outer,0,color);
+        ring.vertex(0,outer,color); ring.vertex(0,inner,color);
     }
 
     private static boolean section(VertexConsumer out,Matrix4f pose,Vec3 origin,Vec3 span,Vec3 hit,double t,boolean chips){

@@ -225,7 +225,7 @@ public final class StaffControls {
         Mode mode = activeMode(game);
         if (!game.mouseHandler.isMouseGrabbed()) {
             game.mouseHandler.grabMouse();
-        } else if (mode != Mode.CLEAVE) {
+        } else if (!mode.cleave()) {
             if (heldMode == null) {
                 PalmCasting.begin(game, mode);
                 heldMode = mode;
@@ -335,7 +335,7 @@ public final class StaffControls {
             case "message.cleavetime.gash", "message.cleavetime.mob_cut", "message.cleavetime.mob_gash" -> {
                 if (!holding(Minecraft.getInstance())) return;
                 event.setCanceled(true);
-                if (mode == Mode.CLEAVE) {
+                if (mode.cleave()) {
                     pendingCutResult = event.getMessage();
                     showResultAfter = 0;
                 }
@@ -349,7 +349,7 @@ public final class StaffControls {
         Minecraft game = Minecraft.getInstance();
         if (!holding(game) || game.screen != null || game.options.hideGui) return;
         Mode mode = activeMode(game);
-        if (mode == Mode.CLEAVE && (awaitingReveal || pendingCutResult != null || now() - revealTime < RESULT_DELAY_MS
+        if (mode.cleave() && (awaitingReveal || pendingCutResult != null || now() - revealTime < RESULT_DELAY_MS
                 || releasedAt != 0 && resultTicks == 0 && now() - releasedAt < 295)) return;
         var state = SpellNet.clientState();
         GuiGraphics gui = event.getGuiGraphics();
@@ -395,7 +395,7 @@ public final class StaffControls {
             else status = Component.translatable("hud.cleavetime.sword_ready", name,
                     String.format(java.util.Locale.ROOT, "%.2f", mode.sword.power(ticks)));
             if (ticks >= 0) SwordRelic.covenant(gui,cx,y-11,ticks >= mode.sword.chargeTicks ? 2 : mode == Mode.MORGAN ? 1 : 0);
-        } else if (mode == Mode.CLEAVE) status = resultTicks > 0 ? cutResult : Component.translatable("hud.cleavetime.cut");
+        } else if (mode.cleave()) status = resultTicks > 0 ? cutResult : Component.translatable(mode == Mode.UNBOUND ? "hud.cleavetime.unbound" : "hud.cleavetime.cut");
         else if (MindMenu.clientHour()!=12) {
             int h=MindMenu.clientHour();
             status=Component.translatable("mind.cleavetime.equipped",SpellWheelScreen.hourName(h),
@@ -408,7 +408,7 @@ public final class StaffControls {
             case RELEASED, CANCELLED -> { return; }
             default -> status = Component.translatable("hud.cleavetime.time");
         }
-        gui.drawCenteredString(game.font, status, cx, y, mode == Mode.MORGAN ? 0xff889c : mode == Mode.CLEAVE ? 0xe2ddea : 0xffdc88);
+        gui.drawCenteredString(game.font, status, cx, y, mode == Mode.MORGAN ? 0xff889c : mode.cleave() ? 0xe2ddea : 0xffdc88);
     }
 
     private static void aimGuide(GuiGraphics gui, List<SwipePath.Point> points) {

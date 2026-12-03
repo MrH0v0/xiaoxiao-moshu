@@ -42,7 +42,21 @@ public final class CleaveEffects {
     record Contact(Vec3 point, @Nullable BlockState material) {}
     record Impact(Stroke stroke, Contact focus) {}
     public record Lip(Vec3 center, Direction tangent) {}
-    public record Blade(Vec3 start,Vec3 end,Vec3 contact,boolean terrain,List<Lip> lips,boolean casterImpact) implements CustomPacketPayload {
+    public record Disc(Vec3 center, Vec3 right, Vec3 inward, double radius) {
+        static Disc of(Vec3 eye,Cleave.Segment segment) {
+            var stroke=segment.impact.stroke();
+            Vec3 normal=segment.normal;
+            Vec3 mid=stroke.start().lerp(stroke.end(),0.5);
+            mid=mid.subtract(normal.scale(mid.subtract(eye).dot(normal)));
+            Vec3 span=stroke.end().subtract(stroke.start());
+            span=span.subtract(normal.scale(span.dot(normal)));
+            Vec3 right=span.lengthSqr()<0.01 ? segment.swipe : span.normalize();
+            Vec3 inward=normal.cross(right).normalize();
+            if (inward.dot(segment.forward)<0) inward=inward.reverse();
+            return new Disc(mid,right,inward,Math.max(0.65,span.length()*0.5));
+        }
+    }
+    public record Blade(Vec3 start,Vec3 end,Vec3 contact,boolean terrain,List<Lip> lips,boolean casterImpact,@Nullable Disc disc) implements CustomPacketPayload {
         static final Type<Blade> TYPE = new Type<>(CleaveTime.id("blade_flash"));
         static final StreamCodec<FriendlyByteBuf,Blade> CODEC = StreamCodec.of(
             (buf,b) -> {
@@ -51,6 +65,11 @@ public final class CleaveEffects {
                 buf.writeVec3(b.contact);
                 buf.writeBoolean(b.terrain);
                 buf.writeBoolean(b.casterImpact);
+                buf.writeBoolean(b.disc!=null);
+                if (b.disc!=null) {
+                    buf.writeVec3(b.disc.center); buf.writeVec3(b.disc.right);
+                    buf.writeVec3(b.disc.inward); buf.writeDouble(b.disc.radius);
+                }
                 buf.writeByte(b.lips.size());
                 for (Lip lip : b.lips) {
                     buf.writeVec3(lip.center);
@@ -61,11 +80,12 @@ public final class CleaveEffects {
                 Vec3 start = buf.readVec3(), end = buf.readVec3(), contact = buf.readVec3();
                 boolean terrain = buf.readBoolean();
                 boolean casterImpact = buf.readBoolean();
+                Disc disc=buf.readBoolean()?new Disc(buf.readVec3(),buf.readVec3(),buf.readVec3(),buf.readDouble()):null;
                 int count = buf.readUnsignedByte();
                 if (count > MAX_LIPS) throw new IllegalArgumentException("Too many cleave edges");
                 List<Lip> lips = new ArrayList<>(count);
                 for (int i=0; i<count; i++) lips.add(new Lip(buf.readVec3(), buf.readEnum(Direction.class)));
-                return new Blade(start, end, contact, terrain, lips, casterImpact);
+                return new Blade(start, end, contact, terrain, lips, casterImpact,disc);
             });
         @Override public Type<Blade> type() { return TYPE; }
     }
@@ -109,7 +129,7 @@ public final class CleaveEffects {
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("5").playToClient(Blade.TYPE,Blade.CODEC,
+        event.registrar("6").playToClient(Blade.TYPE,Blade.CODEC,
             (blade,context) -> StructureRenderer.showBlade(blade));
         event.registrar("1").playToClient(Slices.TYPE,Slices.CODEC,
             (slices,context) -> MobPieces.show(slices));
@@ -179,7 +199,7 @@ public final class CleaveEffects {
     }
 
     static void strike(ServerLevel level,Vec3 eye,Vec3 sweepStartRay,Vec3 swipe,@Nullable Impact impact,Map<BlockPos,BlockState> opening,
-                       @Nullable ServerPlayer caster,boolean firstImpact) {
+                       @Nullable ServerPlayer caster,boolean firstImpact,@Nullable Disc disc) {
         if (impact==null) return;
         boolean terrain = !opening.isEmpty();
         Stroke stroke=impact.stroke();
@@ -194,11 +214,11 @@ public final class CleaveEffects {
                 .distanceToSqr(contact.subtract(eye).normalize())<0.001) {
             heel=heel.subtract(swipe.scale(Math.max(0.14,heel.distanceTo(eye)*0.09)));
         }
-        Blade flash = new Blade(heel,last,contact,terrain,lips,false);
+        Blade flash = new Blade(heel,last,contact,terrain,lips,false,disc);
         for (var player : level.players()) {
             if (!player.connection.hasChannel(Blade.TYPE)) continue;
             if (player == caster && firstImpact) {
-                PacketDistributor.sendToPlayer(player,new Blade(heel,last,contact,terrain,lips,true));
+                PacketDistributor.sendToPlayer(player,new Blade(heel,last,contact,terrain,lips,true,disc));
             } else if (player == caster || player.distanceToSqr(mid) <= 64*64) {
                 PacketDistributor.sendToPlayer(player,flash);
             }

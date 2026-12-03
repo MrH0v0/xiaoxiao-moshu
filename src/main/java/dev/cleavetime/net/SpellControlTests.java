@@ -348,6 +348,35 @@ public final class SpellControlTests {
     }
 
     @GameTest(template = "arena", batch = "cleavetime_controls")
+    public static void survivalUnboundRequiresFreshAimAfterSwitch(GameTestHelper test) {
+        var player=equip(test);
+        try {
+            player.setGameMode(GameType.SURVIVAL);
+            player.setPos(Vec3.atBottomCenterOf(test.absolutePos(new BlockPos(12,7,2))));
+            player.setYRot(0);
+            player.setXRot(0);
+            var target=new BlockPos(12,8,14);
+            test.setBlock(target,Blocks.STONE);
+            var stroke=new SpellNet.Stroke(player.getEyePosition(),
+                List.of(new Vec3(-.2,0,1).normalize(),new Vec3(.2,0,1).normalize()));
+            SpellNet.handle(player,SpellNet.Action.AIM);
+            SpellNet.handle(player,SpellNet.Action.SELECT_UNBOUND);
+            test.assertTrue(SpellNet.state(player).mode()==SpellNet.Mode.UNBOUND,"Unbound selection failed");
+            SpellNet.finishCut(player,stroke);
+            test.assertBlockPresent(Blocks.STONE,target);
+            SpellNet.handle(player,SpellNet.Action.AIM);
+            SpellNet.finishCut(player,stroke);
+            test.assertBlockPresent(Blocks.AIR,target);
+            SpellNet.handle(player,SpellNet.Action.SELECT_CLEAVE);
+            test.assertTrue(SpellNet.state(player).mode()==SpellNet.Mode.CLEAVE,"Normal selection failed");
+            test.succeed();
+        } finally {
+            player.discard();
+            SpellNet.unload(test.getLevel());
+        }
+    }
+
+    @GameTest(template = "arena", batch = "cleavetime_controls")
     public static void strokePacketCutsOnlyDrawnSide(GameTestHelper test) {
         var level = test.getLevel();
         ServerPlayer player = equip(test);
