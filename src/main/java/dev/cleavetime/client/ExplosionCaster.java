@@ -42,11 +42,11 @@ public final class ExplosionCaster {
                 || StaffControls.activeMode(game)!=SpellNet.Mode.EXPLOSION)) {
             lookedAway=player.level().getGameTime();
         }
-        long start=cast!=null && cast.stage()==ExplosionCast.Stage.CHANT && game.level.getGameTime()>=cast.opened() ? cast.opened() : -1;
+        long start=ExplosionCast.chantStart(player);
         if (voiced==player && started==start) return;
         if (arraySound!=null) game.getSoundManager().stop(arraySound);
         voiced=player; started=start; arraySound=null;
-        if (start<0 || player.level().getGameTime()-start>10) return;
+        if (start<0) return;
         arraySound=new EntityBoundSoundInstance(CleaveTime.EXPLOSION_ARRAY.get(),SoundSource.PLAYERS,.85f,1,player,player.getRandom().nextLong());
         game.getSoundManager().play(arraySound);
     }

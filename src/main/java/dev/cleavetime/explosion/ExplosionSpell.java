@@ -44,7 +44,8 @@ public final class ExplosionSpell {
     }
     public boolean formed() { return level.getGameTime() >= cast.opened(); }
     public void holding(ServerPlayer player) {
-        if (level.getGameTime() - cast.changed() >= 20) change(Stage.CHANT, player.position(), player.getLookAngle());
+        if (cast.changed() < cast.opened() && formed() || level.getGameTime() - cast.changed() >= 20)
+            change(Stage.CHANT, player.position(), player.getLookAngle());
     }
     public void cancel() { change(Stage.CANCEL, cast.feet(), cast.forward()); }
     public void release(ServerPlayer player) {

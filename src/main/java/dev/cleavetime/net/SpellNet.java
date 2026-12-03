@@ -247,7 +247,7 @@ public final class SpellNet {
         fold.playToClient(FoldField.TYPE, FoldField.CODEC, (field, context) -> field.apply(context.player().level()));
         fold.playToServer(FoldGait.Input.TYPE, FoldGait.Input.CODEC, (input, context) -> input.accept((ServerPlayer)context.player()));
         registrar.playToClient(WardFrame.TYPE, WardFrame.CODEC, (frame, context) -> frame.receive(context.player().level()));
-        registrar.playToClient(ExplosionCast.TYPE, ExplosionCast.CODEC, (cast, context) -> cast.receive(context.player().level()));
+        registrar.playToClient(ExplosionCast.TYPE, ExplosionCast.CODEC, (cast, context) -> cast.receive(context.player()));
     }
 
     public static State clientState() { return client; }

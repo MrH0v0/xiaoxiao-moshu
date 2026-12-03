@@ -10,6 +10,7 @@ import java.util.WeakHashMap;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
@@ -38,6 +39,22 @@ public record ExplosionCast(UUID owner, Vec3 feet, Vec3 forward, Vec3 target, lo
         };
     }
     private static final Map<Level, List<ExplosionCast>> views = new WeakHashMap<>();
+    // Visuals may expire between heartbeats. A local voice follows the accepted
+    // cast and the projected item, never a client clock that can be set backwards.
+    private static final Map<Level,ExplosionCast> chants = new WeakHashMap<>();
+    public void receive(Player viewer) {
+        Level level=viewer.level();
+        receive(level);
+        if (!owner.equals(viewer.getUUID())) return;
+        if (stage==Stage.CHANT && changed>=opened) chants.put(level,this);
+        else chants.remove(level);
+    }
+    public static long chantStart(Player viewer) {
+        if (viewer==null || !viewer.isAlive() || !viewer.getMainHandItem().is(CleaveTime.EXPLOSION_STAFF.get()))
+            return -1;
+        var chant=chants.get(viewer.level());
+        return chant!=null && chant.owner.equals(viewer.getUUID()) ? chant.opened : -1;
+    }
     public void receive(Level level) {
         var live = views.computeIfAbsent(level, ignored -> new ArrayList<>());
         // One held spell per caster. Earlier releases continue in world space even during another chant.

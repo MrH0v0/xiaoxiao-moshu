@@ -24,6 +24,34 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class ExplosionGameTests {
     @GameTest(template="arena",batch="cleavetime_explosion")
+    public static void localChantFollowsConfirmationNotClockCorrections(GameTestHelper test) {
+        var viewer=test.makeMockServerPlayerInLevel();
+        var owner=viewer.getUUID();
+        var pos=viewer.position();
+        long open=test.getLevel().getGameTime()+3;
+        var chant=ExplosionCast.Stage.CHANT;
+        var cancel=new ExplosionCast(owner,pos,pos,pos,open,ExplosionCast.Stage.CANCEL,open+21);
+        try {
+            viewer.getInventory().setItem(viewer.getInventory().selected,new ItemStack(CleaveTime.EXPLOSION_STAFF.get()));
+            new ExplosionCast(owner,pos,pos,pos,open,chant,open-1).receive(viewer);
+            test.assertTrue(ExplosionCast.chantStart(viewer)<0,"Projection began narrating early");
+            new ExplosionCast(owner,pos,pos,pos,open,chant,open).receive(viewer);
+            test.assertTrue(ExplosionCast.chantStart(viewer)==open,"A client behind the opening cut the voice");
+            new ExplosionCast(owner,pos,pos,pos,open,chant,open+20).receive(viewer);
+            new ExplosionCast(UUID.randomUUID(),pos,pos,pos,open,ExplosionCast.Stage.CANCEL,open+20).receive(viewer);
+            test.assertTrue(ExplosionCast.chantStart(viewer)==open,"Heartbeat or observer interrupted narration");
+            cancel.receive(viewer);
+            test.assertTrue(ExplosionCast.chantStart(viewer)<0,"Local cancellation left a voice playing");
+            // A cast received late may already have fallen out of the visual list.
+            long late=Math.max(0,open-100);
+            new ExplosionCast(owner,pos,pos,pos,late,chant,late).receive(viewer);
+            test.assertTrue(ExplosionCast.chantStart(viewer)==late,"Late confirmation lost the chant");
+            new ExplosionCast(owner,pos,pos,pos,late,ExplosionCast.Stage.RELEASE,late+ExplosionCast.CHARGE).receive(viewer);
+            test.assertTrue(ExplosionCast.chantStart(viewer)<0,"Release overlapped its chant");
+        } finally { cancel.receive(viewer); viewer.discard(); }
+        test.succeed();
+    }
+    @GameTest(template="arena",batch="cleavetime_explosion")
     public static void explosionProjectionPrecedesArrayAndRemainsSolidOnRecoil(GameTestHelper test) {
         var gaze=new Vec3(0,0,-1);
         var eye=new Vec3(0,0,82);
