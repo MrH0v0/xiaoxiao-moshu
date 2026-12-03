@@ -9,6 +9,8 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.cleavetime.CleaveTime;
+import dev.cleavetime.sword.SwordBeam;
+import dev.cleavetime.sword.SwordForm;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,6 +18,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -46,7 +50,12 @@ public final class SwordAtmosphere {
     private record ScreenStroke(Stroke strike,float x,float y,float depth,float dx,float dy,org.joml.Vector4f caster) {}
     private static Stroke stroke;
     private static ScreenStroke afterHand;
-    private static TextureTarget scene, light;
+    private static LivingEntity litTarget;
+    private static long sightTick;
+    private static SwordForm sightForm;
+    private static AABB reflection;
+    private static float sight, shimmer;
+    private static TextureTarget scene, light, aperture;
     private static ClientLevel frameLevel;
     private static double blackBeat, whiteBeat;
     private static boolean breakthrough;
@@ -69,8 +78,52 @@ public final class SwordAtmosphere {
     }
     static boolean available() { return material!=null && print!=null; }
     static void begin(ClientLevel level) {
+        if (level != frameLevel || sight == 0) { sightForm=null; litTarget=null; }
+        sight=0; reflection=null;
         frameLevel=level;volumes.clear();flares.clear();blackBeat=whiteBeat=beatIntensity=0;
         stroke=null;afterHand=null;
+    }
+    static void aim(SwordForm form,double held,double release,float partial,Vec3 camera) {
+        // Lift exposure relief before the blade accelerates. Never dim the contact frame.
+        sight=(float)(RitualFrame.smooth(held/form.chargeTicks)*
+                (1-RitualFrame.smooth(release/(form.impactTick-2.))));
+        if(sight<=0 || !available())return;
+        saveSightline(Minecraft.getInstance().getMainRenderTarget());
+        if(held<form.chargeTicks)return;
+        var player=Minecraft.getInstance().player;
+        if(release<0 && (sightForm!=form || sightTick!=frameLevel.getGameTime())){
+            sightForm=form;
+            sightTick=frameLevel.getGameTime();
+            litTarget=SwordBeam.sight(player,form,(int)held);
+        }
+        if(sightForm!=form || litTarget==null || !litTarget.isAlive() || litTarget.isInvisibleTo(player))return;
+        reflection=litTarget.getBoundingBox().move(litTarget.getPosition(partial).subtract(litTarget.position()).subtract(camera));
+        shimmer=(float)((held+Math.max(0., release))%26/26.);
+    }
+    // The translucent folds and sparks write colour before the volume pass.
+    // Keep only the native pixels near the aim point, on the GPU.
+    private static void saveSightline(RenderTarget main) {
+        int width=Math.min(main.width,Math.max(1,main.height/2));
+        int height=Math.max(1,main.height/3);
+        int x=(main.width-width)/2,y=(main.height-height)/2;
+        int read=GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+        int write=GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+        try {
+            if(aperture==null || aperture.width!=width || aperture.height!=height){
+                // TextureTarget.clear sets the viewport when it allocates storage.
+                int[] viewport=new int[4];
+                GL11.glGetIntegerv(GL11.GL_VIEWPORT,viewport);
+                if(aperture==null)aperture=new TextureTarget(width,height,false,Minecraft.ON_OSX);
+                else aperture.resize(width,height,Minecraft.ON_OSX);
+                RenderSystem.viewport(viewport[0],viewport[1],viewport[2],viewport[3]);
+            }
+            GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER,main.frameBufferId);
+            GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER,aperture.frameBufferId);
+            GL30.glBlitFramebuffer(x,y,x+width,y+height,0,0,width,height,GL11.GL_COLOR_BUFFER_BIT,GL11.GL_NEAREST);
+        } finally {
+            GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER,read);
+            GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER,write);
+        }
     }
     static void stroke(Vec3 source,Vec3 axis,Vec3 caster,double tick,boolean dark,boolean eyes) {
         double distance=source.length();
@@ -113,6 +166,7 @@ public final class SwordAtmosphere {
         begin(null);
         if(scene!=null){scene.destroyBuffers();scene=null;}
         if(light!=null){light.destroyBuffers();light=null;}
+        if(aperture!=null){aperture.destroyBuffers();aperture=null;}
     }
     private static void targets(RenderTarget main) {
         if(scene==null || scene.isStencilEnabled()!=main.isStencilEnabled()){
@@ -151,7 +205,8 @@ public final class SwordAtmosphere {
             RenderSystem.setShader(()->material);
             RenderSystem.setShaderTexture(0,scene.getDepthTextureId());RenderSystem.setShaderTexture(1,FLOW);
             Matrix4f clip=e.getProjectionMatrix().mul(e.getModelViewMatrix(),new Matrix4f());
-            material.getUniform("ClipToWorld").set(clip.invert(new Matrix4f()));
+            Matrix4f inverse=clip.invert(new Matrix4f());
+            material.getUniform("ClipToWorld").set(inverse);
             for(var v:volumes) {
                 material.getUniform("Kind").set(v.kind);
                 vec("Origin",v.root);vec("Axis",v.axis);vec("Across",v.across);
@@ -165,6 +220,12 @@ public final class SwordAtmosphere {
             int previousDepth=RenderSystem.getShaderTexture(2);
             RenderSystem.setShaderTexture(2,scene.getDepthTextureId());
             print.getUniform("Pixel").set(1f/light.width,1f/light.height);
+            print.getUniform("Sight").set(sight,reflection==null?0f:sightForm==SwordForm.MORGAN?-1f:1f,shimmer);
+            if(reflection!=null){
+                print.getUniform("ClipToWorld").set(inverse);
+                print.getUniform("ReflectMin").set((float)reflection.minX,(float)reflection.minY,(float)reflection.minZ);
+                print.getUniform("ReflectMax").set((float)reflection.maxX,(float)reflection.maxY,(float)reflection.maxZ);
+            }
             float strength=game.options.screenEffectScale().get().floatValue();
             var focus=clip.transform(new org.joml.Vector4f((float)beatSource.x,(float)beatSource.y,(float)beatSource.z,1));
             float x=.5f,y=.51f;
@@ -175,8 +236,13 @@ public final class SwordAtmosphere {
             print.getUniform("Focus").set(x,y);
             print.getUniform("Breach").set(breakthrough && beatIntensity>0 && focus.w>0?focus.w:0f);
             print.getUniform("Impact").set((float)blackBeat*strength,(float)whiteBeat*strength);
+            int previousSight=RenderSystem.getShaderTexture(3);
+            RenderSystem.setShaderTexture(3,sight>0 && aperture!=null?aperture.getColorTextureId():scene.getColorTextureId());
             try { quad(); }
-            finally { RenderSystem.setShaderTexture(2,previousDepth); }
+            finally {
+                RenderSystem.setShaderTexture(2,previousDepth);
+                RenderSystem.setShaderTexture(3,previousSight);
+            }
             if(!flares.isEmpty()) {
                 // Sample the silhouette at native resolution, after the volume's half-resolution bloom.
                 RenderSystem.enableBlend();

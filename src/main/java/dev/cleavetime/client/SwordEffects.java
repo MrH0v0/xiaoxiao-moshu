@@ -559,6 +559,7 @@ public final class SwordEffects {
     }
     private static void field(RitualMesh m,AbstractClientPlayer actor,Casting s,boolean eyes,float partial,
                               double time,Vec3 camera,double reach) {
+        if(eyes && s.release<s.form.impactTick-2)SwordAtmosphere.aim(s.form,s.held,s.release,partial,camera);
         var pose=authored(actor,s,partial,eyes);
         Vec3 guard=pose.grip().add(pose.axis().scale(.20*pose.units())).subtract(camera);
         if(s.beam!=null)reach=guard.distanceTo(s.beam.end().subtract(camera));

@@ -445,6 +445,12 @@ public final class SwordGameTests {
             var ray=SwordBeam.prepare(a.player,form,form.fullChargeTicks());
             var shot=new SwordBeam.Flight(ray);
             double stop=centre.getBoundingBox().minX-a.feet.x;
+            test.assertTrue(SwordBeam.sight(a.player,form,form.fullChargeTicks())==centre,
+                    "Blade light missed the intercept or marked a passing hit");
+            centre.setInvisible(true);
+            test.assertTrue(SwordBeam.sight(a.player,form,form.fullChargeTicks())==null,
+                    "Blade light revealed an invisible intercept");
+            centre.setInvisible(false);
             test.assertTrue(Math.abs(shot.predict(a.player,0).end().x-a.feet.x-stop)<.01,
                     "Full power pulled the endpoint off aim");
             for(int i=0;i<form.impactTick+1;i++)shot.advance(a.player);
@@ -465,12 +471,17 @@ public final class SwordGameTests {
         for(var form:SwordForm.values()) try(var a=new Arena(test,184)) {
             var wall=BlockPos.containing(a.player.getEyePosition()).east(1);
             var level=a.player.serverLevel();
+            var behind=a.pig(9,0);
             level.setBlockAndUpdate(wall,Blocks.STONE.defaultBlockState());
             try {
                 var shot=new SwordBeam.Flight(SwordBeam.prepare(a.player,form,form.fullChargeTicks()));
+                test.assertTrue(SwordBeam.sight(a.player,form,form.fullChargeTicks())==null,
+                        "Blade light revealed a mob behind a close wall");
                 test.assertTrue(shot.predict(a.player,0).hitFace()==Direction.WEST,
                         "Launch clearance pierced a close wall");
             } finally { level.removeBlock(wall,false); }
+            test.assertTrue(SwordBeam.sight(a.player,form,form.fullChargeTicks())==behind,
+                    "Blade light failed to pick up the exposed target");
             a.player.setXRot(90);
             var target=a.pig(0,-1.74,0);
             var shot=new SwordBeam.Flight(SwordBeam.prepare(a.player,form,form.fullChargeTicks()));
@@ -732,12 +743,17 @@ public final class SwordGameTests {
                 var intercept = a.pig(4, 32, 0);
                 var far = a.pig(0, 60, 0);
                 var flight = new SwordBeam.Flight(SwordBeam.prepare(a.player,form));
+                test.assertTrue(SwordBeam.sight(a.player,form,form.chargeTicks-1)==null &&
+                                SwordBeam.sight(a.player,form,form.chargeTicks)==dodge,
+                        "Blade light should appear on the first intercept when ready");
                 var prediction = flight.predict(a.player,0);
                 test.assertTrue(Math.abs(prediction.origin().distanceTo(prediction.end())-13.6)<.01,
                         "Stroke preview did not lock to the front of the nearest living hitbox");
                 for(int i=0;i<=form.impactTick;i++) flight.advance(a.player);
                 dodge.setPos(dodge.position().add(8,0,0));
                 intercept.setPos(intercept.position().add(-4,0,0));
+                test.assertTrue(SwordBeam.sight(a.player,form,form.chargeTicks)==intercept,
+                        "Blade light stuck to a target that left the ray");
                 while(flight.travelling()) flight.advance(a.player);
                 test.assertTrue(dodge.getHealth()==100 && intercept.getHealth()<100 && far.getHealth()==100,
                         "The travelling wave did not re-evaluate moving hitboxes");
