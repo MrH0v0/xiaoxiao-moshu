@@ -15,7 +15,7 @@ public record ExplosionView(double lift, double zoom, double pitch, double yaw, 
     private static double pulse(double t, double a, double b, double c, double d) {
         return ramp(t,a,b)*(1-ramp(t,c,d));
     }
-    /** Projection, release and the later empty-hand recoil use one clock. */
+    /** Projection, release and the later recoil use one clock. */
     public record Arms(double lift,double drive,double brace,double material) {
         public static final Arms REST=new Arms(0,0,0,0);
         public Vec3 grip(int hand) {
@@ -36,10 +36,10 @@ public record ExplosionView(double lift, double zoom, double pitch, double yaw, 
             boolean cancel=cast.stage()==ExplosionCast.Stage.CANCEL;
             double material=Math.clamp(1+((cancel?cast.changed():now)-cast.opened())/ExplosionCast.PROJECTION,0,1);
             double hold=cancel ? 1-ramp(t,0,ExplosionCast.CANCEL_TAIL) : 1;
-            return new Arms(ExplosionScene.ease(material*1.68)*hold,0,0,material*hold);
+            return new Arms(ExplosionScene.ease(material*1.68)*hold,0,0,material>=1 ? 1 : material*hold);
         }
         double arrival=t-ExplosionCast.IMPACT-eye.distanceTo(cast.target())/WAVE_SPEED;
-        return new Arms(1-ramp(t,0,21),pulse(t,0,2.3,5,21),pulse(arrival,-3.1,1.4,4,19),1-ramp(t,11,21));
+        return new Arms(1-ramp(t,0,21),pulse(t,0,2.3,5,21),pulse(arrival,-3.1,1.4,4,19),1);
     }
     public static ExplosionView sample(ExplosionCast cast, Vec3 eye, Vec3 gaze, double now) {
         Vec3 aim=cast.target().subtract(eye);

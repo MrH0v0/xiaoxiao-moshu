@@ -63,7 +63,7 @@ public final class PalmCasting {
 
     @SubscribeEvent public static void hand(RenderHandEvent e){
         var p=Minecraft.getInstance().player;
-        if(p==null || p.isInvisible() || e.getHand()!=InteractionHand.MAIN_HAND || !e.getItemStack().isEmpty())return;
+        if(p==null || p.isInvisible() || e.getHand()!=InteractionHand.MAIN_HAND || !e.getItemStack().isEmpty() && !e.getItemStack().is(CleaveTime.EXPLOSION_STAFF.get()))return;
         var mat=e.getPoseStack();var out=e.getMultiBufferSource();int sign=side(p);
         var staff=ExplosionCaster.pose(p,e.getPartialTick());
         if(staff!=null){

@@ -114,13 +114,13 @@ public final class SwordEffects {
         double charge() { return Math.clamp(held/form.chargeTicks,0,1)*visible; }
         // Negative held time is the introduction. No charge effects run on that clock.
         double catchProgress() { return Math.clamp(1+held/form.gripTicks(),0,1); }
-        double weight() { return RitualFrame.smooth(catchProgress()); }
+        double weight() { return release>=0 ? joined() : RitualFrame.smooth(catchProgress())*visible; }
         double joined() {
             if(release>=0)return 1-RitualFrame.smooth((release-(dark()?29:22))/9);
             return RitualFrame.smooth(catchProgress()/.68)*visible;
         }
         double material() {
-            if(release>=0)return 1-RitualFrame.smooth((release-(dark()?29:22))/9);
+            if(release>=0 || held>=-form.gripTicks())return 1;
             return Math.clamp((held+form.introTicks())/form.projectionTicks(),0,1)*visible;
         }
         void render(PoseStack mat, MultiBufferSource out, int light, SwordRelic.Pose sword) {
@@ -138,7 +138,9 @@ public final class SwordEffects {
     private static Casting casting(AbstractClientPlayer actor,float partial) {
         var game=Minecraft.getInstance();
         double time=sync(partial);
-        if(!actor.isAlive() || !actor.getMainHandItem().isEmpty()) {
+        var item=SpellNet.relic(actor.getMainHandItem());
+        SwordForm carried=item==null?null:item.sword;
+        if(!actor.isAlive() || !actor.getMainHandItem().isEmpty() && carried==null) {
             if(actor==game.player)localCharge=null;
             return null;
         }
@@ -146,13 +148,15 @@ public final class SwordEffects {
         double held=-1;
         if(actor==game.player) {
             var state=SpellNet.clientState();
-            form=state.mode().sword;
-            if(!actor.isCreative() || form==null){localCharge=null;return null;}
-            int tick=state.swordTicks();
-            if(state.introTicks()>=0){
+            form=carried!=null?carried:state.mode().sword;
+            if(form==null || carried==null && !StaffControls.holding(game)){localCharge=null;return null;}
+            boolean current=state.mode().sword==form && actor.isCreative();
+            int tick=current && carried!=null?state.swordTicks():-1;
+            if(current && state.introTicks()>=0 && (carried!=null || state.introTicks()<form.projectionTicks())){
                 localCharge=form;
                 lastChargeTick=-1;
                 double intro=Math.min(form.introTicks()-.001,state.introTicks()+partial);
+                if(carried!=null)intro=Math.max(form.projectionTicks(),intro);
                 localStarted=time+form.introTicks()-intro;
                 lastHeldTime=time;
                 return new Casting(form,intro-form.introTicks(),-1,1,null);
@@ -168,16 +172,18 @@ public final class SwordEffects {
             } else lastChargeTick=-1;
         } else {
             var signal=SwordSignal.of(actor.getId());
-            var pending=latest(actor.getId());
-            if(signal!=null && signal.form()==null || signal==null && pending==null)return null;
-            form=signal!=null?signal.form():pending.beam.form();
-            if(signal!=null && signal.started()>=0)
-                return new Casting(form,time-signal.started(),-1,1,null);
+            form=carried!=null?carried:signal==null?null:signal.form();
+            if(form==null)return null;
+            if(signal!=null && signal.form()==form && signal.started()>=0) {
+                double age=time-signal.started();
+                if(carried!=null || age<-form.gripTicks())
+                    return new Casting(form,carried==null?age:Math.max(age,-form.gripTicks()),-1,1,null);
+            }
         }
         if(held>=0)return new Casting(form,held,-1,1,null);
         var last=latest(actor.getId());
         double mostRecentStart=actor==game.player?localStarted:SwordSignal.lastStart(actor.getId());
-        if(last!=null && last.beam.form()==form && mostRecentStart<=last.beam.releasedAt()) {
+        if(carried!=null && last!=null && last.beam.form()==form && mostRecentStart<=last.beam.releasedAt()) {
             double age=last.age(game.levelRenderer.getTicks(),partial);
             if(age<=(form==SwordForm.MORGAN?38:31)) {
                 if(actor==game.player)localCharge=null;
@@ -186,10 +192,13 @@ public final class SwordEffects {
         }
         if(actor==game.player && localCharge==form) {
             double fade=1-RitualFrame.smooth((time-lastHeldTime)/6);
-            if(fade>.001)return new Casting(form,lastHeldTime-localStarted,-1,fade,null);
+            double stopped=lastHeldTime-localStarted;
+            if(fade>.001 && (carried!=null || stopped<-form.gripTicks()))
+                return new Casting(form,carried==null?stopped:Math.max(stopped,-form.gripTicks()),-1,fade,null);
             localCharge=null;
         }
-        return null;
+        // A materialized relic rests in the original one-handed pose, even after a reload.
+        return carried==null?null:new Casting(carried,-carried.gripTicks(),-1,1,null);
     }
     private static Vec3 aim(AbstractClientPlayer actor,Casting s,float partial) {
         if(s.beam!=null)return s.beam.end();
@@ -296,8 +305,9 @@ public final class SwordEffects {
         }
     }
 
-    public static boolean hideOffhand(LivingEntity actor,HumanoidArm arm) {
-        return body!=null && body.actor==actor && arm!=actor.getMainArm() && body.state.joined()>.001;
+    public static boolean replacesHandItem(LivingEntity actor,HumanoidArm arm) {
+        if(arm==actor.getMainArm())return actor instanceof AbstractClientPlayer && SpellNet.relic(actor.getMainHandItem())!=null;
+        return body!=null && body.actor==actor && body.state.joined()>.001;
     }
     public static void projectionLayer(LivingEntity actor,PlayerModel<?> model,PoseStack poses,
                                        MultiBufferSource buffers,int light,float partial) {
@@ -316,21 +326,21 @@ public final class SwordEffects {
         Casting s=casting(actor,e.getPartialTick());
         if(s==null)return;
         if(e.getHand()!=InteractionHand.MAIN_HAND){if(s.joined()>.001)e.setCanceled(true);return;}
-        if(!e.getItemStack().isEmpty())return;
+        if(!e.getItemStack().isEmpty() && SpellNet.relic(e.getItemStack())==null)return;
         e.setCanceled(true);
-        var carry=SwordCarry.eyes(actor.getMainArm(),0,0);
+        var carry=SwordCarry.eyes(actor.getMainArm(),actor.getAttackAnim(e.getPartialTick()),0);
         var camera=game.gameRenderer.getMainCamera();
         var world=authored(actor,s,e.getPartialTick(),true);
         var cast=new SwordRelic.Pose(viewVector(world.grip().subtract(camera.getPosition()),camera),
                 viewVector(world.axis(),camera),viewVector(world.cross(),camera),world.units());
         var sword=cast;
-        if(s.held<0){
+        if(s.weight()<1){
             double side=actor.getMainArm()==HumanoidArm.RIGHT?1:-1;
             double reach=1-RitualFrame.smooth((s.held+s.form.introTicks())/14);
             var grip=carry.grip().add(side*(.105+.06*reach),.06-.13*reach,-.69+.065*reach);
             var from=new SwordRelic.Pose(grip,carry.axis(),carry.cross());
             var pivot=alignCarry(from,cast).blend(cast,s.weight());
-            double lift=Math.sin(Math.PI*s.catchProgress());
+            double lift=Math.sin(Math.PI*s.catchProgress())*s.visible;
             sword=new SwordRelic.Pose(pivot.grip().add(0,.27*lift*lift,0),pivot.axis(),pivot.cross(),pivot.units());
         }
         var mat=e.getPoseStack();int light=e.getPackedLight();

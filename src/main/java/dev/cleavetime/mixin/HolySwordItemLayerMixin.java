@@ -18,7 +18,7 @@ abstract class HolySwordItemLayerMixin {
     @Inject(method="renderArmWithItem",at=@At("HEAD"),cancellable=true)
     private void cleavetime$heldSword(LivingEntity actor,ItemStack stack,ItemDisplayContext display,HumanoidArm arm,
             PoseStack poses,MultiBufferSource buffers,int light,CallbackInfo ci) {
-        if (SwordEffects.hideOffhand(actor,arm)) ci.cancel();
+        if (SwordEffects.replacesHandItem(actor,arm)) ci.cancel();
     }
 
     // Vanilla skips renderArmWithItem entirely when both stacks are empty.

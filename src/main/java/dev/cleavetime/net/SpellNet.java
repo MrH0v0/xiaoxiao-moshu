@@ -28,6 +28,8 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.Vec3;
@@ -176,7 +178,9 @@ public final class SpellNet {
 
     private static final class Controls {
         final ServerLevel level;
-        Mode mode = Mode.CLEAVE;
+        Mode mode = Mode.CLEAVE; // Empty-hand wheel selection, independent of the held relic.
+        Mode focus;
+        Mode activeMode() { return focus == null ? mode : focus; }
         int hour = 12;
         boolean lowerHeld;
         int swordTicks = -1, introTicks = -1;
@@ -203,7 +207,7 @@ public final class SpellNet {
         Controls(ServerLevel level) { this.level = level; }
         boolean casting() { return phase == Phase.CHARGING || phase == Phase.READY; }
         State state() {
-            return new State(mode, aimForward != null || foldAim != null, phase, ticks, sealOrigin, facing, castId,
+            return new State(activeMode(), aimForward != null || foldAim != null, phase, ticks, sealOrigin, facing, castId,
                     phase == Phase.RELEASED ? rewoundBlocks : List.of(), center, swordTicks, phase == Phase.RELEASED ? releasedAt : -1, introTicks);
         }
         void end(Phase result) {
@@ -212,6 +216,7 @@ public final class SpellNet {
             slot = -1;
         }
         void interrupt() {
+            focus = null;
             lowerHeld=false;
             if (explosion != null) { explosion.cancel(); explosion = null; }
             if (ward != null) { ward.close(); ward = null; }
@@ -298,9 +303,37 @@ public final class SpellNet {
     public static void send(Action action) { PacketDistributor.sendToServer(new Input(action)); }
     public static void cut(Vec3 eye, List<Vec3> rays) { PacketDistributor.sendToServer(new Stroke(eye, rays)); }
 
-    public static boolean canCast(net.minecraft.world.entity.player.Player player) {
-        return player.isAlive() && player.isCreative() && player.getMainHandItem().isEmpty()
-                && player.containerMenu == player.inventoryMenu;
+    public static Mode relic(ItemStack stack) {
+        if (stack.isEmpty()) return null;
+        if (stack.is(CleaveTime.EXCALIBUR.get())) return Mode.EXCALIBUR;
+        if (stack.is(CleaveTime.MORGAN.get())) return Mode.MORGAN;
+        if (stack.is(CleaveTime.EXPLOSION_STAFF.get())) return Mode.EXPLOSION;
+        return null;
+    }
+
+    public static boolean canChannel(Player player) {
+        return player.isAlive() && player.isCreative() && player.containerMenu == player.inventoryMenu
+                && (player.getMainHandItem().isEmpty() || relic(player.getMainHandItem()) != null);
+    }
+
+    public static boolean canCast(Player player) {
+        return player.getMainHandItem().isEmpty() && canChannel(player);
+    }
+
+    // Commit once, to the same empty slot that began the projection. Ending the cast
+    // clears only its controls. From here the stack belongs to the vanilla inventory.
+    private static void materialize(ServerPlayer player, Controls control) {
+        if (control.focus != null || interrupted(player, control)) return;
+        var item = switch (control.mode) {
+            case EXCALIBUR -> CleaveTime.EXCALIBUR;
+            case MORGAN -> CleaveTime.MORGAN;
+            case EXPLOSION -> CleaveTime.EXPLOSION_STAFF;
+            default -> throw new IllegalStateException("No projected item for " + control.mode);
+        };
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item.get()));
+        player.getInventory().setChanged();
+        player.inventoryMenu.broadcastChanges();
+        control.focus = control.mode;
     }
 
     private static Controls controlsFor(ServerPlayer player) {
@@ -342,12 +375,14 @@ public final class SpellNet {
     }
 
     private static boolean interrupted(ServerPlayer player, Controls control) {
-        return !canCast(player) || control.slot != player.getInventory().selected
+        return !canChannel(player) || relic(player.getMainHandItem()) != control.focus
+                || control.slot != player.getInventory().selected
                 || player.hurtTime > control.lastHurt;
     }
 
     static void handle(ServerPlayer player, Action action) {
         Controls control = controlsFor(player);
+        Mode item = relic(player.getMainHandItem());
         if (action == Action.CANCEL || control.slot >= 0 && interrupted(player, control)) {
             if (control.mode==Mode.TIME && control.hour!=12) HourSpells.cancel(player);
             control.interrupt();
@@ -356,9 +391,11 @@ public final class SpellNet {
                 control.lowerHeld=false; control.slot=-1;
                 HourSpells.release(player,control.hour);
             } else if (control.casting()) release(player, control);
-        } else if (!canCast(player)) {
+        } else if (!canChannel(player)) {
             player.displayClientMessage(Component.translatable("message.cleavetime.creative"), true);
-        } else {
+        } else if (item == null || action == Action.SWORD_PRESS || action == Action.SWORD_RELEASE
+                || action == Action.EXPLOSION_PRESS || action == Action.EXPLOSION_RELEASE) {
+            Mode selected = item == null ? control.mode : item;
             switch (action) {
                 case SELECT_CLEAVE, SELECT_TIME, SELECT_EXCALIBUR, SELECT_MORGAN, SELECT_FOLD, SELECT_FOLD_AUTO, SELECT_RHO_AIAS, SELECT_EXPLOSION -> {
                     if(control.mode==Mode.TIME && control.hour!=12) HourSpells.cancel(player);
@@ -390,20 +427,23 @@ public final class SpellNet {
                 }
                 case WARD_RELEASE -> { if (control.ward != null) control.interrupt(); }
                 case EXPLOSION_PRESS -> {
-                    if (control.mode != Mode.EXPLOSION || control.explosion != null) break;
+                    if (selected != Mode.EXPLOSION || control.explosion != null) break;
                     var target = RewindTarget.pick(player).orElse(null);
                     if (target == null) {
                         player.displayClientMessage(Component.translatable("message.cleavetime.explosion_aim", RewindTarget.RANGE), true);
                         break;
                     }
+                    control.focus = item;
                     control.explosion = new ExplosionSpell(player, target.surface());
                     control.slot = player.getInventory().selected;
                     control.lastHurt = player.hurtTime;
                 }
                 case EXPLOSION_RELEASE -> {
-                    if (control.mode != Mode.EXPLOSION || control.explosion == null) break;
+                    if (control.explosion == null) break;
+                    if (control.explosion.formed()) materialize(player, control);
                     control.explosion.release(player);
                     control.explosion = null;
+                    control.focus = null;
                     control.slot = -1;
                 }
                 case FOLD_PRESS -> {
@@ -449,17 +489,18 @@ public final class SpellNet {
                     }
                 }
                 case SWORD_PRESS -> {
-                    if (control.mode.sword != null && control.swordTicks < 0 && control.introTicks < 0
+                    if (selected.sword != null && control.swordTicks < 0 && control.introTicks < 0
                             && (control.strokes.isEmpty() || !control.strokes.getLast().travelling())) {
-                        control.introTicks = 0;
-                        control.swordStarted = player.serverLevel().getGameTime() + control.mode.sword.introTicks();
+                        control.focus = item;
+                        control.introTicks = item == null ? 0 : selected.sword.projectionTicks();
+                        control.swordStarted = player.serverLevel().getGameTime() + selected.sword.introTicks() - control.introTicks;
                         control.slot = player.getInventory().selected;
                         control.lastHurt = player.hurtTime;
                     }
                 }
                 case HOUR_CUT -> { if(control.mode==Mode.TIME && control.hour==10) HourSpells.cut(player); }
                 case SWORD_RELEASE -> {
-                    SwordForm sword = control.mode.sword;
+                    SwordForm sword = control.activeMode().sword;
                     if (control.introTicks >= 0) { control.interrupt(); break; }
                     if (sword == null || control.swordTicks < 0) break;
                     int held = control.swordTicks;
@@ -563,26 +604,32 @@ public final class SpellNet {
         }
         if (control.pending != null && --control.ticksUntilRecovery == 0) recover(player, control);
         if (control.introTicks >= 0) {
-            if (++control.introTicks == control.mode.sword.introTicks()) {
+            SwordForm form = control.activeMode().sword;
+            if (++control.introTicks == form.projectionTicks()) materialize(player, control);
+            if (control.introTicks == form.introTicks()) {
                 control.introTicks = -1;
                 control.swordTicks = 0;
                 control.swordStarted = player.serverLevel().getGameTime();
-                control.pressure = new SwordBeam.Charge(control.mode.sword);
+                control.pressure = new SwordBeam.Charge(form);
             }
-        } else if (control.swordTicks >= 0 && control.swordTicks < control.mode.sword.fullChargeTicks()) {
+        } else if (control.swordTicks >= 0 && control.swordTicks < control.activeMode().sword.fullChargeTicks()) {
             ++control.swordTicks;
         }
         if (control.swordTicks > 0 && control.pressure != null) control.pressure.advance(player,player.position(),true);
         control.strokes.removeIf(stroke -> stroke.advance(player));
         control.lastHurt = player.hurtTime;
         if (control.ward != null) control.ward.tick(player);
-        if (control.explosion != null) control.explosion.holding(player);
+        if (control.explosion != null) {
+            if (control.focus == null && control.explosion.formed()) materialize(player, control);
+            control.explosion.holding(player);
+        }
         publish(player, control);
     }
 
     private static void publish(ServerPlayer player, Controls control) {
         State state = control.state();
-        SwordForm visible = canCast(player) ? state.mode.sword : null;
+        Mode item = relic(player.getMainHandItem());
+        SwordForm visible = canChannel(player) ? (item == null ? state.mode : item).sword : null;
         long started = state.swordTicks >= 0 || state.introTicks >= 0 ? control.swordStarted : -1;
         boolean refresh = started >= 0 && (player.tickCount + player.getId()) % 40 == 0;
         if (visible != control.lastVisibleForm || started != control.lastVisibleStart || refresh) {

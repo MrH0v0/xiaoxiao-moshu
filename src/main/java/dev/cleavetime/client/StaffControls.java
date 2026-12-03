@@ -44,7 +44,19 @@ public final class StaffControls {
     private static Object level;
 
     static boolean holding(Minecraft game) {
-        return game.player != null && SpellNet.canCast(game.player) && spellSlot == game.player.getInventory().selected;
+        return game.player != null && SpellNet.canChannel(game.player)
+                && (!game.player.getMainHandItem().isEmpty() || spellSlot == game.player.getInventory().selected);
+    }
+
+    static Mode activeMode(Minecraft game) {
+        Mode item = SpellNet.relic(game.player.getMainHandItem());
+        return item == null ? mode : item;
+    }
+
+    private static boolean canHold(Minecraft game) {
+        return holding(game) && game.isWindowActive() && game.getOverlay() == null
+                && game.screen == null && heldSlot == game.player.getInventory().selected
+                && activeMode(game) == heldMode;
     }
 
     static boolean available(Minecraft game) {
@@ -188,7 +200,7 @@ public final class StaffControls {
         if (event.getButton() != GLFW.GLFW_MOUSE_BUTTON_RIGHT) return;
         Minecraft game = Minecraft.getInstance();
         if (event.getAction() == GLFW.GLFW_RELEASE && heldMode != null) {
-            endHold(game.screen == null && available(game) && heldSlot == game.player.getInventory().selected);
+            endHold(canHold(game));
             event.setCanceled(true);
             return;
         }
@@ -196,6 +208,7 @@ public final class StaffControls {
         event.setCanceled(true);
         if (event.getAction() != GLFW.GLFW_PRESS) return;
         tabTicks = -1;
+        Mode mode = activeMode(game);
         if (!game.mouseHandler.isMouseGrabbed()) {
             game.mouseHandler.grabMouse();
         } else if (mode != Mode.CLEAVE) {
@@ -277,16 +290,13 @@ public final class StaffControls {
         dev.cleavetime.time.HourField.expire(game.level);
         dev.cleavetime.time.HourTrace.expire(game.level);
         if (modeGrace > 0) modeGrace--;
-        else mode = SpellNet.clientState().mode();
+        else if (game.player != null && game.player.getMainHandItem().isEmpty()) mode = SpellNet.clientState().mode();
         if (gestureSlot >= 0 && (!available(game) || gestureSlot != game.player.getInventory().selected)) resetGesture();
         if (awaitingReveal && pendingCutResult == null && !CasterImpact.waitingForReveal()
                 && now() - releasedAt > 2500) onCleaveRevealed();
         if (resultTicks > 0 && !awaitingReveal) resultTicks--;
-        if (!available(game) || game.screen != null) {
-            tabTicks = -1;
-            endHold(false);
-        }
-        if (heldMode != null && heldSlot != game.player.getInventory().selected) endHold(false);
+        if (!available(game) || game.screen != null) tabTicks = -1;
+        if (heldMode != null && !canHold(game)) endHold(false);
         if (game.screen instanceof StaffScreen screen && !available(game)) screen.onClose();
         if (game.screen instanceof AimScreen aim && aim.endedOnServer()) aim.onClose();
         if (tabTicks >= 0 && ++tabTicks >= 4) {
@@ -299,7 +309,8 @@ public final class StaffControls {
     @SubscribeEvent
     public static void hideItemName(RenderGuiLayerEvent.Pre event) {
         if (event.getName().equals(VanillaGuiLayers.SELECTED_ITEM_NAME)
-                && Minecraft.getInstance().screen instanceof StaffScreen) event.setCanceled(true);
+                && (Minecraft.getInstance().screen instanceof StaffScreen || holding(Minecraft.getInstance())))
+            event.setCanceled(true);
     }
 
     @SubscribeEvent
@@ -322,6 +333,7 @@ public final class StaffControls {
     public static void hud(RenderGuiEvent.Post event) {
         Minecraft game = Minecraft.getInstance();
         if (!holding(game) || game.screen != null || game.options.hideGui) return;
+        Mode mode = activeMode(game);
         if (mode == Mode.CLEAVE && (awaitingReveal || pendingCutResult != null || now() - revealTime < RESULT_DELAY_MS
                 || releasedAt != 0 && resultTicks == 0 && now() - releasedAt < 295)) return;
         var state = SpellNet.clientState();
@@ -360,7 +372,8 @@ public final class StaffControls {
             if (state.mode()==mode && state.introTicks()>=0)
                 status = Component.translatable(state.introTicks()<mode.sword.projectionTicks()
                         ? "hud.cleavetime.project_sword" : "hud.cleavetime.catch_sword", name);
-            else if (ticks < 0) status = Component.translatable("hud.cleavetime.sword", name, mode.sword.chargeTicks / 20);
+            else if (ticks < 0) status = Component.translatable(game.player.getMainHandItem().isEmpty()
+                    ? "hud.cleavetime.sword" : "hud.cleavetime.held_sword", name, mode.sword.chargeTicks / 20);
             else if (ticks < mode.sword.chargeTicks) status = Component.translatable("hud.cleavetime.sword_charging",
                     name, (mode.sword.chargeTicks - ticks + 19) / 20);
             else if(ticks >= mode.sword.fullChargeTicks()) status = Component.translatable("hud.cleavetime.sword_peak", name, dev.cleavetime.sword.SwordForm.MAX_POWER);
