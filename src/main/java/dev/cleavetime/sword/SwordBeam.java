@@ -88,9 +88,13 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
     public static SwordBeam cast(ServerPlayer caster, SwordForm form) {
         SwordBeam beam = prepare(caster, form);
         var target = beam.firstTarget(caster,0,beam.end,null);
-        if (target == null) return beam;
-        var impact = beam.atTarget(caster,target,null);
-        target.entity.hurt(caster.serverLevel().damageSources().indirectMagic(caster,caster),beam.damage());
+        var impact = target == null ? beam : beam.atTarget(caster,target,null);
+        var direct = new HashSet<Integer>();
+        if (target != null) {
+            direct.add(target.entity.getId());
+            target.entity.hurt(caster.serverLevel().damageSources().indirectMagic(caster,caster),beam.damage());
+        }
+        beam.sweep(caster,0,beam.origin.distanceTo(impact.end),new HashSet<>(),direct,null);
         return impact;
     }
 
@@ -270,7 +274,7 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
     }
 
     /** The widened beam can hit at full power without pulling the endpoint off aim. */
-    private void sweep(ServerPlayer caster,double from,double to,Set<Integer> grazed,Set<Integer> direct,Cover cover) {
+    private void sweep(ServerPlayer caster,double from,double to,Set<Integer> grazed,Set<Integer> direct,@Nullable Cover cover) {
         if(to<=from)return;
         var level=caster.serverLevel();
         var view=new LoadedBlockView(level);
