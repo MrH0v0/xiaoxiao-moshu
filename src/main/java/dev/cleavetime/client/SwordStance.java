@@ -8,18 +8,8 @@ final class SwordStance {
     private static final Vec3 UP = new Vec3(0, 1, 0), FORWARD = new Vec3(0, 0, 1);
     private SwordStance() {}
 
-    static Vec3 bodyGrip(SwordForm form,SwordMotion.Frame f,double release) {
-        Vec3 keyed=new Vec3(f.gripX(),f.gripY(),f.gripZ());
-        if(release<0)return keyed;
-        boolean dark=form==SwordForm.MORGAN;
-        double drop=RitualFrame.smooth(1-Math.max(0,f.angle())/90)
-                *(1-RitualFrame.smooth((release-(dark?22:19))/(dark?16:12)));
-        // With the original upright player model the upper grip crosses the sternum.
-        Vec3 chest=new Vec3(f.gripX(),dark?1.205:1.235,dark?.48:.50);
-        double t=release-form.impactTick;
-        double brace=RitualFrame.smooth(release/2.2)*(1-RitualFrame.smooth((t+3.8)/3.1));
-        double follow=RitualFrame.smooth(t/1.8)*(1-RitualFrame.smooth((t-1.8)/4.3));
-        return keyed.lerp(chest,drop).add(0,.075*brace-.072*follow,-.11*brace+.068*follow);
+    static Vec3 bodyGrip(SwordMotion.Frame f) {
+        return new Vec3(f.gripX(),f.gripY(),f.gripZ());
     }
 
     /** Relative to the eye, with positive Z into the scene. Camera pitch can never pull the hilt away. */
@@ -27,11 +17,17 @@ final class SwordStance {
         double lift=RitualFrame.smooth((body.y-.92)/.96);
         Vec3 rest=new Vec3(.15+.46*body.x,-.37+.16*lift,.49+.205*Math.clamp(body.z/.86,0,1));
         if(release<0)return rest;
-        // Pull the joined hands towards the eye, then drive both down and slightly forward.
+        // The hand near the brow leads the fast part of the cut. Carry the compression
+        // through the impact even with camera recoil and the exposure pass disabled.
         double t=release-form.impactTick;
-        double brace=RitualFrame.smooth(release/2.)*(1-RitualFrame.smooth((t+3.6)/3.15));
-        double drive=RitualFrame.smooth((t+3.4)/3.75)*(1-RitualFrame.smooth((t-.5)/6.2));
-        return rest.add(.043*brace-.056*drive,.115*brace-.105*drive,-.095*brace+.064*drive);
+        double brace=RitualFrame.smooth(release/2.8)*(1-RitualFrame.smooth((t+2.7)/2.65));
+        double drive=RitualFrame.smooth((t+2.8)/2.8)*(1-RitualFrame.smooth((t-6)/10));
+        double press=RitualFrame.smooth((t+.32)/1.25)*(1-RitualFrame.smooth((t-3.4)/6.3));
+        // Ease off the centreline after the brake so the foreshortened
+        // metal clears the fists and frames the impact in the distance.
+        double recover=RitualFrame.smooth((t-2.9)/7.1)*(1-RitualFrame.smooth((t-13)/12));
+        return rest.add(.037*brace-.088*drive+.139*recover,
+                .19*brace-.044*press-.023*recover,-.087*brace+.067*drive-.059*recover);
     }
 
     static SwordRelic.Pose pose(SwordMotion.Frame frame,Vec3 grip, Vec3 target, boolean committed) {
