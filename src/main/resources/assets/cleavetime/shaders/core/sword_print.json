@@ -6,9 +6,14 @@
       "name": "Sampler0"
     },
     {"name":"Sampler1"},
-    {"name":"Sampler2"}
+    {"name":"Sampler2"},
+    {"name":"Sampler3"}
   ],
   "uniforms": [
+    {"name":"Sight","type":"float","count":3,"values":[0,0,0]},
+    {"name":"ReflectMin","type":"float","count":3,"values":[0,0,0]},
+    {"name":"ReflectMax","type":"float","count":3,"values":[0,0,0]},
+    {"name":"ClipToWorld","type":"matrix4x4","count":16,"values":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
     {"name":"Breach","type":"float","count":1,"values":[0]},
     {"name":"Focus","type":"float","count":2,"values":[0.5,0.5]},
     {

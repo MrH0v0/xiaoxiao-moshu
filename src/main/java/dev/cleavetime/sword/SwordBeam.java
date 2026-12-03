@@ -18,6 +18,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -73,6 +74,12 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
 
     private record Stop(Vec3 point, @Nullable Direction face) {}
 
+    // Leave room for the two-handed stroke. Aimed dives still detonate at point blank.
+    static final double LAUNCH_CLEARANCE = 2.6;
+    boolean levelStroke() {
+        return Math.abs(end.y-origin.y) <= .26*origin.distanceTo(end);
+    }
+
     public double power() { return form.power(held); }
     public double heightScale() { return Math.sqrt(power()); }
     public double blastRadius() { return form.blastRadius * power(); }
@@ -82,9 +89,13 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
     public static SwordBeam cast(ServerPlayer caster, SwordForm form) {
         SwordBeam beam = prepare(caster, form);
         var target = beam.firstTarget(caster,0,beam.end,null);
-        if (target == null) return beam;
-        var impact = beam.atTarget(caster,target,null);
-        target.entity.hurt(caster.serverLevel().damageSources().indirectMagic(caster,caster),beam.damage());
+        var impact = target == null ? beam : beam.atTarget(caster,target,null);
+        var direct = new HashSet<Integer>();
+        if (target != null) {
+            direct.add(target.entity.getId());
+            target.entity.hurt(caster.serverLevel().damageSources().indirectMagic(caster,caster),beam.damage());
+        }
+        beam.sweep(caster,0,beam.origin.distanceTo(impact.end),new HashSet<>(),direct,null);
         return impact;
     }
 
@@ -113,9 +124,9 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
         return hit.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK?hit.getLocation():stop.face==null?null:stop.point;
     }
 
-    private static boolean enemy(ServerPlayer caster,LivingEntity e) {
+    private static boolean enemy(Player caster,LivingEntity e) {
         return e!=caster && e.isAlive() && !e.isSpectator() && !e.isAlliedTo(caster)
-                && !(e instanceof net.minecraft.world.entity.player.Player p && (p.isCreative() || !caster.canHarmPlayer(p)))
+                && !(e instanceof Player p && (p.isCreative() || !caster.canHarmPlayer(p)))
                 && !(e instanceof net.minecraft.world.entity.decoration.ArmorStand);
     }
 
@@ -263,26 +274,33 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
         }
     }
 
-    /** An outer, non-stopping fringe. Clip to the front that actually travelled this tick. */
-    private void sweep(ServerPlayer caster,double from,double to,Set<Integer> grazed,Set<Integer> direct,Cover cover) {
+    /** The widened beam can hit at full power without pulling the endpoint off aim. */
+    private void sweep(ServerPlayer caster,double from,double to,Set<Integer> grazed,Set<Integer> direct,@Nullable Cover cover) {
         if(to<=from)return;
         var level=caster.serverLevel();
         var view=new LoadedBlockView(level);
         Vec3 axis=end.subtract(origin).normalize(), a=origin.add(axis.scale(from)), b=origin.add(axis.scale(to));
         double width=form.pathWidth(held);
         double core=form.radius*power();
-        for(var e:level.getEntitiesOfClass(LivingEntity.class,new AABB(a,b).inflate(width),
+        double envelope=width*(.58+.42*Math.min(1,to/12));
+        for(var e:level.getEntitiesOfClass(LivingEntity.class,sliceBounds(a,b,axis,envelope),
                 v->enemy(caster,v) && !direct.contains(v.getId()) && !grazed.contains(v.getId()))) {
             Vec3 edge=contact(a,axis,to-from,width,e.getBoundingBox());
             if(edge==null)continue;
             double d=edge.subtract(origin).dot(axis);
             Vec3 point=origin.add(axis.scale(d));
             double bank=width*(.58+.42*Math.min(1,d/12));
-            double fringe=Math.clamp((edge.distanceTo(point)-core)/Math.max(.01,bank-core),0.,1.);
+            double offset=edge.distanceTo(point);
+            double fringe=Math.clamp((offset-core)/Math.max(.01,bank-core),0.,1.);
             if(fringe>=1 || clip(view,CollisionContext.of(caster),point,edge,cover).point.distanceToSqr(edge)>1e-8
                     || clip(view,CollisionContext.of(caster),origin,edge,cover).point.distanceToSqr(edge)>1e-8)continue;
-            grazed.add(e.getId());
-            e.hurt(level.damageSources().indirectMagic(caster,caster),(float)(damage()*(.08+.42*(1-fringe)*(1-fringe))));
+            if(offset<=core) {
+                direct.add(e.getId());
+                e.hurt(level.damageSources().indirectMagic(caster,caster),damage());
+            } else {
+                grazed.add(e.getId());
+                e.hurt(level.damageSources().indirectMagic(caster,caster),(float)(damage()*(.08+.42*(1-fringe)*(1-fringe))));
+            }
         }
     }
 
@@ -363,16 +381,44 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
         return new SwordBeam(casterId,form,origin,axisPoint,null,foot == null ? target.contact : foot,releasedAt,held);
     }
 
-    private Target firstTarget(ServerPlayer caster, double previous, Vec3 stop, @Nullable Cover tornCover) {
-        var level = caster.serverLevel();
-        var view = new LoadedBlockView(level);
+    /** For the wielder's reflected blade light. The actual front still re-tests moving targets.
+     * An empty sightline needs no block trace, even with hundreds of blocks of reach. */
+    @Nullable
+    public static LivingEntity sight(Player caster, SwordForm form, int held) {
+        if (held < form.chargeTicks) return null;
+        Vec3 origin = caster.getEyePosition(), axis = caster.getLookAngle().normalize();
+        Vec3 end = origin.add(axis.scale(form.range(held)));
+        var ray = new SwordBeam(caster.getId(),form,origin,end,null,null,0,held);
+        var level = caster.level();
+        BlockGetter blocks = caster instanceof ServerPlayer p ? new LoadedBlockView(p.serverLevel()) : level;
         var context = CollisionContext.of(caster);
+        var target = ray.intercept(caster,0,end,point ->
+                clip(level,blocks,context,origin,point,null).point.distanceToSqr(point) <= 1e-8);
+        if (target == null || target.entity.isInvisibleTo(caster)) return null;
+        // The visible edge of a mob can protrude around a wall that stops the centre ray first.
+        Vec3 centre = origin.add(axis.scale(target.along));
+        Stop stop = clip(level,blocks,context,origin,centre,null);
+        return stop.face == null && stop.point.distanceToSqr(centre) <= 1e-8 ? target.entity : null;
+    }
+
+    private Target firstTarget(ServerPlayer caster, double previous, Vec3 stop, @Nullable Cover tornCover) {
+        var view = new LoadedBlockView(caster.serverLevel());
+        var context = CollisionContext.of(caster);
+        return intercept(caster,previous,stop,point ->
+                clip(view,context,origin,point,tornCover).point.distanceToSqr(point) <= 1e-8);
+    }
+
+    private Target intercept(Player caster, double previous, Vec3 stop, java.util.function.Predicate<Vec3> clear) {
+        var level = caster.level();
         Vec3 direction = end.subtract(origin).normalize();
         double limit = origin.distanceTo(stop);
+        // Shared by preview and each moving slice. Only the original, aimed
+        // core stops a cast. Block collisions deliberately have no dead zone.
+        if (levelStroke()) previous = Math.max(previous, LAUNCH_CLEARANCE);
         if (limit <= previous + 1e-6) return null;
         Vec3 start = origin.add(direction.scale(previous));
-        double radius = form.radius * power();
-        var search = new AABB(start,stop).inflate(radius);
+        double radius = form.radius;
+        var search = sliceBounds(start,stop,direction,radius);
         Target closest = null;
         for (var entity : level.getEntitiesOfClass(LivingEntity.class, search,
                 e -> enemy(caster,e))) {
@@ -396,7 +442,7 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
                 lo = Math.max(previous,hi);
             }
             if (closest != null && (lo > closest.along || lo == closest.along && entity.getId() >= closest.entity.getId())) continue;
-            if (clip(view,context,origin,point,tornCover).point.distanceToSqr(point) > 1e-8) continue;
+            if (!clear.test(point)) continue;
             closest = new Target(entity,point,lo);
         }
         return closest;
@@ -406,10 +452,14 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
         return clip(view,context,from,to,null);
     }
     private static Stop clip(LoadedBlockView view,CollisionContext context,Vec3 from,Vec3 to,@Nullable Cover tornCover) {
+        return clip(view.level(),view,context,from,to,tornCover);
+    }
+    private static Stop clip(net.minecraft.world.level.Level level, BlockGetter view,
+                             CollisionContext context,Vec3 from,Vec3 to,@Nullable Cover tornCover) {
         Vec3 extended = to.add(to.subtract(from).normalize().scale(1e-6));
         return BlockGetter.traverseBlocks(from, extended, view, (blocks, pos) -> {
-            var chunk = blocks.chunk(pos);
-            if (chunk == null || !blocks.level().getWorldBorder().isWithinBounds(pos)) {
+            var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+            if (chunk == null || !level.getWorldBorder().isWithinBounds(pos)) {
                 Vec3 entry = new AABB(pos).clip(from,extended).orElse(from);
                 return new Stop(entry.lerp(from,Math.min(1,.02/Math.max(.001,entry.distanceTo(from)))),null);
             }
@@ -424,6 +474,13 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
             if (hit == null || from.distanceToSqr(hit.getLocation()) > from.distanceToSqr(to) + 1e-8) return null;
             return new Stop(hit.getLocation(), hit.getDirection());
         }, blocks -> new Stop(to, null));
+    }
+
+    // Bound the flat-ended cylinder by projecting its cross section onto each
+    // world axis. A cardinal shot need only query mobs in the advancing slab.
+    private static AABB sliceBounds(Vec3 start,Vec3 end,Vec3 axis,double r) {
+        return new AABB(start,end).inflate(r*Math.hypot(axis.y,axis.z)+1e-6,
+                r*Math.hypot(axis.x,axis.z)+1e-6, r*Math.hypot(axis.x,axis.y)+1e-6);
     }
 
     /** Intersect the real hitbox with the beam's circular section and flat end planes. */

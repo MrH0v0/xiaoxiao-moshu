@@ -435,16 +435,20 @@ final class SwordLight {
     }
 
     static void channel(RitualMesh m,Vec3 a,Vec3 b,Vec3 side,double length,double ageA,double ageB,
-                        boolean dark,int segment,double distance,double distanceEnd,boolean water) {
+                        boolean dark,int segment,double distance,double distanceEnd,boolean water,double dropA,double dropB) {
         double span=a.distanceTo(b);
         if(ageB<0 || ageA>44 || span<.001)return;
         Vec3 along=b.subtract(a).normalize();
-        double gain=ease((distance-1.8)/Math.min(11,length*.40));
+        double threshold=Math.min(8,length*.40);
+        double gain=ease((distance-1.8)/threshold);
         double heat=gain*(1-ease((ageB-12)/31));
         if(heat<.002)return;
         // A continuous current moves downstream even after the two banks have separated.
         // Its phase is continuous across segments and uses fractional time, not 8-bit age.
-        double frequency=.25/Math.sqrt(side.length());
+        double scale=Math.sqrt(side.length());
+        double frequency=.25/scale;
+        // Use a common horizontal tangent. Adjacent pieces must meet even at a sharp drop.
+        Vec3 forward=UP.cross(side).normalize();
         boolean stream=SwordWake.stream(m.transform(),a.add(0,.14,0),b.add(0,.14,0),side,
                 distance*frequency-ageA*.17,distanceEnd*frequency-ageB*.17,dark,alpha(234*heat));
         if(!stream)m.shaft(a.add(0,.065,0),b.add(0,.065,0),dark?.76:.46,dark?.86:.49,
@@ -452,6 +456,7 @@ final class SwordLight {
         for(int sign:new int[]{-1,1}) {
             Vec3 lastRoot=null,lastFold=null,lastLip=null;
             Vec3 firstRoot=null,firstCrown=null;
+            int firstOpacity=0;
             for(int j=0;j<=3;j++) {
                 double u=j/3., d=distance+(distanceEnd-distance)*u, age=ageA+(ageB-ageA)*u;
                 double birth=.11+.08*Math.sin(d*.27+sign), lift=ease((age-birth)/1.28);
@@ -466,15 +471,33 @@ final class SwordLight {
                 double convergence=.18+.82*ease((length-d)/(3+side.length()));
                 double bank=.36+drift*(.45+.19*Math.sin(phase)+.12*Math.sin(d*.29-age*.24+sign*.9));
                 Vec3 root=a.lerp(b,u).add(side.scale(sign*bank*convergence)).add(0,.09,0);
-                if(j==0 || j==3) {
-                    double swell=(dark?4.6:3.9)*(.63+.22*Math.sin(d*.37+sign)+.35*packet)
-                            *(1+(water?.53:.30)*leading)*(.55+.45*Math.sqrt(side.length()));
-                    Vec3 crown=root.add(0,lift*swell,0).add(along.scale(-lift*(.95+.78*packet+.45*leading)))
-                            .add(side.scale(sign*lift*(.72+.63*packet)));
-                    if(j==0) { firstRoot=root;firstCrown=crown; }
-                    else SwordWake.sheet(m.transform(),firstRoot,root,crown,firstCrown,
-                            distance*.242+sign*1.7,distanceEnd*.242+sign*1.7,dark,ageA,ageB,
-                            alpha(244*heat*ease(ageA/.88)));
+                if((j==0 || j==3) && ageB<26.5) {
+                    // The foot settles onto the exposed floor. Early jets clear the old bank;
+                    // their supply recedes from the hilt first, leaving the current below.
+                    double full=ease((d-1.8)/threshold);
+                    double spent=ease((age-5.5-6*d/length)/15.);
+                    double pulse=lift*(1-.85*spent);
+                    double depth=Math.clamp(j==0?dropA:dropB,0,(dark?7.:5.8)*scale);
+                    double throat=ease((d-2.)/Math.min(14*scale,.54*length));
+                    double swell=(dark?5.55:5.1)*(.83+.29*packet+.15*leading)*(.34+.66*scale);
+                    double rise=pulse*(depth*(1.12+.40*throat)+throat*swell);
+                    Vec3 crown=root.add(0,rise,0)
+                            .add(forward.scale(-throat*pulse*(1.+1.03*packet+.50*leading)*scale))
+                            .add(side.scale(sign*pulse*(.68+.62*packet)*convergence));
+                    int opacity=alpha(255*full*ease(age/.74)*(1-spent*spent));
+                    if(j==0) { firstRoot=root;firstCrown=crown;firstOpacity=opacity; }
+                    else {
+                        SwordWake.sheet(m.transform(),firstRoot,root,crown,firstCrown,
+                                distance*frequency+sign*1.7,distanceEnd*frequency+sign*1.7,
+                                dark,ageA,ageB,firstOpacity,opacity);
+                        // Overlapping pools of backlight, weighted by spacing so charging
+                        // a wider wake doesn't wash out the silhouette of the destination.
+                        m.spark(root.lerp(crown,.54),4.7*scale,dark?0xff1748:0xffaf26,
+                                alpha(opacity*.16*pulse*(distanceEnd-distance)/scale));
+                        if(throat>.01 && age>.74)
+                            bankEmbers(m,root.add(0,depth,0),forward,side.scale(sign*convergence),
+                                    age,scale,throat*swell,full*throat,segment*47+sign*181,dark);
+                    }
                 }
                 Vec3 fold=root.add(along.scale(-lift*(.38+.74*crest)))
                         .add(side.scale(sign*lift*(.34+.69*crest))).add(0,lift*height*.62,0);
@@ -502,6 +525,22 @@ final class SwordLight {
                 else m.shaft(p.add(along.scale(.48)).add(0,.38*(2*t-1),0),p,.04,.18,
                         water?0xffffff:0xffe6a1,alpha(55*fade),alpha(231*fade));
             }
+        }
+    }
+    private static void bankEmbers(RitualMesh m,Vec3 rim,Vec3 forward,Vec3 out,double age,
+                                   double scale,double height,double heat,int salt,boolean dark) {
+        for(int i=0;i<4;i++) {
+            int k=salt+i*13;
+            double flight=(age-.74-9*seed(k))/(9.+7*seed(k+1));
+            if(flight<=0 || flight>=1)continue;
+            double liftOff=1-(1-flight)*(1-flight);
+            Vec3 ember=rim.add(0,height*(.25+liftOff*(.64+.66*seed(k+2))),0)
+                    .add(forward.scale(-scale*(seed(k+3)+2.2*liftOff)))
+                    .add(out.scale(.31+1.65*flight*seed(k+4)));
+            double glint=heat*ease(flight/.15)*(1-ease((flight-.49)/.51));
+            double size=(.09+.15*seed(k+6))*Math.sqrt(scale);
+            m.spark(ember,size*2.8,dark?0xff2947:0xff9b16,alpha(80*glint));
+            m.spark(ember,size,dark?0xffb583:0xfffbcb,alpha(255*glint));
         }
     }
 }

@@ -208,7 +208,7 @@ public final class SwordEffects {
         Vec3 target=aim(actor,s,partial).subtract(feet).scale(1/units);
         target=new Vec3(target.dot(side),target.y,target.dot(forward));
         var frame=s.frame();
-        Vec3 localGrip=SwordStance.bodyGrip(s.form,frame,s.release);
+        Vec3 localGrip=SwordStance.bodyGrip(frame);
         if(eyes) {
             var camera=Minecraft.getInstance().gameRenderer.getMainCamera();
             Vec3 view=SwordStance.viewGrip(localGrip,s.form,s.release).scale(units);
@@ -280,8 +280,35 @@ public final class SwordEffects {
         double weight=s.weight();
         body.sword=alignCarry(carry,cast).blend(cast,weight);
         if(weight<.001)return;
+        float shift=0, turn=0, lift=0, settle=0;
         if(!actor.isCrouching() && !actor.isPassenger() && !actor.isVisuallySwimming()) {
             model.body.resetPose();
+            var key=s.frame();
+            lift=(float)(1.4*RitualFrame.smooth((key.gripY()-1.60)/.31)*weight);
+            if(s.release>=0) {
+                // Transfer weight over a planted lead foot without bending a joint or
+                // moving the player's collision box. Leave the walking cycle intact.
+                float still=1-Mth.clamp(actor.walkAnimation.speed(partial)*2,0,1);
+                boolean right=actor.getMainArm()==HumanoidArm.RIGHT;
+                shift=(float)(-16/.9375*key.hipZ()*weight);
+                turn=(float)Math.toRadians(key.chestYaw()*(right?1:-1)*weight);
+                float plant=(float)(RitualFrame.smooth(s.release/3.8)
+                        *(1-RitualFrame.smooth((s.release-(s.dark()?21:18))/11))*still);
+                settle=(float)(plant*(.28+.62*RitualFrame.smooth((s.release-s.form.impactTick+1.8)/2.8)));
+                model.body.z+=shift;
+                model.body.y+=settle;
+                model.body.yRot=turn;
+                model.head.z+=shift;
+                model.head.y+=settle;
+                model.hat.copyFrom(model.head);
+                braceLeg(right?model.leftLeg:model.rightLeg,shift,still,-(s.dark()?4.4f:3.8f)*plant);
+                braceLeg(right?model.rightLeg:model.leftLeg,shift,still,1.8f*plant);
+                model.leftLeg.y+=settle;
+                model.rightLeg.y+=settle;
+                body.model.leftPants.copyFrom(model.leftLeg);
+                body.model.rightPants.copyFrom(model.rightLeg);
+            }
+            body.model.jacket.copyFrom(model.body);
         }
         for(HumanoidArm arm:HumanoidArm.values()){
             boolean upper=arm==actor.getMainArm(),right=arm==HumanoidArm.RIGHT;
@@ -290,9 +317,17 @@ public final class SwordEffects {
             Vec3 target=SwordArms.hand(body.sword,upper,dominant(actor));
             if(!upper)target=SwordCarry.wrist(body.model,arm).lerp(target,s.joined());
             part.resetPose();
+            part.z+=shift-part.x*Mth.sin(turn);
+            part.x*=Mth.cos(turn);
+            part.y+=settle-lift;
             SwordArms.aim(part,target);
             (right?body.model.rightSleeve:body.model.leftSleeve).copyFrom(part);
         }
+    }
+
+    private static void braceLeg(ModelPart leg,float shift,float still,float foot) {
+        leg.z+=shift;
+        leg.xRot+=(float)Math.asin((foot-shift*still)/12);
     }
 
     public static boolean replacesHandItem(LivingEntity actor,HumanoidArm arm) {
@@ -363,8 +398,10 @@ public final class SwordEffects {
                 || !(event.getChunk() instanceof net.minecraft.world.level.chunk.LevelChunk chunk))return;
         int tick=Minecraft.getInstance().levelRenderer.getTicks();
         bed.invalidate(chunk.getPos());
-        for(var f:flights)
-            if(f.age(tick,1)>=f.beam.form().impactTick)bed.accept(chunk,f.beam,tick);
+        for(var f:flights) {
+            double elapsed=f.age(tick,1)-f.beam.form().impactTick;
+            if(elapsed>=0)bed.accept(chunk,f.beam,tick,elapsed);
+        }
     }
 
     @SubscribeEvent public static void world(RenderLevelStageEvent e) {
@@ -430,7 +467,7 @@ public final class SwordEffects {
                 double exposure=!flight.contactShown && strike>=0 && strike<2.5?Math.min(.32,strike):strike;
                 Vec3 upCut=UP;
                 if(actor!=null) {
-                    var raised=new Casting(beam.form(),flight.chargedFor,beam.form().impactTick-2.7,1,beam);
+                    var raised=new Casting(beam.form(),flight.chargedFor,beam.form().impactTick-(cut.dark()?1.05:1.2),1,beam);
                     var lifted=authored(actor,raised,partial,view);
                     upCut=lifted.grip().add(lifted.axis().scale(5.)).subtract(contact).normalize();
                 }
@@ -445,7 +482,7 @@ public final class SwordEffects {
                     Vec3 dir=beam.end().subtract(beam.origin()).normalize();
                     Vec3 f=new Vec3(dir.x,0,dir.z).normalize();
                     if(f.lengthSqr()<.001)f=FORWARD;
-                    var pose=SwordStance.pose(cut.frame(),SwordStance.bodyGrip(cut.form,cut.frame(),cut.release),new Vec3(0,dir.y*reach+1.62,Math.hypot(dir.x,dir.z)*reach),true);
+                    var pose=SwordStance.pose(cut.frame(),SwordStance.bodyGrip(cut.frame()),new Vec3(0,dir.y*reach+1.62,Math.hypot(dir.x,dir.z)*reach),true);
                     Vec3 axis=inBasis(pose.axis(),f.cross(UP),f),edge=inBasis(pose.cross(),f.cross(UP),f);
                     Vec3 feet=beam.origin().add(0,-1.62,0).subtract(camera);
                     SwordLight.held(mesh,cut.form,feet,feet.add(inBasis(pose.grip(),f.cross(UP),f)).add(axis.scale(.20)),
@@ -524,6 +561,7 @@ public final class SwordEffects {
     }
     private static void field(RitualMesh m,AbstractClientPlayer actor,Casting s,boolean eyes,float partial,
                               double time,Vec3 camera,double reach) {
+        if(eyes && s.release<s.form.impactTick-2)SwordAtmosphere.aim(s.form,s.held,s.release,partial,camera);
         var pose=authored(actor,s,partial,eyes);
         Vec3 guard=pose.grip().add(pose.axis().scale(.20*pose.units())).subtract(camera);
         if(s.beam!=null)reach=guard.distanceTo(s.beam.end().subtract(camera));
@@ -553,8 +591,8 @@ public final class SwordEffects {
                               float partial, Vec3 camera, double reach) {
         double now = cast.release;
         double load = RitualFrame.smooth((now-cast.form.impactTick+4.8)/3.8);
-        double persistence = (cast.dark() ? 1.94 : 1.72) + 1.30*load;
-        double first = Math.max(.35, now - persistence);
+        double persistence = (cast.dark() ? .87 : 1.05) + .40*load;
+        double first = Math.max(cast.dark()?3.6:4, now - persistence);
         double last = Math.min(now, cast.form.impactTick);
         if (last <= first) return;
 

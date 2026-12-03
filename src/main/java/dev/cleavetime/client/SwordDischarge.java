@@ -100,7 +100,7 @@ final class SwordDischarge {
             emit(age,tick);
         }
         if(length<.04 || pathLength<.04) {
-            if(beam.landfall()!=null) SwordAftermath.draw(mesh,beam.landfall().subtract(camera),age,beam.form()==SwordForm.MORGAN,beam.heightScale(),rootDepth());
+            if(beam.landfall()!=null) SwordAftermath.draw(mesh,beam.landfall().subtract(camera),age,beam.form()==SwordForm.MORGAN,beam.heightScale(),rootDepth(),pathLength);
             return;
         }
         Vec3 start=origin.subtract(camera);
@@ -137,17 +137,23 @@ final class SwordDischarge {
                 Vec3 travel=flight.scale(1/span);
                 Vec3 cross=right.subtract(travel.scale(right.dot(travel))).normalize();
                 if(cross.lengthSqr()<.5)cross=up;
-                SwordAtmosphere.add(SwordAtmosphere.PATH,dark,rear,travel,cross.scale(-1),span,age,age,1,tail,beam.power());
+                // Gold's travelling face narrows at the actual endpoint, including a late intercept.
+                SwordAtmosphere.add(SwordAtmosphere.PATH,dark,rear,travel,cross.scale(-1),span,
+                        dark?age:length-front,age,1,tail,beam.power());
                 double fading=tail>0?smooth(span/1.6):1;
                 if(dark)torrent(mesh,rear,travel,span,tail,age,fading*(SwordAtmosphere.available()?.80:1));
                 else sunwave(mesh,rear,travel,span,tail,age,fading);
             }
         }
-        if(front>.15 && age<pathLength/beam.form().blocksPerBeat+43)
-            SwordAtmosphere.add(SwordAtmosphere.WAKE_LIGHT,dark,start,axis,right.scale(-1),front,age,age,1,pathLength,beam.power());
+        Ground first=!ground.isEmpty() && ground.getFirst().seed==0 && Math.abs(axis.y)<.65 ? ground.getFirst() : null;
+        if(front>.15 && age<pathLength/beam.form().blocksPerBeat+43) {
+            // WAKE_LIGHT has no flow clock. Supply the first contact's material and elevation
+            // so the recoil runs over the depth surface, and never starts in mid-air.
+            SwordAtmosphere.add(SwordAtmosphere.WAKE_LIGHT,dark,start,axis,right.scale(-1),front,age,
+                    first==null?0:first.water?2:1,1,first==null?0:first.point.y-origin.y,beam.power());
+        }
         if(front>.2) {
-            if(!ground.isEmpty() && ground.getFirst().seed==0 && Math.abs(axis.y)<.65)
-                strikeGround(mesh,ground.getFirst(),camera,age,dark);
+            if(first!=null)strikeGround(mesh,first,camera,age,dark);
             wake(mesh,camera,age,dark);
             Ground previous=null;
             for(Ground g:ground) {
@@ -157,8 +163,11 @@ final class SwordDischarge {
                         double reached=Math.clamp((front-previous.distance)/(g.distance-previous.distance),0,1);
                         double ageB=Math.max(0,age-g.distance/length*pathLength/beam.form().blocksPerBeat);
                         Vec3 end=previous.surface.lerp(g.surface,reached);
+                        double depthA=previous.point.y-previous.surface.y;
+                        double depthB=depthA+(g.point.y-g.surface.y-depthA)*reached;
                         SwordLight.channel(mesh,previous.surface.subtract(camera),end.subtract(camera),right.scale(beam.power()),length,
-                                ageA,ageB,dark,previous.seed,previous.distance,previous.distance+(g.distance-previous.distance)*reached,previous.water);
+                                ageA,ageB,dark,previous.seed,previous.distance,previous.distance+(g.distance-previous.distance)*reached,
+                                previous.water,depthA,depthB);
                     }
                 }
                 previous=g;
@@ -181,11 +190,11 @@ final class SwordDischarge {
                     if(length-last.distance<=1.66) {
                         double ahead=(1-last.distance/length)*pathLength/beam.form().blocksPerBeat;
                         SwordLight.channel(mesh,last.surface.subtract(camera),bed,right.scale(beam.power()),length,
-                                after+ahead,after,dark,last.seed,last.distance,length,last.water);
+                                after+ahead,after,dark,last.seed,last.distance,length,last.water,last.point.y-last.surface.y,floorDrop);
                     }
                 }
                 landfallFlow(mesh,foot,bed,camera,after,dark);
-                SwordAftermath.draw(mesh,foot,after,dark,beam.heightScale(),floorDrop);
+                SwordAftermath.draw(mesh,foot,after,dark,beam.heightScale(),floorDrop,pathLength);
             }
             else if(after>=0 && after<18) {
                 double fadeAir=1-smooth(after/18);
@@ -278,11 +287,13 @@ final class SwordDischarge {
     /** The descending blade first illuminates the contact plane. Its low, torn lip runs out ahead of the hands. */
     private void strikeGround(RitualMesh mesh,Ground contact,Vec3 camera,double age,boolean dark) {
         double local=age-contact.distance/length*pathLength/beam.form().blocksPerBeat;
-        if(local<=0 || local>=5.4)return;
+        if(local<=0 || local>=11.8)return;
+        Vec3 forward=new Vec3(axis.x,0,axis.z).normalize();
+        recoil(mesh,camera,forward,local,dark);
+        if(local>=5.4)return;
         double progress=local/5.4;
         double opacity=smooth(local/.42)*(1-smooth(progress));
         Vec3 base=contact.point.subtract(camera).add(0,.075,0);
-        Vec3 forward=new Vec3(axis.x,0,axis.z).normalize();
         double travel=(dark?6.0:4.8)*(1-(1-progress)*(1-progress));
         double width=(dark?2.15:1.49)*Math.sqrt(progress);
         Vec3 previousTip=null,previousFoot=null;
@@ -323,6 +334,64 @@ final class SwordDischarge {
                 lastLip=lip;
             }
         }
+    }
+
+    // Material thrown back past the sword outlives the impact print. Launch from the
+    // undisturbed bank, not the lowering trench floor. The centre line stays open.
+    private void recoil(RitualMesh mesh,Vec3 camera,Vec3 forward,double local,boolean dark) {
+        double swell=1+.24*(Math.sqrt(beam.power())-1);
+        for(int row=0;row<Math.min(3,ground.size());row++){
+            Ground contact=ground.get(row);
+            if(contact.seed!=row)break;
+            double elapsed=local-(contact.distance-ground.getFirst().distance)/length*pathLength/beam.form().blocksPerBeat;
+            if(elapsed<=0)break;
+            Vec3 base=contact.point.subtract(camera);
+            for(int i=0;i<(dark?56:44);i++){
+                int k=71*row+37*i, sign=(i&1)==0?1:-1;
+                boolean chip=i%5==0 && !contact.water;
+                double r=noise(k+1), span=3.9+(chip?5.7:4.4)*r;
+                double t=(elapsed-.85*noise(k+2))/span;
+                if(t<=0 || t>=1)continue;
+                double out=t*(2-t);
+                Vec3 flight=right.scale(sign*(1.7+7.8*noise(k+3)))
+                        .add(forward.scale(1.3-10.5*noise(k+4))).scale(swell);
+                double apex=swell*(.53+(dark?4.1:2.8)*r*r);
+                Vec3 p=base.add(flight.scale(out)).add(0,4*t*(1-t)*apex,0);
+                double clear=smooth((p.length()-.54)/.85)*smooth(t/.069)*(1-smooth((t-.59)/.41));
+                if(clear<.01)continue;
+                if(chip){
+                    double size=(dark?.17:.094)*(.54+1.2*noise(k+9))*swell;
+                    tumble(mesh,p,forward,sign,size,TAU*(noise(k+5)+t*sign),dark,clear);
+                }else{
+                    double streak=Math.min(.21+.59*noise(k+5),t*span)/span;
+                    Vec3 from=p.subtract(flight.scale((2-2*t+streak)*streak))
+                            .add(0,-4*apex*(1-2*t+streak)*streak,0);
+                    int edge=dark?0xff4c14:0xffaa1d;
+                    double size=(.029+.065*noise(k+7))*swell;
+                    mesh.shaft(from,p,.002,size*4,edge,0,alpha(160*clear));
+                    mesh.shaft(from,p,.002,size,contact.water?0xfffcf9:0xffef89,alpha(57*clear),alpha(255*clear));
+                    mesh.spark(p,size*.81,0xfff3ce,alpha(249*clear));
+                }
+            }
+        }
+    }
+
+    private void tumble(RitualMesh mesh,Vec3 p,Vec3 forward,int sign,double size,double angle,boolean dark,double clear) {
+        Vec3 out=right.scale(sign);
+        Vec3 x=out.scale(Math.cos(angle)).add(UP.scale(Math.sin(angle))).scale(size);
+        Vec3 y=out.scale(-Math.sin(angle)).add(UP.scale(Math.cos(angle))).scale(.74*size);
+        Vec3 z=forward.scale(size*.79);
+        Vec3 a=p.subtract(x).subtract(z), b=p.add(x).subtract(z);
+        Vec3 c=p.add(x).add(z), d=p.subtract(x).add(z);
+        int shade=dark?0x180e1b:0x3b2522, face=dark?0x491524:0x815138;
+        int coverage=alpha(252*clear);
+        mesh.veil(a.add(y),b.add(y),c.add(y),d.add(y),face,coverage);
+        mesh.veil(a.subtract(y),b.subtract(y),c.subtract(y),d.subtract(y),shade,coverage);
+        mesh.veil(a.add(y),b.add(y),b.subtract(y),a.subtract(y),shade,coverage);
+        mesh.veil(b.add(y),c.add(y),c.subtract(y),b.subtract(y),shade,coverage);
+        mesh.veil(c.add(y),d.add(y),d.subtract(y),c.subtract(y),face,coverage);
+        mesh.veil(d.add(y),a.add(y),a.subtract(y),d.subtract(y),face,coverage);
+        mesh.glow(d.add(y),a.add(y),size*.28,dark?0xff456e:0xffd283,alpha(191*clear));
     }
 
     private void emit(double age,long tick) {

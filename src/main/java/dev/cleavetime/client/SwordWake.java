@@ -38,14 +38,14 @@ public final class SwordWake {
                 DefaultVertexFormat.POSITION_TEX_COLOR),s->shader=s);
     }
     static void sheet(Matrix4f pose,Vec3 a,Vec3 b,Vec3 crownB,Vec3 crownA,double uA,double uB,
-                      boolean dark,double ageA,double ageB,int opacity) {
-        if(shader==null || opacity<2)return;
+                      boolean dark,double ageA,double ageB,int opacityA,int opacityB) {
+        if(shader==null || Math.max(opacityA,opacityB)<2)return;
         VertexConsumer v=buffer.getBuffer(BREAKERS);
-        int timeA=(int)Math.clamp(ageA*5.5,0,255),timeB=(int)Math.clamp(ageB*5.5,0,255);
-        vertex(v,pose,a,uA,0,dark,timeA,0,opacity);
-        vertex(v,pose,b,uB,0,dark,timeB,0,opacity);
-        vertex(v,pose,crownB,uB,1,dark,timeB,0,opacity);
-        vertex(v,pose,crownA,uA,1,dark,timeA,0,opacity);
+        // The flames use a continuous UV clock. Green only marks floor versus crown.
+        vertex(v,pose,a,uA,ageA,dark,0,0,opacityA);
+        vertex(v,pose,b,uB,ageB,dark,0,0,opacityB);
+        vertex(v,pose,crownB,uB,ageB,dark,255,0,opacityB);
+        vertex(v,pose,crownA,uA,ageA,dark,255,0,opacityA);
         drawing=true;
     }
     static boolean stream(Matrix4f pose,Vec3 a,Vec3 b,Vec3 side,double uA,double uB,boolean dark,int opacity) {

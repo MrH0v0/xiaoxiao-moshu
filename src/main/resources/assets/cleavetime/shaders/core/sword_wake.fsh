@@ -3,7 +3,49 @@ uniform sampler2D Sampler0;
 in vec2 st;
 in vec4 ink;
 out vec4 fragColor;
+// The same phase spans the bank's individual terrain samples. Short white
+// flames run up through a longer, curling mantle and break into flying flecks.
+vec4 bankFire(float u,float v,float t,bool dark){
+    vec3 wind=texture(Sampler0,vec2(.19*u-.031*t,.55*v-.081*t)).rgb;
+    float bend=v*v*(dark?.52:.16);
+    float x=u-bend+.13*sin(3.6*u+.38*t+2.*v)+.58*(wind.g-.5)*v;
+    vec3 flare=texture(Sampler0,vec2(.46*x,.32*v-.119*t)).rgb;
+    vec3 sparks=texture(Sampler0,vec2(1.82*x+.23*wind.r,1.54*v-.294*t)).rgb;
+    float rush=sin(19.*x+1.3*wind.b+1.27*v+.41*t);
+    float dart=smoothstep(.07,.92,.54*flare.b+.32*rush+.24*sparks.g);
+    float lip=.49+.28*(wind.r-.5)+.29*dart+.15*(flare.r-.5);
+    float behind=lip-v, aa=clamp(.63*fwidth(behind),.012,.14);
+    float body=smoothstep(-aa,aa,behind);
+    float bleed=exp(-11.*abs(behind))*(.61+.39*flare.r);
+    float cinder=smoothstep(.65,.78,sparks.r+.23*(flare.g-.44))
+                *smoothstep(.66,.88,wind.b+.31*dart);
+    float heat=smoothstep(-.01,.24,behind)*(.42+.58*dart);
+    vec3 hot=dark?vec3(1.,.93,1.):vec3(1.,1.,.91);
+    vec3 color;
+    if(dark){
+        float ribbon=sin(6.3*x+5.5*v+6.1*wind.b-.23*t);
+        float inkCut=smoothstep(.36,.67,ribbon+.62*(flare.r-.52));
+        float arc=1.-smoothstep(.04,.15,abs(ribbon+.23*(sparks.g-.5)));
+        color=mix(vec3(.32,.01,.18),vec3(1.,.023,.096),smoothstep(-.07,.11,behind));
+        color=mix(color,vec3(.056,.007,.089),inkCut*smoothstep(.05,.32,v)*.97);
+        color=mix(color,hot,clamp(.99*smoothstep(.62,.92,heat)+arc*.65+1.4*cinder,0.,1.));
+    }else{
+        color=mix(vec3(1.,.46,.035),vec3(1.,.91,.052),smoothstep(-.045,.075,behind));
+        color=mix(color,hot,smoothstep(.25,.78,heat+.17*flare.g+cinder));
+    }
+    // Nearly edge-on, several tongues fit inside a pixel. Fade those crests
+    // into the backlight instead of drawing isolated full-white needles.
+    float grazing=smoothstep(.07,.29,fwidth(u));
+    float cover=max(body,max(bleed,cinder))*(1.-smoothstep(.91,1.,v));
+    cover*=1.-.79*grazing*smoothstep(.22,.65,v);
+    return vec4(color,cover);
+}
 void main() {
+    if(ink.b<.05){
+        vec4 fire=bankFire(st.x,ink.g,st.y,ink.r>.5);
+        fragColor=vec4(fire.rgb,fire.a*ink.a);
+        return;
+    }
     float u=st.x,v=st.y,t=ink.g*46.;
     if(ink.b>.05 && ink.b<.14){
         // The cut has stopped widening; bright tongues of runoff converge on the crater.
@@ -96,25 +138,5 @@ void main() {
         fragColor=vec4(mix(vec3(.29,.49,.57),vec3(.94,1.,.96),clamp(spray,0.,1.)),coverage);
         return;
     }
-    float cut=u*.91+.67*sin(u*.61-t*.10)+1.85*coarse.g;
-    float lash=sin(4.65*cut-2.40*v-2.9*v*v+t*.24+1.7*(fine.g-.48));
-    float shoulder=.19+.31*coarse.r+.22*fine.g+.25*smoothstep(-.59,.82,lash);
-    float spray=clamp(shoulder+.13*sin(1.93*cut+t*.16),.14,.96);
-    float body=1.-smoothstep(spray-.16,spray+.03,v);
-    float root=exp(-v*7.5)*smoothstep(.18,.65,coarse.g+.15*lash);
-    float line=1.-smoothstep(.012,.066,abs(v-spray+.064));
-    float fold=smoothstep(-.28,.51,lash+1.9*(fine.b-.49));
-    float gaps=smoothstep(.18,.54,.62*coarse.b+.38*fine.r+.34*root);
-    vec3 tint;
-    if(ink.r<.5) {
-        tint=mix(vec3(.91,.36,.025),vec3(1.,.78,.11),fold);
-        tint=mix(tint,vec3(1.,.99,.74),clamp(root+.85*line+.35*fold,0.,1.));
-    } else {
-        tint=mix(vec3(.075,.013,.12),vec3(.89,.04,.21),fold);
-        tint=mix(tint,vec3(1.,.63,.84),clamp(root*.73+line*.8,0.,1.));
-    }
-    float fleck=smoothstep(.65,.83,fine.g)*exp(-20.*abs(v-spray-.085))*smoothstep(.25,.80,lash);
-    float coverage=(body*gaps+fleck*.74)*ink.a;
-    if(coverage<.012)discard;
-    fragColor=vec4(tint,min(1.,coverage));
+    discard;
 }

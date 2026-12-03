@@ -16,7 +16,7 @@ final class SwordTerrain {
     static void open(ServerPlayer caster, SwordBeam beam, double from, double to, SwordBeam.Cover tornCover) {
         Vec3 origin = beam.origin(), axis = beam.end().subtract(origin).normalize();
         double horizontal = axis.horizontalDistance();
-        from = Math.max(from,2.6);
+        from = Math.max(from,SwordBeam.LAUNCH_CLEARANCE);
         if (horizontal < .05 || to <= from) return;
         boolean dark = beam.form() == SwordForm.MORGAN;
         double width = beam.form().pathWidth(beam.held());
@@ -54,6 +54,7 @@ final class SwordTerrain {
 
     static final class Crater {
         private final SwordBeam beam;
+        private final double backX, backZ;
         private final ArrayList<ChunkPos> chunks = new ArrayList<>();
         private int next;
 
@@ -61,16 +62,34 @@ final class SwordTerrain {
             this.beam = beam;
             Vec3 end = beam.landfall();
             double r = beam.blastRadius();
+            // On a level shot the rear half of the excavation must meet the
+            // trench without undermining the launch bank. Compress only this
+            // half of the ellipsoid along the shot. Use the release position,
+            // so walking away cannot drag the clearing boundary across chunks.
+            Vec3 axis = beam.end().subtract(beam.origin());
+            double run = axis.horizontalDistance();
+            double rear = Math.max(run*.20,run-SwordBeam.LAUNCH_CLEARANCE);
+            double scale = beam.levelStroke() && run>1e-6 && rear<r
+                    ? Math.sqrt(r*r/(rear*rear)-1)/run : 0;
+            backX = -axis.x*scale;
+            backZ = -axis.z*scale;
             var source = caster.serverLevel().getChunkSource();
             for (int x=(int)Math.floor((end.x-r)/16); x<=(end.x+r)/16; x++) {
                 for (int z=(int)Math.floor((end.z-r)/16); z<=(end.z+r)/16; z++) {
-                    double dx = Math.max(0,Math.abs(x*16+8-end.x)-8);
-                    double dz = Math.max(0,Math.abs(z*16+8-end.z)-8);
-                    if (dx*dx+dz*dz<r*r && source.getChunkNow(x,z)!=null) chunks.add(new ChunkPos(x,z));
+                    if (distanceSqr(x*16+8-end.x,z*16+8-end.z,8)<r*r
+                            && source.getChunkNow(x,z)!=null) chunks.add(new ChunkPos(x,z));
                 }
             }
             // Keep coordinates, not chunk tickets or millions of block positions.
             chunks.sort(Comparator.comparingDouble(c -> end.distanceToSqr(c.getMiddleBlockX(),end.y,c.getMiddleBlockZ())));
+        }
+
+        // Exact for a block centre, a conservative lower bound for a chunk.
+        // Reject untouched chunks before requesting or scheduling any work.
+        private double distanceSqr(double dx,double dz,double half) {
+            double x=Math.max(0,Math.abs(dx)-half), z=Math.max(0,Math.abs(dz)-half);
+            double back=Math.max(0,dx*backX+dz*backZ-half*(Math.abs(backX)+Math.abs(backZ)));
+            return x*x+z*z+back*back;
         }
 
         boolean advance(ServerPlayer caster) {
@@ -95,7 +114,7 @@ final class SwordTerrain {
             for (int x = pos.getMinBlockX(); x<=pos.getMaxBlockX(); x++) {
                 for (int z = pos.getMinBlockZ(); z<=pos.getMaxBlockZ(); z++) {
                     double dx = x+.5-end.x, dz = z+.5-end.z;
-                    double remaining = 1-(dx*dx+dz*dz)/r2;
+                    double remaining = 1-distanceSqr(dx,dz,0)/r2;
                     if (remaining<=0 || !level.mayInteract(caster,BlockPos.containing(x,end.y,z))) continue;
                     double height = Math.sqrt(remaining);
                     int bottom = (int)Math.ceil(end.y-.5-depth*height);

@@ -431,6 +431,98 @@ public final class SwordGameTests {
     }
 
     @GameTest(template="arena", batch="cleavetime_swords")
+    public static void fullHorizontalStrokeIgnoresFlankAndClearsTheHilt(GameTestHelper test) {
+        for(var form:SwordForm.values()) try(var a=new Arena(test,180)) {
+            var overlap=a.pig(.8,0);
+            var flank=a.pig(.9,8);
+            var downstream=a.pig(12,8);
+            var centre=a.pig(22,0);
+            // A second, off-axis hit after the first travelling slice is still a full hit.
+            for(var e:List.of(flank,downstream)) {
+                e.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+                e.setHealth(1000);
+            }
+            var ray=SwordBeam.prepare(a.player,form,form.fullChargeTicks());
+            var shot=new SwordBeam.Flight(ray);
+            double stop=centre.getBoundingBox().minX-a.feet.x;
+            test.assertTrue(SwordBeam.sight(a.player,form,form.fullChargeTicks())==centre,
+                    "Blade light missed the intercept or marked a passing hit");
+            centre.setInvisible(true);
+            test.assertTrue(SwordBeam.sight(a.player,form,form.fullChargeTicks())==null,
+                    "Blade light revealed an invisible intercept");
+            centre.setInvisible(false);
+            test.assertTrue(Math.abs(shot.predict(a.player,0).end().x-a.feet.x-stop)<.01,
+                    "Full power pulled the endpoint off aim");
+            for(int i=0;i<form.impactTick+1;i++)shot.advance(a.player);
+            test.assertTrue(shot.travelling() && !overlap.isAlive() && !flank.isAlive()
+                    && downstream.isAlive() && centre.isAlive(), "Premature landing or lost launch damage");
+            for(int i=1;i<Math.ceil(stop/form.blocksPerTick);i++) {
+                test.assertTrue(shot.travelling() && centre.isAlive(),"Wide stroke ended before the aimed mob");
+                shot.advance(a.player);
+            }
+            test.assertTrue(!shot.travelling() && !downstream.isAlive() && !centre.isAlive(),
+                    "Wide damage or direct endpoint missed");
+        }
+        test.succeed();
+    }
+
+    @GameTest(template="arena", batch="cleavetime_swords")
+    public static void launchClearanceStillRespectsWallsAndAimedDives(GameTestHelper test) {
+        for(var form:SwordForm.values()) try(var a=new Arena(test,184)) {
+            var wall=BlockPos.containing(a.player.getEyePosition()).east(1);
+            var level=a.player.serverLevel();
+            var behind=a.pig(9,0);
+            level.setBlockAndUpdate(wall,Blocks.STONE.defaultBlockState());
+            try {
+                var shot=new SwordBeam.Flight(SwordBeam.prepare(a.player,form,form.fullChargeTicks()));
+                test.assertTrue(SwordBeam.sight(a.player,form,form.fullChargeTicks())==null,
+                        "Blade light revealed a mob behind a close wall");
+                test.assertTrue(shot.predict(a.player,0).hitFace()==Direction.WEST,
+                        "Launch clearance pierced a close wall");
+            } finally { level.removeBlock(wall,false); }
+            test.assertTrue(SwordBeam.sight(a.player,form,form.fullChargeTicks())==behind,
+                    "Blade light failed to pick up the exposed target");
+            a.player.setXRot(90);
+            var target=a.pig(0,-1.74,0);
+            var shot=new SwordBeam.Flight(SwordBeam.prepare(a.player,form,form.fullChargeTicks()));
+            test.assertTrue(Math.abs(shot.predict(a.player,0).end().y-target.getBoundingBox().maxY)<.01,
+                    "Deliberate downward strike passed through a nearby enemy");
+        }
+        test.succeed();
+    }
+
+    @GameTest(template="arena", batch="cleavetime_swords")
+    public static void diagonalOverchargeKeepsItsLaunchBank(GameTestHelper test) {
+        for(var form:SwordForm.values()) try(var a=new Arena(test,180)) {
+            var level=a.player.serverLevel();
+            a.player.setYRot(-45);
+            var bank=BlockPos.containing(a.feet).below();
+            var back=bank.offset(-8,0,2);
+            var step=bank.offset(1,0,1);
+            var wall=bank.offset(15,2,15);
+            var front=bank.offset(77,0,77);
+            var side=bank.offset(76,0,-46);
+            var blocks=List.of(bank,back,step,wall,front,side);
+            for(var pos:blocks)level.setBlockAndUpdate(pos,Blocks.STONE.defaultBlockState());
+            try {
+                var ray=SwordBeam.prepare(a.player,form,form.fullChargeTicks());
+                test.assertTrue(ray.hitFace()!=null && ray.end().distanceTo(a.feet)>19,
+                        "Level diagonal failed to reach the wall");
+                var shot=new SwordBeam.Flight(ray);
+                a.player.setPos(a.feet.add(-16,0,-16));
+                int i=0;
+                while(!shot.advance(a.player) && ++i<1200) {}
+                test.assertTrue(i<1200 && level.getBlockState(bank).is(Blocks.STONE)
+                        && level.getBlockState(back).is(Blocks.STONE) && level.getBlockState(step).is(Blocks.STONE),
+                        "Excavation cut back through the original stance");
+                test.assertTrue(level.getBlockState(wall).isAir() && level.getBlockState(front).isAir()
+                        && level.getBlockState(side).isAir(),"Launch protection shrank the forward or lateral crater");
+            } finally { for(var pos:blocks)level.removeBlock(pos,false); }
+        }
+        test.succeed();
+    }
+
+    @GameTest(template="arena", batch="cleavetime_swords")
     public static void sustainedChargeAmplifiesAndCapsCommittedPower(GameTestHelper test) {
         for (var form : SwordForm.values()) {
             boolean dark = form == SwordForm.MORGAN;
@@ -651,12 +743,17 @@ public final class SwordGameTests {
                 var intercept = a.pig(4, 32, 0);
                 var far = a.pig(0, 60, 0);
                 var flight = new SwordBeam.Flight(SwordBeam.prepare(a.player,form));
+                test.assertTrue(SwordBeam.sight(a.player,form,form.chargeTicks-1)==null &&
+                                SwordBeam.sight(a.player,form,form.chargeTicks)==dodge,
+                        "Blade light should appear on the first intercept when ready");
                 var prediction = flight.predict(a.player,0);
                 test.assertTrue(Math.abs(prediction.origin().distanceTo(prediction.end())-13.6)<.01,
                         "Stroke preview did not lock to the front of the nearest living hitbox");
                 for(int i=0;i<=form.impactTick;i++) flight.advance(a.player);
                 dodge.setPos(dodge.position().add(8,0,0));
                 intercept.setPos(intercept.position().add(-4,0,0));
+                test.assertTrue(SwordBeam.sight(a.player,form,form.chargeTicks)==intercept,
+                        "Blade light stuck to a target that left the ray");
                 while(flight.travelling()) flight.advance(a.player);
                 test.assertTrue(dodge.getHealth()==100 && intercept.getHealth()<100 && far.getHealth()==100,
                         "The travelling wave did not re-evaluate moving hitboxes");
