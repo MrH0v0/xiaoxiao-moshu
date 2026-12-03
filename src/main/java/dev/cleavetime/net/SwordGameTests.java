@@ -10,14 +10,23 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.inventory.AnvilMenu;
+import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.inventory.EnchantmentMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -200,6 +209,91 @@ public final class SwordGameTests {
             dropped.setNoPickUpDelay();
             dropped.playerTouch(a.player);
             test.assertTrue(inv.countItem(item)==1,"Dropped sword could not be picked up");
+        }
+        test.succeed();
+    }
+
+    @GameTest(template="arena", batch="cleavetime_swords")
+    public static void projectedSwordsHitAsMainHandWeapons(GameTestHelper test) {
+        var sharpness = test.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT)
+                .getHolderOrThrow(Enchantments.SHARPNESS);
+        for (var form : SwordForm.values()) try (var a = new Arena(test, 90)) {
+            a.act(form == SwordForm.MORGAN ? Action.SELECT_MORGAN : Action.SELECT_EXCALIBUR);
+            a.act(Action.SWORD_PRESS);
+            a.ticks(form.projectionTicks());
+            a.act(Action.CANCEL);
+            var p = a.player;
+            var sword = p.getMainHandItem();
+            test.assertTrue(sword.is(ItemTags.SWORDS) && !sword.isDamageableItem(), "Wrong projected item: " + form);
+            p.setNoGravity(true);
+            var target = a.pig(2, 0);
+            int base = form == SwordForm.EXCALIBUR ? 10 : 11;
+            for (boolean enchanted : List.of(false, true)) {
+                if (enchanted) sword.enchant(sharpness, 5);
+                for (int i = 0; i < 20; i++) p.doTick();
+                test.assertTrue(Math.abs(p.getAttributeValue(Attributes.ATTACK_SPEED) - 1.6) < .001,
+                        "Wrong sword swing rate: " + form);
+                target.invulnerableTime = 0;
+                float before = target.getHealth();
+                p.attack(target);
+                float hit = before - target.getHealth();
+                test.assertTrue(hit == base + (enchanted ? 3 : 0), form + " melee damage: " + hit);
+            }
+            target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(500);
+            target.setHealth(500);
+            target.invulnerableTime = 0;
+            SwordBeam.cast(p, form);
+            test.assertTrue(500 - target.getHealth() == form.damage, "Melee bonuses changed beam damage: " + form);
+            p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            p.setItemInHand(InteractionHand.OFF_HAND, sword);
+            p.doTick();
+            test.assertTrue(p.getAttributeValue(Attributes.ATTACK_DAMAGE) == 1, "Offhand granted melee damage");
+        }
+        test.succeed();
+    }
+
+    @GameTest(template="arena", batch="cleavetime_swords")
+    public static void swordEnchantingFiltersDurabilityEvenInMixedBooks(GameTestHelper test) {
+        var registry = test.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT);
+        var sharpness = registry.getHolderOrThrow(Enchantments.SHARPNESS);
+        var unbreaking = registry.getHolderOrThrow(Enchantments.UNBREAKING);
+        var mending = registry.getHolderOrThrow(Enchantments.MENDING);
+        try (var a = new Arena(test, 92)) {
+            var p = a.player;
+            for (var item : List.of(CleaveTime.EXCALIBUR.get(), CleaveTime.MORGAN.get())) {
+                var sword = new ItemStack(item);
+                for (var key : List.of(Enchantments.SHARPNESS, Enchantments.SMITE, Enchantments.BANE_OF_ARTHROPODS,
+                        Enchantments.SWEEPING_EDGE, Enchantments.KNOCKBACK, Enchantments.FIRE_ASPECT, Enchantments.LOOTING))
+                    test.assertTrue(sword.isPrimaryItemFor(registry.getHolderOrThrow(key)), "Missing " + key);
+                test.assertTrue(!sword.isPrimaryItemFor(unbreaking) && !sword.isPrimaryItemFor(mending),
+                        "Table may offer durability enchantments");
+                var table = new EnchantmentMenu(1, p.getInventory(), ContainerLevelAccess.create(p.serverLevel(), p.blockPosition()));
+                table.getSlot(0).set(sword.copy());
+                test.assertTrue(table.clickMenuButton(p, 0) && table.getSlot(0).getItem().isEnchanted(),
+                        "Table failed to enchant " + item);
+                for (var mode : List.of(GameType.SURVIVAL, GameType.CREATIVE)) {
+                    p.setGameMode(mode);
+                    var anvil = new AnvilMenu(2, p.getInventory());
+                    anvil.getSlot(0).set(sword.copy());
+                    for (var banned : List.of(unbreaking, mending)) {
+                        var book = new ItemStack(Items.ENCHANTED_BOOK);
+                        EnchantmentHelper.updateEnchantments(book, e -> e.set(banned, 1));
+                        anvil.getSlot(1).set(book);
+                        test.assertTrue(anvil.getSlot(2).getItem().isEmpty(), mode + " allowed " + banned);
+                    }
+                    var mixed = new ItemStack(Items.ENCHANTED_BOOK);
+                    EnchantmentHelper.updateEnchantments(mixed, e -> {
+                        e.set(sharpness, 5);
+                        e.set(unbreaking, 3);
+                        e.set(mending, 1);
+                    });
+                    anvil.getSlot(1).set(mixed);
+                    var result = anvil.getSlot(2).getItem().getTagEnchantments();
+                    test.assertTrue(result.getLevel(sharpness) == 5 && result.size() == 1, mode + " mishandled mixed book");
+                    anvil.getSlot(0).set(new ItemStack(Items.DIAMOND_SWORD));
+                    test.assertTrue(anvil.getSlot(2).getItem().getTagEnchantments().size() == 3, "Vanilla sword was restricted");
+                }
+            }
         }
         test.succeed();
     }

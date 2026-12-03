@@ -3,6 +3,7 @@ package dev.cleavetime;
 import dev.cleavetime.cleave.FlyingStructure;
 import dev.cleavetime.explosion.ExplosionSpell;
 import dev.cleavetime.net.SpellNet;
+import dev.cleavetime.sword.ProjectedSword;
 import dev.cleavetime.time.LocalTime;
 import dev.cleavetime.time.HourSpells;
 import net.minecraft.core.registries.Registries;
@@ -60,8 +61,8 @@ public final class CleaveTime {
         return SOUNDS.register(path, () -> SoundEvent.createVariableRangeEvent(id(path)));
     }
 
-    public static final DeferredItem<Item> EXCALIBUR = ITEMS.registerSimpleItem("excalibur", new Item.Properties().stacksTo(1));
-    public static final DeferredItem<Item> MORGAN = ITEMS.registerSimpleItem("morgan", new Item.Properties().stacksTo(1));
+    public static final DeferredItem<Item> EXCALIBUR = ITEMS.register("excalibur", () -> new ProjectedSword(9));
+    public static final DeferredItem<Item> MORGAN = ITEMS.register("morgan", () -> new ProjectedSword(10));
     public static final DeferredItem<Item> EXPLOSION_STAFF = ITEMS.registerSimpleItem("explosion_staff", new Item.Properties().stacksTo(1));
 
     // Registry entry only, so existing saves containing the retired item still load.

@@ -7,6 +7,7 @@ import dev.cleavetime.net.SpellNet;
 import dev.cleavetime.net.SpellNet.Action;
 import dev.cleavetime.net.SpellNet.Mode;
 import dev.cleavetime.net.MindMenu;
+import dev.cleavetime.sword.ProjectedSword;
 import java.util.List;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
@@ -15,7 +16,11 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -183,6 +188,15 @@ public final class StaffControls {
         MindMenu.send(hour);
     }
 
+    private static boolean openingSwordStation(Minecraft game) {
+        if (heldMode != null || game.player.isSecondaryUseActive()
+                || !(game.player.getMainHandItem().getItem() instanceof ProjectedSword)
+                || !(game.hitResult instanceof BlockHitResult block) || block.getType() != HitResult.Type.BLOCK)
+            return false;
+        var state = game.level.getBlockState(block.getBlockPos());
+        return state.is(Blocks.ENCHANTING_TABLE) || state.is(BlockTags.ANVIL) || state.is(Blocks.GRINDSTONE);
+    }
+
     @SubscribeEvent
     public static void mouse(InputEvent.MouseButton.Pre event) {
         if(event.getButton()==GLFW.GLFW_MOUSE_BUTTON_LEFT && event.getAction()==GLFW.GLFW_PRESS
@@ -205,8 +219,8 @@ public final class StaffControls {
             return;
         }
         if (game.screen != null || game.getOverlay() != null || !game.isWindowActive() || !holding(game)) return;
+        if (event.getAction() != GLFW.GLFW_PRESS || openingSwordStation(game)) return;
         event.setCanceled(true);
-        if (event.getAction() != GLFW.GLFW_PRESS) return;
         tabTicks = -1;
         Mode mode = activeMode(game);
         if (!game.mouseHandler.isMouseGrabbed()) {
@@ -265,7 +279,8 @@ public final class StaffControls {
 
     @SubscribeEvent
     public static void interaction(InputEvent.InteractionKeyMappingTriggered event) {
-        if (holding(Minecraft.getInstance()) && event.isUseItem()) {
+        Minecraft game = Minecraft.getInstance();
+        if (event.isUseItem() && holding(game) && !openingSwordStation(game)) {
             event.setCanceled(true);
             event.setSwingHand(false);
         }
