@@ -16,6 +16,7 @@ abstract class HolySwordArmsMixin {
     @Inject(method="setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V",at=@At("TAIL"))
     private void cleavetime$swordPose(LivingEntity actor,float walk,float step,float age,float yaw,float pitch,CallbackInfo ci) {
         if ((Object)this instanceof PlayerModel<?> model) {
+            dev.cleavetime.client.PalmCasting.poseArms(model,actor,age-actor.tickCount);
             SwordEffects.poseArms(model,actor);
             RhoAiasEffects.poseArms(model,actor,age-actor.tickCount);
             ExplosionCaster.poseBody(model,actor,age-actor.tickCount);

@@ -26,7 +26,7 @@ public record WardSurface(Vec3 center, Vec3 across, Vec3 up, Vec3 normal, float 
         double radius=WardGeometry.openRadius(poseAge)*fade;
         double opening=radius/WardGeometry.FULL_RADIUS;
         double level=1-WardGeometry.ease(normal.y,.01,.34);
-        Vec3 palm=first ? base.add(normal.scale(.85)).add(right.scale(-.35*hand)).add(up.scale(-.35))
+        Vec3 palm=first ? base.add(normal.scale(1.01)).add(right.scale(-.482*hand)).add(up.scale(-.30))
                 : base.add(normal.scale(1.42)).add(right.scale(-(.16+.19*level)*hand)).add(up.scale(.29+.39*level));
         double hitAge=f.hitLayer()>=0 ? now-f.struck() : -1;
         float strike=hitAge>=0 && hitAge<20 ? (float)hitAge : -1;
@@ -64,7 +64,7 @@ public record WardSurface(Vec3 center, Vec3 across, Vec3 up, Vec3 normal, float 
                 double pull=(1-WardGeometry.ease(strike,3,15))*.24;
                 stamen=stamen.lerp(f.impact(),pull);
             }
-            add(out,f,eye,palm,right,up,normal,(first?.40:1.43)*(.22+.78*hold),0,PALM,now,-1,strike,
+            add(out,f,eye,palm,right,up,normal,(first?.16:1.43)*(.22+.78*hold),0,PALM,now,-1,strike,
                     lights*hold,0,age,reach,first,-1);
             add(out,f,eye,stamen,right,up,normal,(first?1.13:1.60)*(.23+.77*reach),0,STAMEN,now,-1,strike,
                     lights*WardGeometry.ease(poseAge,8,16),0,age,reach,first,-1);

@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'dev.cleavetime'
-version = '0.5.0'
+version = '0.6.0-hand-casting'
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 neoForge {

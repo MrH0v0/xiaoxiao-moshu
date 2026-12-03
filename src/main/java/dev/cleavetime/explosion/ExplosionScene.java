@@ -17,7 +17,7 @@ public final class ExplosionScene {
     private final Vec3 eye, feet, target, forward, right, palm;
     private final List<Plane> planes = new ArrayList<>(48);
 
-    private ExplosionScene(ExplosionCast cast, Vec3 feet, Vec3 eye, Vec3 gaze, int hand) {
+    private ExplosionScene(ExplosionCast cast, Vec3 feet, Vec3 eye, Vec3 gaze, int hand, Vec3 orb) {
         this.feet = feet; this.target = cast.target(); this.eye = eye;
         Vec3 aim = target.subtract(feet).multiply(1,0,1);
         if (aim.lengthSqr()<.001) aim = cast.forward().multiply(1,0,1);
@@ -25,10 +25,14 @@ public final class ExplosionScene {
         right = forward.cross(UP);
         Vec3 handRight=gaze.cross(UP);
         if (handRight.lengthSqr()<.001) handRight=right;
-        palm=feet.add(0,1.86,0).add(gaze.scale(1.08)).add(handRight.normalize().scale(.55*hand));
+        palm=orb!=null?orb:feet.add(0,1.86,0).add(gaze.scale(1.08)).add(handRight.normalize().scale(.55*hand));
     }
     public static List<Plane> collect(ExplosionCast cast, Vec3 feet, Vec3 eye, Vec3 gaze, int hand, double now) {
-        var scene = new ExplosionScene(cast, feet, eye, gaze, hand);
+        return collect(cast,feet,eye,gaze,hand,now,null);
+    }
+    public static List<Plane> collect(ExplosionCast cast, Vec3 feet, Vec3 eye, Vec3 gaze,int hand,double now,Vec3 orb) {
+        if(now<cast.opened() || cast.stage()==ExplosionCast.Stage.CANCEL && cast.changed()<cast.opened())return List.of();
+        var scene = new ExplosionScene(cast, feet, eye, gaze, hand,orb);
         double age = Math.max(0,now-cast.opened());
         double change = Math.max(0,now-cast.changed());
         switch (cast.stage()) {

@@ -1,7 +1,6 @@
 package dev.cleavetime.client;
 
 import com.mojang.math.Axis;
-import dev.cleavetime.CleaveTime;
 import dev.cleavetime.explosion.ExplosionCast;
 import dev.cleavetime.fold.FoldField;
 import dev.cleavetime.net.SpellNet;
@@ -31,7 +30,7 @@ import org.lwjgl.glfw.GLFW;
 public final class StaffControls {
     private static final Matrix4f inverse = new Matrix4f();
     private static Vec3 cameraEye;
-    private static int heldSlot = -1;
+    private static int heldSlot = -1, spellSlot = -1;
     private static Mode mode = Mode.CLEAVE, heldMode;
     private static boolean projectionReady;
     private static int tabTicks = -1, modeGrace;
@@ -45,11 +44,11 @@ public final class StaffControls {
     private static Object level;
 
     private static boolean holding(Minecraft game) {
-        return game.player != null && game.player.isAlive() && game.player.getMainHandItem().is(CleaveTime.STAFF.get());
+        return game.player != null && SpellNet.canCast(game.player) && spellSlot == game.player.getInventory().selected;
     }
 
     static boolean available(Minecraft game) {
-        return holding(game) && game.player.isCreative() && game.isWindowActive() && game.getOverlay() == null;
+        return game.player != null && SpellNet.canCast(game.player) && game.isWindowActive() && game.getOverlay() == null;
     }
     static boolean holdingHour(int h) { return heldMode==Mode.TIME && MindMenu.clientHour()==h; }
 
@@ -63,6 +62,8 @@ public final class StaffControls {
         pendingCutResult = null;
         resultTicks = 0;
     }
+
+    static double strokeAngle() { return preparation > 0 ? Math.atan2(-strokeY,strokeX) : .38; }
 
     static boolean needsSwingFrame() { return swingFramePending; }
 
@@ -90,7 +91,7 @@ public final class StaffControls {
         }
     }
 
-    static void transformStaff(com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.world.entity.HumanoidArm arm) {
+    static void transformGesture(com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.world.entity.HumanoidArm arm) {
         var game = Minecraft.getInstance();
         if (!available(game) || game.level != level || gestureSlot != game.player.getInventory().selected
                 || arm != game.player.getMainArm()) return;
@@ -110,8 +111,7 @@ public final class StaffControls {
             lower = travel * (1 - recovery);
             engaged = Mth.lerp(travel, preparation, 1f) * (1 - recovery);
         }
-        // The idle staff head already touches the outside edge. Bring the grip in and
-        // back before swinging, then rotate around vanilla's equipped-hand pivot.
+        // The open hand and its seal sweep together along the last segment.
         pose.translate(-side * .18f * engaged + strokeX * along * .17f,
                 -.035f * lower - strokeY * along * .13f, -.12f * engaged);
         pose.translate(side * .56f, -.52f, -.72f);
@@ -153,6 +153,7 @@ public final class StaffControls {
     }
 
     static void select(Mode next) {
+        spellSlot = Minecraft.getInstance().player.getInventory().selected;
         if (mode == next) return;
         endHold(false);
         mode = next;
@@ -162,6 +163,7 @@ public final class StaffControls {
     }
 
     static void loadHour(int hour) {
+        spellSlot = Minecraft.getInstance().player.getInventory().selected;
         endHold(false);
         mode=Mode.TIME;
         resetGesture();
@@ -174,7 +176,7 @@ public final class StaffControls {
         if(event.getButton()==GLFW.GLFW_MOUSE_BUTTON_LEFT && event.getAction()==GLFW.GLFW_PRESS
                 && mode==Mode.TIME && MindMenu.clientHour()==10) {
             var game=Minecraft.getInstance();
-            if(game.screen==null && available(game) && dev.cleavetime.time.HourField.in(game.level).stream()
+            if(game.screen==null && holding(game) && available(game) && dev.cleavetime.time.HourField.in(game.level).stream()
                     .anyMatch(f->f.hour()==10 && f.owner().equals(game.player.getUUID()) && f.end()>game.level.getGameTime())) {
                 sendCurrentRotation(game);
                 SpellNet.send(Action.HOUR_CUT);
@@ -196,10 +198,9 @@ public final class StaffControls {
         tabTicks = -1;
         if (!game.mouseHandler.isMouseGrabbed()) {
             game.mouseHandler.grabMouse();
-        } else if (!game.player.isCreative()) {
-            game.player.displayClientMessage(Component.translatable("message.cleavetime.creative"), true);
         } else if (mode != Mode.CLEAVE) {
             if (heldMode == null) {
+                PalmCasting.begin(game, mode);
                 heldMode = mode;
                 heldSlot = game.player.getInventory().selected;
                 sendCurrentRotation(game);
@@ -208,6 +209,7 @@ public final class StaffControls {
             }
         } else {
             sendCurrentRotation(game);
+            PalmCasting.begin(game, mode);
             SpellNet.send(Action.AIM);
             game.setScreen(new AimScreen());
         }
@@ -221,6 +223,7 @@ public final class StaffControls {
 
     private static void endHold(boolean release) {
         if (heldMode == null) return;
+        PalmCasting.end(release);
         var game = Minecraft.getInstance();
         if (heldMode == Mode.TIME && MindMenu.clientHour()==12) TemporalAudio.endHold();
         if (game.getConnection() != null) {
@@ -236,6 +239,8 @@ public final class StaffControls {
     public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
         SpellNet.clearClientState();
         mode = Mode.CLEAVE;
+        spellSlot = -1;
+        PalmCasting.end(false);
         heldMode = null;
         projectionReady = false;
         heldSlot = -1;
@@ -261,6 +266,7 @@ public final class StaffControls {
             resetGesture();
             level = game.level;
             endHold(false);
+            PalmCasting.end(false);
             SpellNet.clearClientState();
             if (game.level!=null && game.player!=null && game.getConnection()!=null) MindMenu.send(MindMenu.SYNC);
             projectionReady = false;
@@ -328,7 +334,7 @@ public final class StaffControls {
                 status = Component.translatable("hud.cleavetime.explosion");
             else {
                 long left = cast.opened() + ExplosionCast.CHARGE - game.level.getGameTime();
-                status = left > 0 ? Component.translatable("hud.cleavetime.explosion_chant", (left+19)/20)
+                status = left > ExplosionCast.CHARGE ? Component.translatable("hud.cleavetime.project_staff") : left > 0 ? Component.translatable("hud.cleavetime.explosion_chant", (left+19)/20)
                         : Component.translatable("hud.cleavetime.explosion_ready");
             }
         } else if (mode == Mode.RHO_AIAS) {
@@ -349,9 +355,12 @@ public final class StaffControls {
             status = Component.translatable("hud.cleavetime." + key);
         } else if (mode.sword != null) {
             int ticks = state.mode() == mode ? state.swordTicks() : -1;
-            if (ticks < 0 && SwordEffects.discharging(mode.sword)) return;
+            if (ticks < 0 && state.introTicks()<0 && SwordEffects.discharging(mode.sword)) return;
             Component name = Component.translatable(mode == Mode.MORGAN ? "wheel.cleavetime.morgan" : "wheel.cleavetime.excalibur");
-            if (ticks < 0) status = Component.translatable("hud.cleavetime.sword", name, mode.sword.chargeTicks / 20);
+            if (state.mode()==mode && state.introTicks()>=0)
+                status = Component.translatable(state.introTicks()<mode.sword.projectionTicks()
+                        ? "hud.cleavetime.project_sword" : "hud.cleavetime.catch_sword", name);
+            else if (ticks < 0) status = Component.translatable("hud.cleavetime.sword", name, mode.sword.chargeTicks / 20);
             else if (ticks < mode.sword.chargeTicks) status = Component.translatable("hud.cleavetime.sword_charging",
                     name, (mode.sword.chargeTicks - ticks + 19) / 20);
             else if(ticks >= mode.sword.fullChargeTicks()) status = Component.translatable("hud.cleavetime.sword_peak", name, dev.cleavetime.sword.SwordForm.MAX_POWER);
@@ -485,6 +494,7 @@ public final class StaffControls {
         }
         @Override public void removed() {
             minecraft.options.setCameraType(previousCamera);
+            PalmCasting.end(sent);
             if (!sent) resetGesture();
             if (!sent && minecraft.getConnection() != null) SpellNet.send(Action.CANCEL);
             sent = true;

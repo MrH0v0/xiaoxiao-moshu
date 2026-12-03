@@ -4,7 +4,7 @@ license="All Rights Reserved; upstream notices in META-INF/licenses"
 
 [[mods]]
 modId="cleavetime"
-version="0.5.0"
+version="0.6.0-hand-casting"
 displayName="Cleave & Rewind"
 description="Draw a cut through a Minecraft structure and wind local time backwards."
 

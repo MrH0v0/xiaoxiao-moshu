@@ -94,7 +94,18 @@ public final class ExplosionEffects {
             Vec3 feet=cast.stage()==ExplosionCast.Stage.CHANT && actor!=null ? actor.getPosition(partial) : cast.feet();
             Vec3 gaze=cast.stage()==ExplosionCast.Stage.CHANT && actor!=null ? actor.getViewVector(partial) : cast.forward();
             int hand=actor!=null && actor.getMainArm()==HumanoidArm.LEFT ? -1 : 1;
-            planes.addAll(ExplosionScene.collect(cast,feet,eye,gaze,hand,now));
+            Vec3 orb=null;
+            if(cast.stage()==ExplosionCast.Stage.CHANT && actor==game.player && game.options.getCameraType().isFirstPerson()){
+                var pose=ExplosionCaster.pose(actor,partial);
+                if(pose!=null){
+                    var v=ProjectedRelic.relative(ExplosionCaster.inHand(pose,hand),ProjectedRelic.ORB);
+                    var cam=e.getCamera();
+                    double factor=game.gameRenderer.getProjectionMatrix(70).m11()/e.getProjectionMatrix().m11();
+                    orb=eye.add(new Vec3(cam.getLeftVector()).scale(-v.x*factor))
+                            .add(new Vec3(cam.getUpVector()).scale(v.y*factor)).add(new Vec3(cam.getLookVector()).scale(-v.z));
+                }
+            }
+            planes.addAll(ExplosionScene.collect(cast,feet,eye,gaze,hand,now,orb));
             double tint=ExplosionScene.exposure(cast,feet,eye,now);
             if (Math.abs(tint)>Math.abs(exposure)) exposure=tint;
         }

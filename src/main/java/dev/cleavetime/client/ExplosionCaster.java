@@ -1,7 +1,6 @@
 package dev.cleavetime.client;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
+import net.minecraft.world.phys.Vec3;
 import dev.cleavetime.CleaveTime;
 import dev.cleavetime.explosion.ExplosionCast;
 import dev.cleavetime.explosion.ExplosionScene;
@@ -37,25 +36,26 @@ public final class ExplosionCaster {
         arraySound=new EntityBoundSoundInstance(CleaveTime.EXPLOSION_ARRAY.get(),SoundSource.PLAYERS,.85f,1,player,player.getRandom().nextLong());
         game.getSoundManager().play(arraySound);
     }
-    private record Pose(double lift,double drive) {}
-    private static Pose pose(LivingEntity actor,float partial) {
+    record Pose(double lift,double drive,double material) {}
+    static Pose pose(LivingEntity actor,float partial) {
         var c=current(actor);
-        if (c==null) return null;
+        if (c==null || !actor.isAlive() || !actor.getMainHandItem().isEmpty()
+                || actor==Minecraft.getInstance().player && dev.cleavetime.net.SpellNet.clientState().mode()!=dev.cleavetime.net.SpellNet.Mode.EXPLOSION)return null;
         double now=actor.level().getGameTime()+partial, t=now-c.changed();
         if (c.stage()==ExplosionCast.Stage.RELEASE) {
             if (t>=21) return null;
-            return new Pose(1-ExplosionScene.ease(t/4), (1-ExplosionScene.ease((t-5)/16))*ExplosionScene.ease(t/2.3));
+            return new Pose(1-ExplosionScene.ease(t/21), (1-ExplosionScene.ease((t-5)/16))*ExplosionScene.ease(t/2.3),
+                    1-ExplosionScene.ease((t-11)/10));
         }
-        double lift=ExplosionScene.ease((now-c.opened())/58);
-        return new Pose(lift*(c.stage()==ExplosionCast.Stage.CANCEL?1-ExplosionScene.ease(t/8):1),0);
+        boolean cancel=c.stage()==ExplosionCast.Stage.CANCEL;
+        double material=Math.clamp(1+((cancel?c.changed():now)-c.opened())/ExplosionCast.PROJECTION,0,1);
+        double fade=cancel?1-ExplosionScene.ease(t/ExplosionCast.CANCEL_TAIL):1;
+        return new Pose(ExplosionScene.ease(material*1.68)*fade,0,material*fade);
     }
-    static void grip(PoseStack stack, LocalPlayer player, HumanoidArm arm, float partial) {
-        var p=pose(player,partial);
-        if (p==null || arm!=player.getMainArm()) return;
-        int side=arm==HumanoidArm.RIGHT?1:-1;
-        stack.translate(side*(-.18*p.lift-.28*p.drive),.13*p.lift-.16*p.drive,-.16*p.drive);
-        stack.mulPose(Axis.XP.rotationDegrees((float)(-15*p.lift+26*p.drive)));
-        stack.mulPose(Axis.ZP.rotationDegrees((float)(side*(-12*p.lift+16*p.drive))));
+    static SwordRelic.Pose inHand(Pose p,int sign){
+        Vec3 axis=new Vec3(.52*sign,.83-.35*p.drive,-.18-.47*p.drive).normalize();
+        Vec3 edge=axis.cross(new Vec3(.78*sign,-.36,-.60)).scale(sign);
+        return new SwordRelic.Pose(new Vec3((.45-.20*p.lift-.15*p.drive)*sign,-.46+.06*p.lift,-.86-.20*p.drive),axis,edge);
     }
     public static void poseBody(PlayerModel<?> m,LivingEntity actor,float partial) {
         var p=pose(actor,partial);
