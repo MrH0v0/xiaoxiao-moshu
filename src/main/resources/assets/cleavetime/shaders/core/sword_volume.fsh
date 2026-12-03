@@ -161,14 +161,14 @@ vec4 goldBeam(vec3 p,float clock,float age,float front){
                 (mass+bladeLight)*feed*smoothstep(0.,.25,behind));
 }
 // Two pale cutting edges ride a dense, ink-dark stream. The ground wake is sampled on the actual terrain.
-vec4 path(vec3 p,float t,float len,bool dark){
+vec4 path(vec3 p,float t,float len,bool dark,float axial){
     if(!dark)return goldBeam(p,Params.z,t,len);
     float s=p.z+Style.y,left=len-p.z;
     if(p.z<0. || left<0.)return vec4(0.);
     float rear=mix(1.,smoothstep(0.,3.6,p.z),smoothstep(0.,1.2,Style.y));
     float f=smoothstep(.5,18.,s);
     float rad=(.080+1.74*f)*(.22+.78*smoothstep(0.,2.4,left))*(.06+.94*rear);
-    vec2 q=p.xy/(rad*vec2(1.,.63));
+    vec2 q=p.xy/(rad*vec2(1.,mix(.63,.87,axial)));
     float d=length(q);
     if(d>2.55)return vec4(0.);
     vec3 n=flow(vec3(q*2.1,(s-3.8*t)*.64),t);
@@ -184,10 +184,19 @@ vec4 path(vec3 p,float t,float len,bool dark){
     col=mix(col,red,smoothstep(.49,.72,tear)*(.29+.71*d));
     col=mix(col,vec3(.86,.11,.36),razor*(.23+.56*smoothstep(.12,.81,tear)));
     col=mix(col,vec3(1.,.94,.99),sat(2.4*seam));
+    // From behind, overlapping folds otherwise hide the cutting edges in
+    // two blunt black lobes. Let the rails shine through the ink end-on.
+    float fork=abs(q.x+.11*(n.b-.5))-.22*max(0.,q.y+.80);
+    float width=.045+.058*smoothstep(-.8,.42,q.y)+.042*n.g;
+    float rail=fade(.32*width,width,abs(fork))*fade(.68,1.18,abs(q.y));
+    vec3 edgeOn=mix(vec3(.36,.009,.052),red,fade(.07,.59,abs(fork)));
+    edgeOn=mix(edgeOn,vec3(1.,.97,1.),rail);
+    col=mix(col,edgeOn,axial);
     // Once the front reaches the ground, the rear of the current empties first.
     // This exposes the growing amber core to the caster looking straight down the beam.
     float air=exp(-sq((d-1.14)/.52))*(.016+.041*f)*rear;
     float mass=(husk*(.89+.78*seam)+.57*razor)*rear;
+    mass*=mix(1.,.04+.95*fade(.10,.45,abs(fork))+rail,axial);
     float density=air+mass;
     return vec4((col*mass+vec3(.81,.033,.29)*air)/max(.0001,density),density*smoothstep(-.20,.35,left));
 }
@@ -746,7 +755,7 @@ void main(){
         for(int i=0;i<24;i++){
             float next=mix(nearT,farT,float(i+1)/24.);
             vec3 p=o+d*mix(cursor,next,offset);
-            vec4 fx=Kind==3?gather(p,clock,t,dark):path(p,t,len,dark);
+            vec4 fx=Kind==3?gather(p,clock,t,dark):path(p,t,len,dark,smoothstep(.82,.98,dot(dir,Axis)));
             integrate(fx,next-cursor,power,color,alpha);
             if(alpha>.986)break;
             cursor=next;
