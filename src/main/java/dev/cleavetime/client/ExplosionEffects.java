@@ -10,6 +10,7 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.cleavetime.CleaveTime;
 import dev.cleavetime.explosion.ExplosionCast;
 import dev.cleavetime.explosion.ExplosionScene;
+import dev.cleavetime.explosion.ExplosionView;
 import java.io.IOException;
 import java.util.ArrayList;
 import net.minecraft.client.Minecraft;
@@ -28,6 +29,7 @@ import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
 import org.lwjgl.opengl.GL30;
+import org.lwjgl.opengl.GL31;
 
 @EventBusSubscriber(modid=CleaveTime.ID,value=Dist.CLIENT)
 public final class ExplosionEffects {
@@ -53,12 +55,35 @@ public final class ExplosionEffects {
                 if (main.isStencilEnabled()) sceneDepth.enableStencil();
             } else if (sceneDepth.width!=main.width || sceneDepth.height!=main.height)
                 sceneDepth.resize(main.width,main.height,Minecraft.ON_OSX);
+            sceneDepth.setFilterMode(GL11.GL_LINEAR);
             sceneDepth.copyDepthFrom(main);
             shader.setSampler("WorldDepth",sceneDepth.getDepthTextureId());
+            shader.setSampler("WorldColor",sceneDepth.getColorTextureId());
         } finally {
             GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER,read);
             GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER,draw);
         }
+    }
+
+    private static void refract(ExplosionScene.Plane lens, Vec3 eye, float strength) {
+        int read=GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+        int draw=GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+        int w=sceneDepth.width, h=sceneDepth.height;
+        try {
+            GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER,draw);
+            GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER,sceneDepth.frameBufferId);
+            GL30.glBlitFramebuffer(0,0,w,h,0,0,w,h,GL11.GL_COLOR_BUFFER_BIT,GL11.GL_NEAREST);
+        } finally {
+            GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER,read);
+            GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER,draw);
+        }
+        RenderSystem.disableDepthTest();
+        vector("Center",lens.center().subtract(eye));
+        shader.getUniform("Pass").set((float)lens.kind().ordinal(),(float)lens.clock(),
+                (float)lens.progress(),(float)lens.seed());
+        shader.getUniform("Alpha").set(strength*(float)lens.alpha());
+        shader.apply();
+        quad.draw();
     }
 
     @EventBusSubscriber(modid=CleaveTime.ID,value=Dist.CLIENT,bus=EventBusSubscriber.Bus.MOD)
@@ -88,15 +113,29 @@ public final class ExplosionEffects {
         double now=game.level.getGameTime()+partial;
         var planes=new ArrayList<ExplosionScene.Plane>();
         double exposure=0;
+        ExplosionScene.Plane lens=null;
+        var look=e.getCamera().getLookVector();
+        Vec3 direction=new Vec3(look.x,look.y,look.z);
+        var projection=e.getProjectionMatrix().mul(e.getModelViewMatrix(),new Matrix4f());
+        var clipToWorld=new Matrix4f(projection).invert();
+        var held=game.player!=null && game.getCameraEntity()==game.player && game.options.getCameraType().isFirstPerson()
+                ? ExplosionCast.get(game.level,game.player.getUUID()) : null;
         for (var cast:casts) {
             if (Math.min(eye.distanceToSqr(cast.feet()),eye.distanceToSqr(cast.target()))>180*180) continue;
             var actor=game.level.getPlayerByUUID(cast.owner());
             Vec3 feet=cast.stage()==ExplosionCast.Stage.CHANT && actor!=null ? actor.getPosition(partial) : cast.feet();
             Vec3 gaze=cast.stage()==ExplosionCast.Stage.CHANT && actor!=null ? actor.getViewVector(partial) : cast.forward();
             int hand=actor!=null && actor.getMainArm()==HumanoidArm.LEFT ? -1 : 1;
-            planes.addAll(ExplosionScene.collect(cast,feet,eye,gaze,hand,now));
+            Vec3 glow=null;
+            if (cast==held && (cast.stage()!=ExplosionCast.Stage.RELEASE || now-cast.changed()<18)) {
+                double aspect=(double)game.getWindow().getWidth()/game.getWindow().getHeight();
+                glow=ExplosionView.arms(cast,eye,now).glow(hand,eye,clipToWorld,aspect);
+            }
+            planes.addAll(ExplosionScene.collect(cast,feet,eye,gaze,hand,now,glow));
             double tint=ExplosionScene.exposure(cast,feet,eye,now);
             if (Math.abs(tint)>Math.abs(exposure)) exposure=tint;
+            var effect=ExplosionScene.lens(cast,eye,direction,now);
+            if (effect!=null && (lens==null || effect.alpha()>lens.alpha())) lens=effect;
         }
         if (planes.isEmpty() && Math.abs(exposure)<.001) return;
         if (casts.size()>1) planes.sort(ExplosionScene.painterOrder(eye));
@@ -112,9 +151,8 @@ public final class ExplosionEffects {
             bind();
             shader.setSampler("Inscription",game.getTextureManager().getTexture(ARRAY).getId());
             shader.setSampler("Turbulence",game.getTextureManager().getTexture(TURBULENCE).getId());
-            var projection=e.getProjectionMatrix().mul(e.getModelViewMatrix(),new Matrix4f());
             shader.getUniform("WorldToClip").set(projection);
-            shader.getUniform("ClipToWorld").set(new Matrix4f(projection).invert());
+            shader.getUniform("ClipToWorld").set(clipToWorld);
             float effects=game.options.screenEffectScale().get().floatValue();
             if (Math.abs(exposure)>.001 && effects>0) {
                 RenderSystem.disableDepthTest();
@@ -130,9 +168,13 @@ public final class ExplosionEffects {
                 boolean flash=p.kind()==ExplosionScene.Kind.NEGATIVE || p.kind()==ExplosionScene.Kind.CROSS
                         || p.kind()==ExplosionScene.Kind.WAVE && p.seed()==0;
                 shader.getUniform("Alpha").set((float)p.alpha()*(flash ? .10f+.90f*effects : 1f));
-                shader.apply(); quad.draw();
+                shader.apply();
+                if (p.kind()==ExplosionScene.Kind.FRAGMENTS)
+                    GL31.glDrawArraysInstanced(GL11.GL_TRIANGLE_FAN,0,4,ExplosionScene.FRAGMENTS*4);
+                else quad.draw();
                 if (volume) RenderSystem.enableDepthTest();
             }
+            if (lens!=null && effects>0) refract(lens,eye,effects);
         } finally {
             shader.clear(); VertexBuffer.unbind(); RenderSystem.depthMask(write);
             RenderSystem.blendFuncSeparate(sr,dr,sa,da);

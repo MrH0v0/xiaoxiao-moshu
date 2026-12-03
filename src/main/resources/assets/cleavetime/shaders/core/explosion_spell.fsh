@@ -1,10 +1,11 @@
 #version 150
-uniform sampler2D Inscription, WorldDepth, Turbulence;
-uniform mat4 ClipToWorld;
+uniform sampler2D Inscription, WorldDepth, Turbulence, WorldColor;
+uniform mat4 ClipToWorld, WorldToClip;
 uniform vec3 Center, Across;
 uniform vec4 Pass; // material, age in ticks, development (or cooling), stable layer seed
 uniform float Alpha;
 in vec2 p;
+flat in vec4 rock;
 out vec4 fragColor;
 
 float hash(vec2 v) { return fract(sin(dot(v,vec2(127.1,311.7)))*43758.5453); }
@@ -35,8 +36,8 @@ vec4 fireCel(float t,float seed) {
     float cover=1.-smoothstep(.93-max(fwidth(d),.007),.951,d);
     float body=sqrt(max(0.,1.-dot(q,q)));
     float heat=.16*body-.14*q.y+.33*broad+.36*fine+.105*detail+.105;
-    float bright=smoothstep(1.,5.,t)*(1.-smoothstep(20.,39.,t));
-    heat+=bright*(.20+.22*body);
+    float bright=smoothstep(1.,6.,t)*(1.-smoothstep(15.,31.,t));
+    heat+=bright*(.11+.20*body);
     float shadow=smoothstep(33.,51.,t)*(1.-smoothstep(83.,102.,t));
     heat-=shadow*(.068+.082*max(q.y,0.));
     vec3 col=mix(vec3(.93,.08,.024),vec3(1.,.40,.035),smoothstep(.25,.32,heat));
@@ -119,7 +120,8 @@ vec4 mushroom(float t, float radius, float head) {
         float d=cloudDensity(q,shape,t,radius,head,spin);
         if(d>1.6) { at+=max(1.5,d*.52); continue; }
         float stepSize=min(1.55,end-at);
-        float absorb=1.-exp(-max(0.,1.6-d)*stepSize*.127);
+        float mist=mix(.14,1.,smoothstep(3.,21.,at));
+        float absorb=1.-exp(-max(0.,1.6-d)*stepSize*.127*mist);
         vec3 lightSample=q+sun*4.1;
         float shadow=cloudDensity(lightSample,cloudShape(lightSample,t,radius,head),t,radius,head,spin);
         float lit=smoothstep(-.82,.94,(shadow-d)/4.1);
@@ -127,7 +129,7 @@ vec4 mushroom(float t, float radius, float head) {
         vec3 smoke=mix(vec3(.095,.067,.095),vec3(.82,.68,.59),lit*(1.-.59*belly));
         // Bright pockets shine through the darker shell, first below the rim and later in the stem.
         float gas=volumeNoise(q*.074-vec3(0.,t*.026,0.));
-        float fuel=heat*(.46+.29*belly+.57*gas-.23*lit-.028*shape);
+        float fuel=heat*(.42+.27*belly+.62*gas-.23*lit-.034*shape);
         float dust=smoothstep(radius*.46,radius*.61,length(q.xz))*(1.-smoothstep(6.,14.,q.y));
         fuel*=1.-dust*.68;
         smoke=mix(smoke,vec3(.65,.37,.25)*(.29+.67*lit),dust*heat);
@@ -135,7 +137,8 @@ vec4 mushroom(float t, float radius, float head) {
         fire=mix(fire,vec3(1.45,1.11,.20),smoothstep(.82,1.09,fuel));
         fire=mix(fire,vec3(1.60,1.48,1.20),smoothstep(1.08,1.29,fuel));
         vec3 pigment=mix(smoke,fire,smoothstep(.42,.76,fuel));
-        pigment+=vec3(.26,.046,.005)*heat*belly;
+        float seam=exp(-abs(gas-.52)*28.)*smoothstep(.56,.98,belly);
+        pigment+=vec3(.94,.21,.03)*heat*(.25*belly+.89*seam);
         sum+=(1.-sum.a)*vec4(pigment,1.)*absorb;
         at+=1.55;
     }
@@ -190,6 +193,87 @@ vec4 atmosphere(bool bed,float t,float progress) {
     }
     return glow(light);
 }
+
+float window(float t, float a, float b, float c, float d) {
+    return smoothstep(a,b,t)*(1.-smoothstep(c,d,t));
+}
+
+// Several depths of four-pointed stars converge on the ring. Near ones sweep past the lens.
+vec3 starfield(vec2 offset, float phase) {
+    vec3 light=vec3(0.);
+    for (int i=0; i<4; i++) {
+        float z=fract(.25*float(i)+phase*.031);
+        vec2 uv=offset*(1.1+5.1*z)+61.*float(i);
+        vec2 tile=floor(uv);
+        float pick=hash(tile+3.7);
+        vec2 d=fract(uv)-.20-.60*vec2(hash(tile),hash(tile+3.21));
+        float rot=pick*3.14+.012*phase;
+        d=mat2(cos(rot),sin(rot),-sin(rot),cos(rot))*d;
+        float pulse=.78+.22*sin(phase*.41+pick*40.);
+        d*=.77/(pulse*mix(.23,.85,pick*pick));
+        float flare=exp(-length(d)*22.)*.94+exp(-sqrt(abs(d.x*d.y))*52.)*exp(-length(d)*5.);
+        float halo=exp(-length(d)*12.);
+        vec3 color=.52+.48*cos(29.*pick+vec3(0.,2.1,4.2));
+        color=mix(color,vec3(1.,.59,.05),window(phase,27.,40.,49.,60.)*.85);
+        light+=window(z,0.,.09,.81,1.)*(color*(1.4*halo+2.1*flare)+.68*flare);
+    }
+    return light;
+}
+
+vec3 screen(vec2 uv) { return texture(WorldColor,clamp(uv,vec2(.001),vec2(.999))).rgb; }
+
+vec4 lens(float fire, float speed, float distance) {
+    vec4 clip=WorldToClip*vec4(Center,1.);
+    if(clip.w<=.001) discard;
+    vec2 focus=clip.xy/clip.w;
+    vec2 delta=p-focus, uv=p*.5+.5;
+    ivec2 pixels=textureSize(WorldColor,0);
+    vec2 offset=delta*vec2(float(pixels.x)/float(pixels.y),1.);
+    float radius=length(offset);
+    float edge=smoothstep(.26,1.62,radius);
+    float flight=fire+76.;
+    float kick=window(flight,0.,2.5,5.,14.);
+    float converge=window(flight,3.,12.,57.,65.);
+    float flash=window(fire,-.35,.7,1.9,6.);
+    float arrival=fire-distance/speed;
+    float push=window(arrival,-2.3,.8,2.,10.);
+    float tail=window(arrival,2.,5.,7.,18.);
+
+    // Distance from the view ray to the approaching spherical front, clipped by the terrain.
+    float depth=texture(WorldDepth,uv).r;
+    vec4 view=ClipToWorld*vec4(p,depth*2.-1.,1.);
+    vec3 surface=view.xyz/view.w, ray=normalize(surface);
+    vec3 origin=Center-vec3(0.,12.,0.);
+    float nearest=clamp(dot(origin,ray),0.,depth<.999999?length(surface):10000.);
+    float front=length(nearest*ray-origin)-speed*fire;
+    float wave=smoothstep(2.,9.,fire)*(1.-smoothstep(0.,5.,arrival));
+    float lip=exp(-abs(front)*.52)*wave;
+    float refraction=cos(front*.38)*exp(-abs(front)*.22)*wave;
+
+    float velocity=edge*(.058*kick+.014*converge+.077*flash+.107*push+.033*tail);
+    vec2 bent=uv+delta*(refraction*.042-.012*push*radius*radius);
+    vec2 stepUV=delta*velocity*.1;
+    vec3 color=screen(bent)*.44;
+    for(int i=1;i<=5;i++) color+=screen(bent-stepUV*float(i))*.112;
+    vec2 fringe=delta*(.10*velocity+.0035*lip);
+    color.r=mix(color.r,screen(bent+fringe).r,.35);
+    color.b=mix(color.b,screen(bent-fringe).b,.35);
+
+    float theta=atan(offset.y,offset.x)*40.;
+    float streak=noise(vec2(theta*3.,fire*.12));
+    float lines=smoothstep(.57,.9,streak)*smoothstep(.26+noise(vec2(theta,0.)),1.72,radius);
+    float force=kick+.30*converge+flash+.79*push+.32*tail;
+    color*=1.-min(.55,edge*force*.38);
+    color+=vec3(1.,.84,.62)*(lines*force*.88+lip*.53+.12*push);
+    if(converge>.001) {
+        vec3 stars=starfield(offset,flight);
+        color+=stars*converge*(.55+.84*edge);
+    }
+    // A short exposure dip immediately before the flash and again just before the wave hits.
+    color*=1.-.52*window(flight,61.,65.,66.,67.)-.32*window(arrival,-5.,-3.,-2.,-.6);
+    return ink(color,1.);
+}
+
 void main() {
     int kind=int(Pass.x+.5);
     float t=Pass.y, progress=Pass.z, seed=Pass.w, r=length(p), theta=atan(p.y,p.x);
@@ -286,6 +370,20 @@ void main() {
         c=ink(vec3(1.,.98,.87),blades)+glow(vec3(1.,.19,.025)*wash);
     } else if(kind==9 || kind==10) {
         c=atmosphere(kind==9,t,progress);
+    } else if(kind==15) {
+        c=lens(t,progress,seed);
+    } else if(kind==14) {
+        float heat=rock.z;
+        if(rock.w>.5) {
+            float trail=exp(-abs(p.x)*3.)*pow(.5+.5*p.y,1.65);
+            c=glow(vec3(1.9,.83,.15)*trail*heat*rock.y);
+        } else {
+            float grain=hash(floor(p*6.));
+            vec3 stone=vec3(.078,.05,.058)*(.6+.7*grain);
+            float rim=smoothstep(.87,1.,max(abs(p.x),abs(p.y)));
+            stone+=vec3(1.,.41,.08)*(rim*.44+rock.x*(.62+.45*grain))*heat;
+            c=ink(stone,rock.y);
+        }
     } else if(kind==13) {
         c=mushroom(t,progress,seed);
     } else if(kind==12) {

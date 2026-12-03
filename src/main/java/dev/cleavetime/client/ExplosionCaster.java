@@ -1,10 +1,15 @@
 package dev.cleavetime.client;
 
-import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.neoforged.neoforge.client.event.RenderHandEvent;
 import com.mojang.math.Axis;
 import dev.cleavetime.CleaveTime;
 import dev.cleavetime.explosion.ExplosionCast;
 import dev.cleavetime.explosion.ExplosionScene;
+import dev.cleavetime.explosion.ExplosionView;
+import dev.cleavetime.net.SpellNet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.LocalPlayer;
@@ -23,12 +28,24 @@ public final class ExplosionCaster {
     private static LocalPlayer voiced;
     private static long started=-1;
     private static EntityBoundSoundInstance arraySound;
+    private static ExplosionCast framed;
+    private static long lookedAway=-1;
     private static ExplosionCast current(LivingEntity actor) {
         return actor==null ? null : ExplosionCast.get(actor.level(),actor.getUUID());
     }
     @SubscribeEvent public static void listen(ClientTickEvent.Post e) {
         var game=Minecraft.getInstance(); var player=game.player;
         var cast=current(player);
+        if (cast==null || voiced!=player || framed==null || cast.opened()!=framed.opened()
+                || cast.stage()==ExplosionCast.Stage.RELEASE && framed.stage()!=cast.stage()) {
+            framed=cast;
+            lookedAway=-1;
+        }
+        if (cast!=null && lookedAway<0 && (framed.forward().dot(player.getLookAngle())<.9945
+                || !player.getMainHandItem().is(CleaveTime.STAFF.get())
+                || SpellNet.clientState().mode()!=SpellNet.Mode.EXPLOSION)) {
+            lookedAway=player.level().getGameTime();
+        }
         long start=cast!=null && cast.stage()==ExplosionCast.Stage.CHANT ? cast.opened() : -1;
         if (voiced==player && started==start) return;
         if (arraySound!=null) game.getSoundManager().stop(arraySound);
@@ -37,48 +54,73 @@ public final class ExplosionCaster {
         arraySound=new EntityBoundSoundInstance(CleaveTime.EXPLOSION_ARRAY.get(),SoundSource.PLAYERS,.85f,1,player,player.getRandom().nextLong());
         game.getSoundManager().play(arraySound);
     }
-    private record Pose(double lift,double drive) {}
-    private static Pose pose(LivingEntity actor,float partial) {
-        var c=current(actor);
-        if (c==null) return null;
-        double now=actor.level().getGameTime()+partial, t=now-c.changed();
-        if (c.stage()==ExplosionCast.Stage.RELEASE) {
-            if (t>=21) return null;
-            return new Pose(1-ExplosionScene.ease(t/4), (1-ExplosionScene.ease((t-5)/16))*ExplosionScene.ease(t/2.3));
-        }
-        double lift=ExplosionScene.ease((now-c.opened())/58);
-        return new Pose(lift*(c.stage()==ExplosionCast.Stage.CANCEL?1-ExplosionScene.ease(t/8):1),0);
+    private static ExplosionView.Arms pose(LivingEntity actor,float partial) {
+        return ExplosionView.arms(current(actor),actor.getEyePosition(partial),actor.level().getGameTime()+partial);
     }
-    static void grip(PoseStack stack, LocalPlayer player, HumanoidArm arm, float partial) {
-        var p=pose(player,partial);
-        if (p==null || arm!=player.getMainArm()) return;
-        int side=arm==HumanoidArm.RIGHT?1:-1;
-        stack.translate(side*(-.18*p.lift-.28*p.drive),.13*p.lift-.16*p.drive,-.16*p.drive);
-        stack.mulPose(Axis.XP.rotationDegrees((float)(-15*p.lift+26*p.drive)));
-        stack.mulPose(Axis.ZP.rotationDegrees((float)(side*(-12*p.lift+16*p.drive))));
+    @SubscribeEvent public static void hand(RenderHandEvent e) {
+        var game=Minecraft.getInstance();
+        var player=game.player;
+        if (e.getHand()!=InteractionHand.MAIN_HAND || player==null || game.getCameraEntity()!=player
+                || SpellNet.clientState().mode()!=SpellNet.Mode.EXPLOSION
+                || !e.getItemStack().is(CleaveTime.STAFF.get())) return;
+        e.setCanceled(true);
+        var p=pose(player,e.getPartialTick());
+        var arm=player.getMainArm();
+        int side=arm==HumanoidArm.RIGHT ? 1 : -1;
+        var grip=p.grip(side);
+        var mat=e.getPoseStack();
+        var buffers=e.getMultiBufferSource();
+        int light=SwordRelic.lit(e.getPackedLight(),.78*Math.max(p.lift()+p.drive(),p.brace()));
+        mat.pushPose();
+        double swing=Math.sin(Math.PI*e.getSwingProgress())*(1-p.lift())*(1-p.drive());
+        mat.translate(-side*.18*swing,-.52*e.getEquipProgress()+.12*swing,-.12*swing);
+        if (!player.isInvisible()) {
+            SwordRelic.arm(mat,buffers,light,player,arm,p.elbow(side),grip);
+        }
+        mat.translate(grip.x,grip.y,grip.z);
+        mat.mulPose(Axis.XP.rotationDegrees((float)(p.tilt()-26*swing)));
+        mat.mulPose(Axis.ZP.rotationDegrees((float)(side*p.sweep())));
+        if (side<0) mat.mulPose(Axis.YP.rotationDegrees(180));
+        mat.scale(.78f,.78f,.78f);
+        mat.translate(.27,.27,0);
+        game.getItemRenderer().renderStatic(e.getItemStack(), ItemDisplayContext.NONE,light,
+                OverlayTexture.NO_OVERLAY,mat,buffers,player.level(),player.getId());
+        mat.popPose();
     }
     public static void poseBody(PlayerModel<?> m,LivingEntity actor,float partial) {
+        if (!actor.getMainHandItem().is(CleaveTime.STAFF.get())) return;
         var p=pose(actor,partial);
-        if (p==null) return;
         boolean left=actor.getMainArm()==HumanoidArm.LEFT;
         var hand=left?m.leftArm:m.rightArm; var other=left?m.rightArm:m.leftArm;
-        double hold=Math.max(p.lift,p.drive);
-        hand.xRot+=(float)((-1.95+m.head.xRot-hand.xRot)*hold+.63*p.drive);
-        hand.zRot+=(float)((left?1:-1)*(.31*p.lift+.12*p.drive));
-        other.xRot-=(float)(.74*p.lift+.42*p.drive);
+        double hold=p.lift()+p.drive();
+        if (hold+p.brace()<.001) return;
+        hand.xRot+=(float)((-1.95+m.head.xRot-hand.xRot)*hold+.63*p.drive()-.79*p.brace());
+        hand.zRot+=(float)((left?1:-1)*(.31*p.lift()+.12*p.drive()-.48*p.brace()));
+        other.xRot-=(float)(.74*p.lift()+.42*p.drive());
         m.leftSleeve.copyFrom(m.leftArm); m.rightSleeve.copyFrom(m.rightArm);
+    }
+    private static ExplosionView lens(Minecraft game,double partial) {
+        var player=game.player;
+        if (player==null || game.getCameraEntity()!=player || !game.options.getCameraType().isFirstPerson())
+            return ExplosionView.STILL;
+        var cast=current(player);
+        if (cast==null) return ExplosionView.STILL;
+        double now=player.level().getGameTime()+partial;
+        var view=ExplosionView.sample(cast,player.getEyePosition((float)partial),player.getViewVector((float)partial),now);
+        double tracking=lookedAway<0 ? 1 : 1-ExplosionScene.ease((now-lookedAway)/6);
+        tracking*=game.options.screenEffectScale().get();
+        double shake=game.options.damageTiltStrength().get();
+        return new ExplosionView(view.lift()*tracking,1+(view.zoom()-1)*tracking,
+                view.pitch()*shake,view.yaw()*shake,view.roll()*shake*(cast.stage()==ExplosionCast.Stage.RELEASE?1:tracking));
+    }
+    @SubscribeEvent public static void framing(ViewportEvent.ComputeFov e) {
+        if (e.usedConfiguredFov()) e.setFOV(e.getFOV()*lens(Minecraft.getInstance(),e.getPartialTick()).zoom());
     }
     @SubscribeEvent public static void recoil(ViewportEvent.ComputeCameraAngles e) {
         var game=Minecraft.getInstance();
-        if (game.getCameraEntity()!=game.player || !game.options.getCameraType().isFirstPerson()) return;
-        if (game.player==null) return;
-        for (var c:ExplosionCast.visible(game.level)) {
-            if (c.stage()!=ExplosionCast.Stage.RELEASE || !c.owner().equals(game.player.getUUID())) continue;
-            double t=game.level.getGameTime()+e.getPartialTick()-c.changed()-ExplosionCast.IMPACT;
-            if (t<0 || t>18) continue;
-            double strength=(1-ExplosionScene.ease(t/18))*game.options.damageTiltStrength().get();
-            e.setPitch(e.getPitch()+(float)(Math.cos(t*1.16)*2.15*strength));
-            e.setRoll(e.getRoll()+(float)(Math.sin(t*.94)*1.25*strength));
-        }
+        var view=lens(game,e.getPartialTick());
+        e.setPitch(e.getPitch()+(float)(view.pitch()-view.lift()));
+        e.setYaw(e.getYaw()+(float)view.yaw());
+        e.setRoll(e.getRoll()+(float)view.roll());
     }
 }

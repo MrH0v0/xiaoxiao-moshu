@@ -1,7 +1,7 @@
 {
   "vertex": "cleavetime:explosion_spell",
   "fragment": "cleavetime:explosion_spell",
-  "samplers": [{"name":"Inscription"},{"name":"WorldDepth"},{"name":"Turbulence"}],
+  "samplers": [{"name":"Inscription"},{"name":"WorldDepth"},{"name":"Turbulence"},{"name":"WorldColor"}],
   "uniforms": [
     {"name":"WorldToClip","type":"matrix4x4","count":16,"values":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
     {"name":"ClipToWorld","type":"matrix4x4","count":16,"values":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},

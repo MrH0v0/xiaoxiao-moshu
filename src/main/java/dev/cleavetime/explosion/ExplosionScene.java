@@ -7,17 +7,19 @@ import net.minecraft.world.phys.Vec3;
 
 /** World-space arrays and cel effects shared by the game and the offscreen preview. */
 public final class ExplosionScene {
-    public enum Kind { ARRAY, FLOW, CORE, WAVE, FIRE, CROSS, NEGATIVE, RAY, SKIRT, GROUND, EXPOSURE, ARC, IGNITION, CLOUD }
+    public enum Kind { ARRAY, FLOW, CORE, WAVE, FIRE, CROSS, NEGATIVE, RAY, SKIRT, GROUND, EXPOSURE, ARC, IGNITION,
+        CLOUD, FRAGMENTS, LENS }
+    public static final int FRAGMENTS=320;
     public record Plane(Kind kind, Vec3 center, Vec3 across, Vec3 up, double clock, double progress, double seed, double alpha) {}
     private static final Vec3 UP = new Vec3(0,1,0);
     private static final double TURN = Math.PI*2;
-    private static final double[] RADII = {10.5, 7.2, 4.7, 7.55, 11.1};
-    private static final double[] HEIGHTS = {3.48, 5.91, 8.45, 11.85, 15.85};
+    private static final double[] RADII = {12.45, 8.35, 4.8, 7.16, 9.7};
+    private static final double[] HEIGHTS = {4.35, 7.5, 10.8, 14.9, 19.6};
     public static final double SPARK_HEIGHT=12;
     private final Vec3 eye, feet, target, forward, right, palm;
     private final List<Plane> planes = new ArrayList<>(48);
 
-    private ExplosionScene(ExplosionCast cast, Vec3 feet, Vec3 eye, Vec3 gaze, int hand) {
+    private ExplosionScene(ExplosionCast cast, Vec3 feet, Vec3 eye, Vec3 gaze, int hand, Vec3 glow,double now) {
         this.feet = feet; this.target = cast.target(); this.eye = eye;
         Vec3 aim = target.subtract(feet).multiply(1,0,1);
         if (aim.lengthSqr()<.001) aim = cast.forward().multiply(1,0,1);
@@ -25,10 +27,15 @@ public final class ExplosionScene {
         right = forward.cross(UP);
         Vec3 handRight=gaze.cross(UP);
         if (handRight.lengthSqr()<.001) handRight=right;
-        palm=feet.add(0,1.86,0).add(gaze.scale(1.08)).add(handRight.normalize().scale(.55*hand));
+        Vec3 source=feet.add(0,1.86,0).add(gaze.scale(1.08)).add(handRight.normalize().scale(.55*hand));
+        double detach=cast.stage()==ExplosionCast.Stage.RELEASE ? ease((now-cast.changed()-6)/12) : 0;
+        palm=glow==null ? source : glow.lerp(source,detach);
     }
     public static List<Plane> collect(ExplosionCast cast, Vec3 feet, Vec3 eye, Vec3 gaze, int hand, double now) {
-        var scene = new ExplosionScene(cast, feet, eye, gaze, hand);
+        return collect(cast,feet,eye,gaze,hand,now,null);
+    }
+    public static List<Plane> collect(ExplosionCast cast, Vec3 feet, Vec3 eye, Vec3 gaze, int hand, double now, Vec3 glow) {
+        var scene = new ExplosionScene(cast, feet, eye, gaze, hand,glow,now);
         double age = Math.max(0,now-cast.opened());
         double change = Math.max(0,now-cast.changed());
         switch (cast.stage()) {
@@ -44,7 +51,12 @@ public final class ExplosionScene {
         return scene.planes;
     }
     public static Comparator<Plane> painterOrder(Vec3 eye) {
-        return Comparator.comparingInt((Plane p)->p.kind==Kind.GROUND ? 0 : p.kind==Kind.CLOUD ? 1 : 2)
+        return Comparator.comparingInt((Plane p)->switch (p.kind) {
+                    case GROUND -> 0;
+                    case CLOUD -> 1;
+                    case FRAGMENTS -> 3;
+                    default -> 2;
+                })
                 .thenComparing(Comparator.comparingDouble((Plane p)->{
                     double depth=p.center.distanceTo(eye);
                     if (p.kind==Kind.WAVE && p.seed==1) depth-=p.progress*p.across.length()*.48;
@@ -76,7 +88,7 @@ public final class ExplosionScene {
         plane(kind,center,side.normalize().scale(width),line.scale(.5),t,p,seed,alpha);
     }
     private Vec3 ringCenter(int layer) {
-        return feet.add(forward.scale(9.1-.16*layer)).add(0,HEIGHTS[layer],0);
+        return feet.add(forward.scale(14.6+.08*layer)).add(0,HEIGHTS[layer],0);
     }
     private void staffSeal(double t, double open, double alpha) {
         if (open <= 0) return;
@@ -90,8 +102,8 @@ public final class ExplosionScene {
     }
     private void array(double t, double alpha) {
         disk(Kind.ARRAY,feet.add(0,.065,0),right,forward,6.25,.0009*t,t,ease(t/34),0,alpha*.78);
-        Vec3 tilt=forward.add(0,-.095,0).normalize();
         for (int i=0; i<RADII.length; i++) {
+            Vec3 tilt=forward.add(0,.055*i-.042,0).normalize();
             double open=ease((t-6-i*9)/30);
             if (open<=0) break;
             double r=RADII[i]*(.26+.74*open);
@@ -120,7 +132,7 @@ public final class ExplosionScene {
             Vec3 from=feet.add(right.scale(11*side)).subtract(forward.scale(3.6)).add(0,4.7+side,0);
             ribbon(Kind.FLOW,from,core,3.2,t,1,7+side,wide*alpha);
         }
-        cel(Kind.CORE,core,.14+.66*gather,.14+.67*gather,t,gather,0,alpha*ease(t/42));
+        cel(Kind.CORE,core,.14+.45*gather,.14+.45*gather,t,gather,0,alpha*ease(t/42));
         staffSeal(t,ease((t-122)/38),alpha);
         if (t>=115) {
             double ready=ease((t-115)/45);
@@ -131,7 +143,7 @@ public final class ExplosionScene {
         Vec3 seed=target.add(0,SPARK_HEIGHT,0);
         Vec3 apex=seed.add(0,21,0);
         double surge=ease(t/10);
-        cel(Kind.CORE,palm,.64+1.85*surge,.69+2.0*surge,t,1,1,1-ease((t-9)/14));
+        cel(Kind.CORE,palm,.56+.94*surge,.60+1.01*surge,t,1,1,1-ease((t-5)/9));
         double travel=ease((t-4)/32);
         Vec3 nose=palm.lerp(apex,travel).add(0,Math.sin(travel*Math.PI)*6.5,0);
         // Rainbow streams leave the hand together, then break into a rain of gold threads.
@@ -142,19 +154,24 @@ public final class ExplosionScene {
                     .add(right.scale(Math.cos(i*2.4)*3*s));
             ribbon(Kind.FLOW,tail,nose,1.2+travel*1.45,t,1,10+i,1-ease((t-38)/13));
         }
-        double size=.45+5.5*travel;
+        double size=.45+11.5*travel;
         cel(Kind.CORE,nose,size,size,t,1,1,1-ease((t-36)/12));
-        double open=ease((t-22)/16), collapse=ease((t-50)/14);
+        double open=ease((t-17)/16), collapse=ease((t-52)/11);
         double halo=open*(1-collapse);
         Vec3 throat=apex.lerp(seed,collapse);
-        disk(Kind.ARRAY,throat,right,forward,29*halo,t*.028,t,open,5,halo);
         if (halo<.002) return;
-        for (int i=0;i<27;i++) {
+        for (int i=0;i<3;i++) {
+            double fill=ease((t-17-i*3)/15);
+            Vec3 center=throat.add(0,(i-1)*8*halo,0);
+            disk(Kind.ARRAY,center,right,forward,(20+i*13)*halo,t*(i==1?-.026:.035),
+                    t,fill,5,halo*fill);
+        }
+        for (int i=0;i<36;i++) {
             double a=i*2.40+t*.009;
-            double r=(8+17*Math.sqrt((i+.5)/27))*halo;
-            Vec3 start=throat.add(r*Math.cos(a),0,r*Math.sin(a));
-            double progress=ease((t-29-(i*7)%11)/19);
-            ribbon(Kind.RAY,start,start.lerp(seed,progress),i%6==0?1.45:.44,t,1,i,halo);
+            double r=(7+33*Math.sqrt((i+.5)/36))*halo;
+            Vec3 start=throat.add(r*Math.cos(a),8*halo,r*Math.sin(a));
+            double progress=ease((t-26-(i*7)%13)/13);
+            ribbon(Kind.RAY,start,start.lerp(seed,progress),i%6==0?2.2:.91,t,1,i,halo);
         }
         cel(Kind.CORE,seed,5.5,5.5,t,1,2,halo*ease((t-46)/9));
     }
@@ -172,14 +189,15 @@ public final class ExplosionScene {
         if (frame<13) { cel(Kind.NEGATIVE,seed,2*lens,2*lens,t,1,0,1); return; }
 
         double fire=t-13/1.5;
-        double grow=1-Math.exp(-fire/8), rise=ease((fire-7)/36);
+        double grow=1-Math.exp(-fire/5.5), rise=ease((fire-6)/32);
         double scale=ExplosionSpell.RADIUS*grow;
         double crown=SPARK_HEIGHT+scale*(.04+.48*rise);
         if (fire<11) {
-            double burst=lens*(.22+.28*ease(fire/7));
+            double burst=lens*(.13+.24*ease(fire/5));
             cel(Kind.IGNITION,seed,burst,burst,fire,0,0,1-ease((fire-4)/7));
         }
         Vec3 footprint=new Vec3(ExplosionSpell.RADIUS,0,0);
+        plane(Kind.FRAGMENTS,target,footprint,UP,fire,0,0,1-ease((fire-62)/24));
         plane(Kind.GROUND,target,footprint,UP,fire,ExplosionSpell.front(fire),0,1-ease((fire-102)/66));
         double rolled=ease((fire-32)/106);
         double capRadius=scale*(.81+.59*rolled)+.038*Math.max(0,fire-138);
@@ -226,6 +244,21 @@ public final class ExplosionScene {
         }
     }
     public static double ease(double x) { x=Math.clamp(x,0.,1.); return x*x*(3-2*x); }
+
+    /** The local lens samples the composed scene. A turning player can look away from the flash. */
+    public static Plane lens(ExplosionCast c, Vec3 eye, Vec3 gaze, double now) {
+        if (c.stage()!=ExplosionCast.Stage.RELEASE) return null;
+        double t=now-c.changed();
+        if (t<0 || t>=ExplosionCast.IMPACT+88) return null;
+        double height=SPARK_HEIGHT+17*ease((t-10)/23)*(1-ease((t-41)/21));
+        Vec3 focus=c.target().add(0,height,0);
+        double face=ease((gaze.dot(focus.subtract(eye).normalize())-.33)/.54);
+        double distance=eye.distanceTo(c.target());
+        if (t>ExplosionCast.IMPACT+distance/ExplosionView.WAVE_SPEED+19) return null;
+        if (t<ExplosionCast.POINT) face*=1-ease((eye.distanceTo(c.feet())-6)/15);
+        if (face<.003) return null;
+        return new Plane(Kind.LENS,focus,UP,UP,t-ExplosionCast.IMPACT,ExplosionView.WAVE_SPEED,distance,face);
+    }
 
     /** Let the world fall into shadow so the ritual and the hot plume light the scene. */
     public static double exposure(ExplosionCast c, Vec3 feet, Vec3 eye, double now) {

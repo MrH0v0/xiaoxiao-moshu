@@ -3,6 +3,7 @@ package dev.cleavetime.net;
 import dev.cleavetime.CleaveTime;
 import dev.cleavetime.explosion.ExplosionCast;
 import dev.cleavetime.explosion.ExplosionScene;
+import dev.cleavetime.explosion.ExplosionView;
 import io.netty.buffer.Unpooled;
 import java.util.List;
 import java.util.UUID;
@@ -22,6 +23,31 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder("cleavetime")
 @PrefixGameTestTemplate(false)
 public final class ExplosionGameTests {
+    @GameTest(template="arena",batch="cleavetime_explosion")
+    public static void explosionFramesOnlyTheTargetAndBracesAsTheWaveArrives(GameTestHelper test) {
+        var gaze=new Vec3(0,0,-1);
+        var near=new Vec3(0,0,34);
+        var far=new Vec3(0,0,82);
+        var cast=new ExplosionCast(UUID.randomUUID(),far,gaze,Vec3.ZERO,0,ExplosionCast.Stage.RELEASE,160);
+        double point=cast.changed()+ExplosionCast.POINT, fire=cast.changed()+ExplosionCast.IMPACT;
+        var focus=ExplosionView.sample(cast,far,gaze,point);
+        var away=ExplosionView.sample(cast,far,gaze.scale(-1),point);
+        test.assertTrue(focus.zoom()<.55 && focus.lift()>6 && away.zoom()==1 && away.lift()==0,
+                "Ignition should fill the view only while looking at the locked target");
+        test.assertTrue(ExplosionView.sample(cast,near,gaze,fire+11).pitch()<-3
+                        && ExplosionView.sample(cast,far,gaze,fire+11).pitch()==0
+                        && ExplosionView.arms(cast,far,fire+11).brace()==0,
+                "The far observer must not recoil when the front reaches the near observer");
+        var recoil=ExplosionView.arms(cast,far,fire+25.5);
+        test.assertTrue(ExplosionView.sample(cast,far,gaze,fire+25.5).pitch()<-3
+                        && recoil.brace()>.9 && recoil.grip(1).y>ExplosionView.Arms.REST.grip(1).y,
+                "The staff hand should rise as the camera recoils at the far observer");
+        var clear=ExplosionView.sample(cast,far,gaze,cast.changed()+ExplosionCast.END-1);
+        test.assertTrue(clear.zoom()==1 && clear.lift()==0 && clear.pitch()==0 && clear.roll()==0
+                        && clear.yaw()==0 && ExplosionView.arms(cast,far,fire+61).brace()==0,
+                "The spell must restore the view and arm");
+        test.succeed();
+    }
     private static ServerPlayer aim(GameTestHelper test, BlockPos target) {
         var p=test.makeMockServerPlayerInLevel();
         p.setGameMode(GameType.CREATIVE);

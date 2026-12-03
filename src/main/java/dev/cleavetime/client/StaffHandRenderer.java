@@ -23,7 +23,6 @@ public final class StaffHandRenderer {
             public boolean applyForgeHandTransform(PoseStack pose, LocalPlayer player, HumanoidArm arm,
                     ItemStack item, float partialTick, float equipProgress, float swingProgress) {
                 StaffControls.transformStaff(pose, arm);
-                ExplosionCaster.grip(pose,player,arm,partialTick);
                 var ward=RhoAiasEffects.stance(player,partialTick);
                 if(arm==player.getMainArm() && ward!=null){
                     double hand=arm==HumanoidArm.RIGHT ? 1 : -1;
