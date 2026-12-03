@@ -25,7 +25,7 @@ public final class SpellControlTests {
     private static ServerPlayer equip(GameTestHelper test) {
         ServerPlayer player = test.makeMockServerPlayerInLevel();
         player.setGameMode(GameType.CREATIVE);
-        player.getInventory().setItem(0, new ItemStack(CleaveTime.STAFF.get()));
+        player.getInventory().setItem(0, ItemStack.EMPTY);
         player.getInventory().selected = 0;
         return player;
     }
@@ -143,7 +143,7 @@ public final class SpellControlTests {
                 if (run == 0) SpellNet.handle(player, SpellNet.Action.TIME_RELEASE);
                 if (run == 1) SpellNet.handle(player, SpellNet.Action.CANCEL);
                 if (run == 2) {
-                    player.getInventory().setItem(1, new ItemStack(CleaveTime.STAFF.get()));
+                    player.getInventory().setItem(1, ItemStack.EMPTY);
                     player.getInventory().selected = 1;
                     SpellNet.handle(player, SpellNet.Action.TIME_RELEASE);
                 }

@@ -38,7 +38,7 @@ public final class ExplosionSpell {
     public ExplosionSpell(ServerPlayer player, Vec3 target) {
         level = player.serverLevel();
         long now = level.getGameTime();
-        cast = new ExplosionCast(player.getUUID(), player.position(), player.getLookAngle(), target, now, Stage.CHANT, now);
+        cast = new ExplosionCast(player.getUUID(), player.position(), player.getLookAngle(), target, now + ExplosionCast.PROJECTION, Stage.CHANT, now);
         broadcast();
     }
     public void holding(ServerPlayer player) {

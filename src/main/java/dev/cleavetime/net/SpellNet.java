@@ -60,13 +60,17 @@ public final class SpellNet {
     public static final int REWIND_RECOVERY_TICK = REWIND_IMPACT_TICK + 3;
 
     public record State(Mode mode, boolean aiming, Phase phase, int ticks, Vec3 anchor, Vec3 facing, int castId,
-                        List<BlockPos> rewoundBlocks, BlockPos targetBlock, int swordTicks, long releasedAt)
+                        List<BlockPos> rewoundBlocks, BlockPos targetBlock, int swordTicks, long releasedAt, int introTicks)
             implements CustomPacketPayload {
         public State {
             if (rewoundBlocks.size() > LocalTime.MAX_REWOUND_BLOCKS || phase != Phase.RELEASED && !rewoundBlocks.isEmpty())
                 throw new IllegalArgumentException("Rewind samples must belong to a bounded successful release");
             rewoundBlocks = List.copyOf(rewoundBlocks);
             if (targetBlock != null) targetBlock = targetBlock.immutable();
+        }
+        public State(Mode mode, boolean aiming, Phase phase, int ticks, Vec3 anchor, Vec3 facing, int castId,
+                     List<BlockPos> rewoundBlocks, BlockPos targetBlock, int swordTicks, long releasedAt) {
+            this(mode, aiming, phase, ticks, anchor, facing, castId, rewoundBlocks, targetBlock, swordTicks, releasedAt, -1);
         }
         public State(Mode mode, boolean aiming, Phase phase, int ticks, Vec3 anchor, Vec3 facing, int castId,
                      List<BlockPos> rewoundBlocks, BlockPos targetBlock, int swordTicks) {
@@ -86,12 +90,13 @@ public final class SpellNet {
         }
         public boolean timeMode() { return mode == Mode.TIME; }
         private State withSamples(List<BlockPos> samples) {
-            return new State(mode, aiming, phase, ticks, anchor, facing, castId, samples, targetBlock, swordTicks, releasedAt);
+            return new State(mode, aiming, phase, ticks, anchor, facing, castId, samples, targetBlock, swordTicks, releasedAt, introTicks);
         }
         static final Type<State> TYPE = new Type<>(CleaveTime.id("state"));
         static final StreamCodec<FriendlyByteBuf, State> CODEC = StreamCodec.of((buf, state) -> {
             buf.writeEnum(state.mode);
             buf.writeByte(state.swordTicks);
+            buf.writeByte(state.introTicks);
             buf.writeBoolean(state.aiming);
             buf.writeEnum(state.phase);
             buf.writeVarInt(state.ticks);
@@ -107,6 +112,7 @@ public final class SpellNet {
         }, buf -> {
             Mode mode = buf.readEnum(Mode.class);
             int swordTicks = buf.readUnsignedByte();
+            int introTicks = buf.readByte();
             if (swordTicks == 255) swordTicks = -1;
             boolean aiming = buf.readBoolean();
             Phase phase = buf.readEnum(Phase.class);
@@ -120,7 +126,7 @@ public final class SpellNet {
             if (count > LocalTime.MAX_REWOUND_BLOCKS) throw new DecoderException("Invalid rewind sample count " + count);
             List<BlockPos> blocks = new ArrayList<>(count);
             for (int i = 0; i < count; i++) blocks.add(buf.readBlockPos());
-            return new State(mode, aiming, phase, ticks, anchor, facing, castId, blocks, targetBlock, swordTicks, releasedAt);
+            return new State(mode, aiming, phase, ticks, anchor, facing, castId, blocks, targetBlock, swordTicks, releasedAt, introTicks);
         });
         @Override public Type<State> type() { return TYPE; }
     }
@@ -173,7 +179,7 @@ public final class SpellNet {
         Mode mode = Mode.CLEAVE;
         int hour = 12;
         boolean lowerHeld;
-        int swordTicks = -1;
+        int swordTicks = -1, introTicks = -1;
         SwordBeam.Charge pressure;
         long swordStarted, lastVisibleStart = -1;
         SwordForm lastVisibleForm;
@@ -198,7 +204,7 @@ public final class SpellNet {
         boolean casting() { return phase == Phase.CHARGING || phase == Phase.READY; }
         State state() {
             return new State(mode, aimForward != null || foldAim != null, phase, ticks, sealOrigin, facing, castId,
-                    phase == Phase.RELEASED ? rewoundBlocks : List.of(), center, swordTicks, phase == Phase.RELEASED ? releasedAt : -1);
+                    phase == Phase.RELEASED ? rewoundBlocks : List.of(), center, swordTicks, phase == Phase.RELEASED ? releasedAt : -1, introTicks);
         }
         void end(Phase result) {
             phase = result;
@@ -211,7 +217,7 @@ public final class SpellNet {
             if (ward != null) { ward.close(); ward = null; }
             aimForward = null;
             foldAim = null;
-            swordTicks = -1;
+            swordTicks = introTicks = -1;
             pressure = null;
             if (casting()) end(Phase.CANCELLED);
             slot = -1;
@@ -221,7 +227,7 @@ public final class SpellNet {
     private SpellNet() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("12");
+        var registrar = event.registrar("hand-1");
         MindMenu.register(registrar.versioned("mind-1"));
         HourField.register(registrar.versioned("hour-1"));
         HourTrace.register(registrar.versioned("hour-1"));
@@ -292,8 +298,9 @@ public final class SpellNet {
     public static void send(Action action) { PacketDistributor.sendToServer(new Input(action)); }
     public static void cut(Vec3 eye, List<Vec3> rays) { PacketDistributor.sendToServer(new Stroke(eye, rays)); }
 
-    private static boolean wielding(ServerPlayer player) {
-        return player.isAlive() && player.isCreative() && player.getMainHandItem().is(CleaveTime.STAFF.get());
+    public static boolean canCast(net.minecraft.world.entity.player.Player player) {
+        return player.isAlive() && player.isCreative() && player.getMainHandItem().isEmpty()
+                && player.containerMenu == player.inventoryMenu;
     }
 
     private static Controls controlsFor(ServerPlayer player) {
@@ -320,7 +327,7 @@ public final class SpellNet {
         publish(player,c);
     }
     static void loadHour(ServerPlayer player, int hour) {
-        if (!wielding(player) || !MindMenu.validHour(hour)) return;
+        if (!canCast(player) || !MindMenu.validHour(hour)) return;
         Controls c=controlsFor(player);
         if (c.mode==Mode.TIME && c.hour!=12) HourSpells.cancel(player);
         c.interrupt();
@@ -335,8 +342,8 @@ public final class SpellNet {
     }
 
     private static boolean interrupted(ServerPlayer player, Controls control) {
-        return !wielding(player) || control.slot != player.getInventory().selected
-                || player.hurtTime > control.lastHurt || player.containerMenu != player.inventoryMenu;
+        return !canCast(player) || control.slot != player.getInventory().selected
+                || player.hurtTime > control.lastHurt;
     }
 
     static void handle(ServerPlayer player, Action action) {
@@ -349,7 +356,7 @@ public final class SpellNet {
                 control.lowerHeld=false; control.slot=-1;
                 HourSpells.release(player,control.hour);
             } else if (control.casting()) release(player, control);
-        } else if (!wielding(player)) {
+        } else if (!canCast(player)) {
             player.displayClientMessage(Component.translatable("message.cleavetime.creative"), true);
         } else {
             switch (action) {
@@ -442,11 +449,10 @@ public final class SpellNet {
                     }
                 }
                 case SWORD_PRESS -> {
-                    if (control.mode.sword != null && control.swordTicks < 0
+                    if (control.mode.sword != null && control.swordTicks < 0 && control.introTicks < 0
                             && (control.strokes.isEmpty() || !control.strokes.getLast().travelling())) {
-                        control.swordTicks = 0;
-                        control.pressure = new SwordBeam.Charge(control.mode.sword);
-                        control.swordStarted = player.serverLevel().getGameTime();
+                        control.introTicks = 0;
+                        control.swordStarted = player.serverLevel().getGameTime() + control.mode.sword.introTicks();
                         control.slot = player.getInventory().selected;
                         control.lastHurt = player.hurtTime;
                     }
@@ -454,6 +460,7 @@ public final class SpellNet {
                 case HOUR_CUT -> { if(control.mode==Mode.TIME && control.hour==10) HourSpells.cut(player); }
                 case SWORD_RELEASE -> {
                     SwordForm sword = control.mode.sword;
+                    if (control.introTicks >= 0) { control.interrupt(); break; }
                     if (sword == null || control.swordTicks < 0) break;
                     int held = control.swordTicks;
                     var pressure = control.pressure;
@@ -540,7 +547,7 @@ public final class SpellNet {
 
     public static void afterTick(ServerPlayer player) {
         MindMenu.tick(player);
-        if (!controls.containsKey(player) && !wielding(player)) return;
+        if (!controls.containsKey(player) && !canCast(player)) return;
         Controls control = controlsFor(player);
         if (control.slot >= 0 && interrupted(player, control)) {
             if (control.lowerHeld) HourSpells.cancel(player);
@@ -555,10 +562,17 @@ public final class SpellNet {
             control.ticks = 0;
         }
         if (control.pending != null && --control.ticksUntilRecovery == 0) recover(player, control);
-        if (control.swordTicks >= 0 && control.swordTicks < control.mode.sword.fullChargeTicks()) {
+        if (control.introTicks >= 0) {
+            if (++control.introTicks == control.mode.sword.introTicks()) {
+                control.introTicks = -1;
+                control.swordTicks = 0;
+                control.swordStarted = player.serverLevel().getGameTime();
+                control.pressure = new SwordBeam.Charge(control.mode.sword);
+            }
+        } else if (control.swordTicks >= 0 && control.swordTicks < control.mode.sword.fullChargeTicks()) {
             ++control.swordTicks;
         }
-        if (control.pressure != null) control.pressure.advance(player,player.position(),true);
+        if (control.swordTicks > 0 && control.pressure != null) control.pressure.advance(player,player.position(),true);
         control.strokes.removeIf(stroke -> stroke.advance(player));
         control.lastHurt = player.hurtTime;
         if (control.ward != null) control.ward.tick(player);
@@ -568,9 +582,9 @@ public final class SpellNet {
 
     private static void publish(ServerPlayer player, Controls control) {
         State state = control.state();
-        SwordForm visible = wielding(player) ? state.mode.sword : null;
-        long started = state.swordTicks >= 0 ? control.swordStarted : -1;
-        boolean refresh = visible != null && (player.tickCount + player.getId()) % 40 == 0;
+        SwordForm visible = canCast(player) ? state.mode.sword : null;
+        long started = state.swordTicks >= 0 || state.introTicks >= 0 ? control.swordStarted : -1;
+        boolean refresh = started >= 0 && (player.tickCount + player.getId()) % 40 == 0;
         if (visible != control.lastVisibleForm || started != control.lastVisibleStart || refresh) {
             SwordSignal.broadcast(player,new SwordSignal(player.getId(),visible,started,player.position(),player.getYRot()),false);
             control.lastVisibleForm = visible;

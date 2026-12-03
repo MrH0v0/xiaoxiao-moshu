@@ -33,7 +33,7 @@ public final class HourSpellTests {
     private static ServerPlayer caster(GameTestHelper t,Vec3 eye,Vec3 target) {
         var p=t.makeMockServerPlayerInLevel();
         p.setGameMode(GameType.CREATIVE);
-        p.getInventory().setItem(0,new ItemStack(CleaveTime.STAFF.get()));
+        p.getInventory().setItem(0,ItemStack.EMPTY);
         p.getInventory().selected=0; aim(p,eye,target); return p;
     }
     private static void aim(ServerPlayer p,Vec3 eye,Vec3 target) {
@@ -179,7 +179,7 @@ public final class HourSpellTests {
             var hit=new BlockHitResult(Vec3.atCenterOf(floor).add(0,.5,0),Direction.UP,floor,false);
             p.gameMode.useItemOn(p,l,p.getMainHandItem(),InteractionHand.MAIN_HAND,hit);
         }
-        p.getInventory().setItem(0,new ItemStack(CleaveTime.STAFF.get()));
+        p.getInventory().setItem(0,ItemStack.EMPTY);
         t.assertTrue(HourStructures.build(p,first.east(6)),"ordinary creative hand placements must enter construction history");
         t.runAfterDelay(3,()->t.assertTrue(l.getBlockState(first.east(3)).is(Blocks.STONE_BRICKS)
                 && l.getBlockState(first.east(5)).isAir(),"first stone precedes its lamp"));

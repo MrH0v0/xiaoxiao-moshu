@@ -204,8 +204,8 @@ public final class CleaveTests {
         try {
             owner.setGameMode(GameType.CREATIVE);
             owner.setPos(eye(h));
-            owner.getInventory().setItem(0,new ItemStack(CleaveTime.STAFF.get()));
-            h.assertTrue(owner.getMainHandItem().is(CleaveTime.STAFF.get()),"Staff must be selected");
+            owner.getInventory().setItem(0,ItemStack.EMPTY);
+            h.assertTrue(owner.getMainHandItem().isEmpty(),"Casting hand must be empty");
             HistoryFixture.start(level,owner.blockPosition());
             FlyingStructure first=legacyFlight(h,chest,chest.east());
             LocalTime.tickEnd(level);

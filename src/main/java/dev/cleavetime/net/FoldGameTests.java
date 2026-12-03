@@ -43,7 +43,7 @@ public final class FoldGameTests {
             this.test = test;
             player = test.makeMockServerPlayerInLevel();
             player.setGameMode(GameType.CREATIVE);
-            player.getInventory().setItem(0,new ItemStack(CleaveTime.STAFF.get()));
+            player.getInventory().setItem(0,ItemStack.EMPTY);
             player.getInventory().selected = 0;
             BlockPos anchor = test.absolutePos(new BlockPos(3,height,3));
             if (centerWalkers) {

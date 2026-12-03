@@ -19,6 +19,11 @@ public enum SwordForm {
     public final int blastRadius;
     public final int blastDepth;
 
+    /** The quarter-speed introduction ends before the independent charge clock starts. */
+    public int projectionTicks() { return this == MORGAN ? 44 : 32; }
+    public int gripTicks() { return this == MORGAN ? 40 : 28; }
+    public int introTicks() { return projectionTicks() + gripTicks(); }
+
     public int fullChargeTicks() { return chargeTicks + OVERCHARGE_TICKS; }
 
     public double power(double held) {

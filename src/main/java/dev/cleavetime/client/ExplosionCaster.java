@@ -29,7 +29,7 @@ public final class ExplosionCaster {
     @SubscribeEvent public static void listen(ClientTickEvent.Post e) {
         var game=Minecraft.getInstance(); var player=game.player;
         var cast=current(player);
-        long start=cast!=null && cast.stage()==ExplosionCast.Stage.CHANT ? cast.opened() : -1;
+        long start=cast!=null && cast.stage()==ExplosionCast.Stage.CHANT && game.level.getGameTime()>=cast.opened() ? cast.opened() : -1;
         if (voiced==player && started==start) return;
         if (arraySound!=null) game.getSoundManager().stop(arraySound);
         voiced=player; started=start; arraySound=null;

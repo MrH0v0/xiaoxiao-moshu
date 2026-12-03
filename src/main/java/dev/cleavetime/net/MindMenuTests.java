@@ -15,7 +15,7 @@ public final class MindMenuTests {
     static ServerPlayer equip(GameTestHelper t) {
         var p=t.makeMockServerPlayerInLevel();
         p.setGameMode(GameType.CREATIVE);
-        p.getInventory().setItem(0,new ItemStack(CleaveTime.STAFF.get()));
+        p.getInventory().setItem(0,ItemStack.EMPTY);
         p.getInventory().selected=0;
         return p;
     }

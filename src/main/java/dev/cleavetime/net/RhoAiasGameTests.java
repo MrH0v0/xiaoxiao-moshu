@@ -32,7 +32,7 @@ public final class RhoAiasGameTests {
         static Setup open(GameTestHelper test, int height) {
             var p=test.makeMockServerPlayerInLevel();
             p.setGameMode(GameType.CREATIVE);
-            p.getInventory().setItem(0,new ItemStack(CleaveTime.STAFF.get()));
+            p.getInventory().setItem(0,ItemStack.EMPTY);
             p.getInventory().selected=0;
             var feet=Vec3.atBottomCenterOf(test.absolutePos(new BlockPos(2,height,2)));
             p.moveTo(feet.x,feet.y,feet.z,-90,0);
