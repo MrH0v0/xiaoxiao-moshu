@@ -4,8 +4,8 @@
 
 | ID | 用户选源 | 本地版本辨认 | SHA-256 |
 |---|---|---|---|
-| G | [金剑动画与游戏对比](https://www.bilibili.com/video/BV1JTGdzuEzZ/) | 640×360，1438 帧，首帧 0.020 s | `2d013d0f16c9d2e7ffa682cd3d5d76ca5234a626d38b568af0a6089af2b0450d` |
-| M | [黑剑片段](https://www.bilibili.com/video/BV14M1PzpE9a/) | 640×294，2542 帧，首帧 0 s | `461e1d90c0a4da2cfb10081aede77c470540c726fa98934384a1500b5d1d4186` |
+| G | [呆毛王 · 誓约胜利之剑的动画与游戏对比](https://www.bilibili.com/video/BV1JTGdzuEzZ/) | 640×360，1438 帧，首帧 0.020 s | `2d013d0f16c9d2e7ffa682cd3d5d76ca5234a626d38b568af0a6089af2b0450d` |
+| M | [黑呆 · 反转圣剑摩根的动画片段](https://www.bilibili.com/video/BV14M1PzpE9a/) | 640×294，2542 帧，首帧 0 s | `461e1d90c0a4da2cfb10081aede77c470540c726fa98934384a1500b5d1d4186` |
 
 均为流 0，时间基 1/16000 秒。下文 # 为零起点序号，秒数作四舍五入。若哈希不同，重新用视觉地标定位并重算。上传者、转换版和动画制作者须分开标记。
 

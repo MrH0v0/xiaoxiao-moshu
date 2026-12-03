@@ -1,14 +1,30 @@
-# 小小魔术 · 双圣剑案例包
+# 《Fate》英灵阿尔托莉雅·潘德拉贡的宝具
+
+在“小小魔术”中复刻同一位英灵的两种形态。识别时先找持有者与形态，再确定宝具和要参考的演出。
+
+| 角色形态与常用称呼 | 宝具名称与原文检索词 | 项目标识与记录 |
+|---|---|---|
+| 阿尔托莉雅·潘德拉贡，Saber。呆毛王、呆毛、棉被王 | [誓约胜利之剑](excalibur.md)（Excalibur，約束された勝利の剣，エクスカリバー） | `SwordForm.EXCALIBUR`，G 系列 |
+| 阿尔托莉雅被圣杯腐化后的反转形态，Saber Alter，セイバーオルタ。黑呆 | [反转圣剑摩根](morgan.md)（Excalibur Morgan，エクスカリバー・モルガン） | `SwordForm.MORGAN`，M 系列 |
+
+### 从一句话找到正确范例
+
+- “棉被王的咖喱棒劈下去太软”落到誓约胜利之剑 G3。呆毛王和棉被王称呼持有者，咖喱棒是 Excalibur 的俗称。出现“黑呆的咖喱棒”时按反转形态查反转圣剑摩根。
+- “黑呆终点金色那团”落到反转圣剑摩根 M3。金色描述受束缚的能量核。施术者远景的瞬闪另查 M2。
+- 检索时优先匹配完整的 `Excalibur Morgan`，别在 `Excalibur` 处截断。单说“摩根”可能是角色名，单说“Saber”也不能锁定阿尔托莉雅。先看作品、持有人和镜头。仍有歧义且影响选源时再问。
+- 中文标题采用本项目用语。可用 [FGO 角色与宝具资料](https://news.fate-go.jp/2015/omuxsb/)、[剧场版 Saber Alter 商品资料](https://www.goodsmile.com/en/product/5875)及[日文名称](https://www.goodsmile.com/ja/product/5875)核对原文。视觉时序仍以用户选定的动画片段为准。
+
+## 案例版本
 
 案例基线为 `feature/sword-light` 的 `ad7facccf1b71380b9b0ffba010fa29748f054f7`。用户给这一版 80 分并允许进入下一阶段。认可只适用这次复刻。下述参数是游戏设计，动画没有给出方块数和伤害值。
 
 1. 先从 [三段源片](frame-study.md) 判断动作、剪辑、机位和用户改编的关系。
-2. 读 [Excalibur](excalibur.md) 或 [Excalibur Morgan](morgan.md)。需要诊断时从 [反面教材](pitfalls.md) 找一个能区分原因的测试。
+2. 读 [誓约胜利之剑](excalibur.md) 或 [反转圣剑摩根](morgan.md)。需要诊断时从 [反面教材](pitfalls.md) 找一个能区分原因的测试。
 3. 对照下方实机样例。原作、意图、实现和观察都能各自定位。缺少某种证据时，保留对应的未知。
 
 ## 共用的玩法与时间
 
-| 项目 | Excalibur | Morgan |
+| 项目 | 誓约胜利之剑 | 反转圣剑摩根 |
 |---|---:|---:|
 | 投影 / 接握 / 基础蓄力，tick | 32 / 7 / 40 | 44 / 10 / 60 |
 | 松手到挥砍接触，tick | 8 | 7 |
@@ -27,12 +43,12 @@
 
 | 片段文件 | 演示母版及显示帧 [a,b) | 可学内容 |
 |---|---|---|
-| `gold-cut.mp4` | excalibur-player [813,967) | 金剑第一人称出手和到达 |
-| `gold-ground.mp4` | excalibur-pit [79,313) | 另一回合从坑侧检查起柱与地面 |
-| `contact-ab.mp4` | sight-vs-79 [942,1128) | 河岸，旧在上、新在下，依松手对齐。看 #68–85 |
-| `morgan.mp4` | morgan-player [917,1190) | 第一人称从下砍到终点柱。看 #170–187 |
+| `excalibur-cut.mp4` | excalibur-player [813,967) | 誓约胜利之剑第一人称出手和到达 |
+| `excalibur-ground.mp4` | excalibur-pit [79,313) | 另一回合从坑侧检查起柱与地面 |
+| `excalibur-contact-ab.mp4` | sight-vs-79 [942,1128) | 河岸，旧在上、新在下，依松手对齐。看 #68–85 |
+| `excalibur-morgan.mp4` | morgan-player [917,1190) | 第一人称从下砍到终点柱。看 #170–187 |
 
-[金剑同机位对照 #76](../assets/contact-ab.png) · [黑剑受控 #170](../assets/morgan-before.png) · [黑剑喷发 #184](../assets/morgan-after.png)
+[誓约胜利之剑同机位对照 #76](../assets/contact-ab.png) · [反转圣剑摩根受控 #170](../assets/morgan-before.png) · [反转圣剑摩根喷发 #184](../assets/morgan-after.png)
 
 ## 从案例定位代码
 

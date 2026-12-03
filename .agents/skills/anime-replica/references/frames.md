@@ -19,7 +19,7 @@ python scripts/frames.py export source.mp4 part2 --frames 2145 2163 --native
 python scripts/frames.py check source.mp4 part1 part2 --frames 2136 2163 --native --export-only
 ```
 
-例子来自 [黑剑远闪](../cases/frame-study.md)。也可用 `--time 71.2 72.1` 替换 `--frames …`，这是流原始 PTS 秒数。起点在两帧之间时纳入仍在显示的前一帧。尾帧时长未知时改用序号。长视频每次探测会扫描全流，优先一次导出、按页分工。原尺寸 PNG 占空间，可先只导出所有缩略页，再单独导出细节范围的原尺寸帧。
+例子来自 [黑呆解放反转圣剑摩根时的远景闪光](../cases/frame-study.md)。也可用 `--time 71.2 72.1` 替换 `--frames …`，这是流原始 PTS 秒数。起点在两帧之间时纳入仍在显示的前一帧。尾帧时长未知时改用序号。长视频每次探测会扫描全流，优先一次导出、按页分工。原尺寸 PNG 占空间，可先只导出所有缩略页，再单独导出细节范围的原尺寸帧。
 
 - `frames.json` 含文件哈希、原始整数 PTS、时间基、生成图哈希。`pNNNNNN.png` 是每页最多九格的全序列，`--native` 加 `fNNNNNN.png` 原尺寸 RGB。RGB 转换不保证 HDR 色准。旋转、非方形像素、无法对齐的 PTS 或解码错误直接报错。若做校正副本，保留母片、校正方法和逐帧映射。
 - `review.csv` 中 first、last **都含在内**。看完各页才把对应 state 写为 `seen` 并填 observation，如 `#2144 大 X 仅一格，次页 #2145 核中出现细环`。单独记复看的原尺寸帧号。有重叠时，各批次相关页都需有记录。

@@ -1,6 +1,6 @@
 ---
 name: anime-replica
-description: 将动漫道具、招式或法术复刻为可交互游戏效果，尤其适用于 Minecraft 模组。用户只给绰号、截图或“软、假、像贴图”等反馈，需要找对片源、审查生成素材、逐帧分析、设计动作音效与真实作用、按录屏改版或验收时使用。含 Excalibur 与 Excalibur Morgan 范例。Use for anime-to-game replication and fidelity review.
+description: 将动漫道具、招式或法术复刻为可交互游戏效果，尤其适用于 Minecraft 模组。用户只给绰号、截图或“软、假、像贴图”等反馈，需要找对片源、审查生成素材、逐帧分析、设计动作音效与真实作用、按录屏改版或验收时使用。含《Fate》英灵阿尔托莉雅·潘德拉贡（呆毛王、棉被王）的宝具誓约胜利之剑（Excalibur、咖喱棒），以及她被圣杯腐化后（黑呆、Saber Alter）的反转圣剑摩根（Excalibur Morgan）范例。Use for anime-to-game replication and fidelity review.
 ---
 
 # 复刻动漫道具与法术
@@ -18,6 +18,10 @@ description: 将动漫道具、招式或法术复刻为可交互游戏效果，�
 | 已有实现、迭代或交付 | [验证与复盘](references/review.md) | 同条件原速对照、最早偏差、修复验证、未确认项 |
 | 试用或评估本 Skill | [迁移练习](references/trials.md) | 先独立作答再评分，记录首轮漏项和返工原因 |
 
+## 先认出作品和形态
+
+把用户原话关联到作品、角色、当前形态和物品或招式名。绰号用于识别，案例标题、检索和交付使用完整名称。区分角色绰号、物品俗称和局部颜色。同一角色的不同形态要分别核实片源。出现“呆毛王”“棉被王”“咖喱棒”“黑呆”等线索时，先查 [《Fate》角色与宝具对照](cases/index.md)。只有“Saber”或“摩根”时先查上下文，不自动套用本例。
+
 ## 每轮执行
 
 1. 看最新有效说明、项目约束、可用素材和当前版本。分清用户选择、原片可见事实、游戏改编和推断。先看相关参考再选方案。提案或兜底方案保留原语气。用户否决的设计不能借“忠于原作”带回来。
@@ -28,7 +32,7 @@ description: 将动漫道具、招式或法术复刻为可交互游戏效果，�
 
 ## 按需查例子
 
-- [双剑案例目录与实机片段](cases/index.md) · [金剑](cases/excalibur.md) · [黑剑](cases/morgan.md)
+- [《Fate》阿尔托莉雅的两种形态与实机片段](cases/index.md) · [誓约胜利之剑](cases/excalibur.md) · [反转圣剑摩根](cases/morgan.md)
 - [三处逐帧实证](cases/frame-study.md) · [失败样例与排查](cases/pitfalls.md)
 - [逐帧工具](scripts/frames.py) · [工具自测与本地练习片](scripts/test_frames.py)
 

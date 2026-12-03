@@ -7,7 +7,7 @@ import re
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 NAME = "anime-replica"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 MARKET = "anime-replica-kit"
 SOURCE = Path(__file__).resolve().parents[1] / ".agents" / "skills" / NAME
 
@@ -18,15 +18,16 @@ cases/index.md cases/frame-study.md cases/excalibur.md cases/morgan.md cases/pit
 references/intent.md references/sources.md references/frames.md references/build.md
 references/review.md references/trials.md references/trial-key.md
 scripts/frames.py scripts/test_frames.py""".split()
+# Accept the original recording names as inputs only.
 CLIPS = {
-    "contact-ab": "f60e88303d543e8cc2bed2c0b4bdf797bb5e9f7df4f0541d7c3926fb9c1f7d0d",
-    "gold-cut": "515a5e22bdb70273c31818cf9a6ac3de045e5307477b09b6e1fd73915bea85aa",
-    "gold-ground": "fed8ac1b9fd5d1d577f5c4887b210ee1f8d19b68429b4f475d439c2cc42a0ef4",
-    "morgan": "bc41185e54951b6f6aeeb1cf50729c8057cce638b00dbc36c306900cbc989621",
+    "excalibur-contact-ab": ("contact-ab", "f60e88303d543e8cc2bed2c0b4bdf797bb5e9f7df4f0541d7c3926fb9c1f7d0d"),
+    "excalibur-cut": ("gold-cut", "515a5e22bdb70273c31818cf9a6ac3de045e5307477b09b6e1fd73915bea85aa"),
+    "excalibur-ground": ("gold-ground", "fed8ac1b9fd5d1d577f5c4887b210ee1f8d19b68429b4f475d439c2cc42a0ef4"),
+    "excalibur-morgan": ("morgan", "bc41185e54951b6f6aeeb1cf50729c8057cce638b00dbc36c306900cbc989621"),
 }
 PLUGIN = {
     "name": NAME, "version": VERSION, "author": {"name": "小小魔术"},
-    "description": "从动漫参考提取可验证的游戏复刻点，含双圣剑案例和逐帧工具。",
+    "description": "从动漫角色、形态与原片识别游戏复刻点。含《Fate》阿尔托莉雅（呆毛王、棉被王）的誓约胜利之剑和圣杯腐化形态（黑呆）的反转圣剑摩根案例与逐帧工具。",
     "skills": "./skills/",
     "interface": {"displayName": "动漫道具与法术复刻"}
 }
@@ -52,7 +53,7 @@ codex plugin add anime-replica@anime-replica-kit
 
 在新对话里选择“动漫道具与法术复刻”，也可以指定 `$anime-replica:anime-replica`。
 
-试一句“用动漫复刻 Skill 诊断这次挥砍为什么软，先看参考和现版，保留原声”。从 Skill 内的 cases/index.md 查看双剑样例。仅逐帧脚本需要 Python、Pillow、ffmpeg 和 ffprobe，见 references/frames.md。教学视频含强光，不自动播放。
+试一句“棉被王的咖喱棒下劈太软，先看参考和现版，保留原声”。从 Skill 内的 cases/index.md 查看《Fate》英灵阿尔托莉雅·潘德拉贡（呆毛王、棉被王）的誓约胜利之剑，以及她被圣杯腐化后（黑呆）的反转圣剑摩根。仅逐帧脚本需要 Python、Pillow、ffmpeg 和 ffprobe，见 references/frames.md。教学视频含强光，不自动播放。
 """
 
 
@@ -72,8 +73,11 @@ def contents(clips):
             if path.resolve().relative_to(SOURCE).as_posix() not in files:
                 raise ValueError(f"Missing local link: {name} -> {href}")
     if clips:
-        for key, digest in CLIPS.items():
-            blob = (clips/f"{key}.mp4").read_bytes()
+        for key, (original, digest) in CLIPS.items():
+            path = clips/f"{key}.mp4"
+            if not path.exists():
+                path = clips/f"{original}.mp4"
+            blob = path.read_bytes()
             if hashlib.sha256(blob).hexdigest() != digest:
                 raise ValueError(f"Unexpected media for {key}")
             files[f"assets/clips/{key}.mp4"] = blob
