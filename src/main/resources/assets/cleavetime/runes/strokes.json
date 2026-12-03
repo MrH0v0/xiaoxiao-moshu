@@ -1,0 +1,25 @@
+{
+  "version": "1.1.1",
+  "grid": 64,
+  "masters": {
+    "pin": { "paths": ["M32 6 L45 19 L32 32 L19 19 Z", "M32 32 V55", "M22 48 L32 55 L42 48"] },
+    "bound": { "paths": ["M7 43 V24 L24 7 H48", "M26 57 H44 L57 44 V27"] },
+    "flow": { "paths": ["M7 54 V43 L17 33 V19 L32 4 H57 L49 12"] },
+    "tally": { "paths": ["M7 49 H19 L53 15", "M22 32 L29 39", "M30 24 L37 31", "M38 16 L45 23"] },
+    "gate": { "paths": ["M8 54 V23 L22 7 H50 L60 18 V29", "M5 40 H19 L26 33"] },
+    "reverse": { "paths": ["M9 12 H38 L53 27 V37 L40 50 H13", "M23 40 L13 50 L23 59"] },
+    "part": { "paths": ["M7 54 L26 35 V24 L17 33", "M57 10 L38 29 V40 L47 31"] }
+  },
+  "layouts": {
+    "body": [0.91, 0, 0, 0.78, 1.5, 1.5],
+    "heart": [0.47, 0, 0, 0.43, 22, 14],
+    "foot": [0.44, 0, 0, 0.28, 24, 46.5]
+  },
+  "weights": { "master": 4.25, "body": 4.75, "heart": 5.75, "foot": 6.0 },
+  "twoPartOffsetY": 6,
+  "spriteSheet": {
+    "cell": 32,
+    "columns": 4,
+    "order": ["pin", "bound", "flow", "tally", "gate", "reverse", "part", "anchor", "domain", "ready", "release", "past", "restore", "cancel", "trace", "cleave"]
+  }
+}

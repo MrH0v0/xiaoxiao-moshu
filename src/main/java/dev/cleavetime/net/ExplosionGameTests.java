@@ -1,0 +1,131 @@
+package dev.cleavetime.net;
+
+import dev.cleavetime.CleaveTime;
+import dev.cleavetime.explosion.ExplosionCast;
+import dev.cleavetime.explosion.ExplosionScene;
+import io.netty.buffer.Unpooled;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+@GameTestHolder("cleavetime")
+@PrefixGameTestTemplate(false)
+public final class ExplosionGameTests {
+    private static ServerPlayer aim(GameTestHelper test, BlockPos target) {
+        var p=test.makeMockServerPlayerInLevel();
+        p.setGameMode(GameType.CREATIVE);
+        p.getInventory().setItem(0,new ItemStack(CleaveTime.STAFF.get()));
+        p.getInventory().selected=0; p.setNoGravity(true); p.getAbilities().flying=true;
+        p.moveTo(target.getX()+.5,target.getY()+.5-p.getEyeHeight(),target.getZ()+20.5,180,0);
+        SpellNet.handle(p,SpellNet.Action.SELECT_EXPLOSION);
+        return p;
+    }
+    @GameTest(template="arena",batch="cleavetime_explosion",timeoutTicks=530)
+    public static void explosionCommitsAimedCraterAtFirstFlame(GameTestHelper test) {
+        var level=test.getLevel();
+        var target=test.absolutePos(new BlockPos(2,170,2));
+        BlockPos protectedRock=target.east(), chest=target.west(), deep=target.below(17), rim=target.east(49);
+        BlockPos inside=target.east(47), floor=target.below(15), second=target.above(75);
+        for (var p:List.of(target,floor,deep,inside,rim,second)) level.setBlockAndUpdate(p,Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(protectedRock,Blocks.BEDROCK.defaultBlockState());
+        level.setBlockAndUpdate(chest,Blocks.CHEST.defaultBlockState());
+        var player=aim(test,target);
+        var pig=EntityType.PIG.create(level);
+        pig.setNoGravity(true); pig.setNoAi(true); pig.setPos(Vec3.atCenterOf(target.above(2))); level.addFreshEntity(pig);
+        var outer=EntityType.COW.create(level);
+        outer.setNoGravity(true); outer.setNoAi(true); outer.setPos(Vec3.atCenterOf(target.east(55))); level.addFreshEntity(outer);
+        SpellNet.handle(player,SpellNet.Action.EXPLOSION_PRESS);
+        test.runAfterDelay(70,()->{
+            player.setYRot(90); SpellNet.handle(player,SpellNet.Action.EXPLOSION_PRESS);
+        });
+        test.runAfterDelay(ExplosionCast.CHARGE+2,()->{
+            test.assertTrue(!level.getBlockState(target).isAir() && pig.isAlive(),"Holding a ready spell struck early");
+            SpellNet.handle(player,SpellNet.Action.EXPLOSION_RELEASE);
+            SpellNet.handle(player,SpellNet.Action.SELECT_CLEAVE);
+            SpellNet.handle(player,SpellNet.Action.SELECT_EXPLOSION);
+            player.moveTo(second.getX()+.5,second.getY()+.5-player.getEyeHeight(),second.getZ()+20.5,180,0);
+            SpellNet.handle(player,SpellNet.Action.EXPLOSION_PRESS);
+            test.runAfterDelay(ExplosionCast.IMPACT-1,()-> test.assertTrue(!level.getBlockState(target).isAir(),"White point or gold ring struck early"));
+            test.runAfterDelay(ExplosionCast.IMPACT+1,()->{
+                test.assertTrue(level.getBlockState(target).isAir() && level.getBlockState(floor).isAir()
+                        && !pig.isAlive() && outer.getHealth()<outer.getMaxHealth(),"Released blast missed its locked surface or extended reach");
+                test.assertTrue(!level.getBlockState(inside).isAir(),"Outside of the bowl excavated before the wave arrived");
+            });
+            test.runAfterDelay(ExplosionCast.CHARGE+2,()->{
+                test.assertTrue(level.getBlockState(inside).isAir(),"Bowl did not reach the 47th column");
+                test.assertTrue(level.getBlockState(deep).is(Blocks.STONE) && level.getBlockState(rim).is(Blocks.STONE)
+                        && level.getBlockState(protectedRock).is(Blocks.BEDROCK) && level.getBlockState(chest).is(Blocks.CHEST),"Crater escaped its bounds");
+                test.assertTrue(!level.getBlockState(second).isAir(),"Second cast was released while held");
+                SpellNet.handle(player,SpellNet.Action.EXPLOSION_RELEASE);
+                SpellNet.handle(player,SpellNet.Action.EXPLOSION_RELEASE);
+                test.runAfterDelay(ExplosionCast.IMPACT+2,()->{
+                    test.assertTrue(level.getBlockState(second).isAir(),"Next cast could not begin on the first release tick");
+                    level.setBlockAndUpdate(second,Blocks.STONE.defaultBlockState());
+                });
+            });
+            test.runAfterDelay(ExplosionCast.CHARGE+ExplosionCast.IMPACT+89,()->{
+                test.assertTrue(level.getBlockState(second).is(Blocks.STONE),"Repeated release struck twice");
+                for (var p:List.of(second,deep,rim,protectedRock,chest)) level.removeBlock(p,false);
+                outer.discard(); pig.discard(); player.discard(); test.succeed();
+            });
+        });
+    }
+    @GameTest(template="arena",batch="cleavetime_explosion",timeoutTicks=350)
+    public static void explosionEarlyReleaseAndSlotChangeDispel(GameTestHelper test) {
+        var level=test.getLevel(); var target=test.absolutePos(new BlockPos(2,70,2));
+        level.setBlockAndUpdate(target,Blocks.GRASS_BLOCK.defaultBlockState());
+        var player=aim(test,target);
+        SpellNet.handle(player,SpellNet.Action.EXPLOSION_PRESS);
+        test.runAfterDelay(ExplosionCast.CHARGE-2,()->{
+            SpellNet.handle(player,SpellNet.Action.EXPLOSION_RELEASE);
+            SpellNet.handle(player,SpellNet.Action.EXPLOSION_PRESS);
+            player.getInventory().selected=1; SpellNet.afterTick(player);
+            player.getInventory().selected=0;
+        });
+        test.runAfterDelay(ExplosionCast.CHARGE*2+2,()->{
+            SpellNet.handle(player,SpellNet.Action.EXPLOSION_RELEASE);
+            test.assertTrue(level.getBlockState(target).is(Blocks.GRASS_BLOCK),
+                    "Interrupted cast survived slot change");
+            level.removeBlock(target,false); player.discard(); test.succeed();
+        });
+    }
+    @GameTest(template="arena",batch="cleavetime_explosion")
+    public static void explosionKeepsOneFrameCrossAndTwoFrameNegative(GameTestHelper test) {
+        var eye=new Vec3(0,2,0);
+        var cast=new ExplosionCast(UUID.randomUUID(),Vec3.ZERO,new Vec3(0,0,-1),new Vec3(0,0,-32),
+                12,ExplosionCast.Stage.RELEASE,172);
+        var buf=new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            ExplosionCast.CODEC.encode(buf,cast);
+            test.assertTrue(cast.equals(ExplosionCast.CODEC.decode(buf)),"Cast packet lost its clock or aim");
+        } finally { buf.release(); }
+        long now=test.getLevel().getGameTime();
+        var previous=new ExplosionCast(cast.owner(),cast.feet(),cast.forward(),cast.target(),
+                now-160,ExplosionCast.Stage.RELEASE,now);
+        var next=new ExplosionCast(cast.owner(),cast.feet(),cast.forward(),cast.target(),
+                now,ExplosionCast.Stage.CHANT,now);
+        previous.receive(test.getLevel());
+        next.receive(test.getLevel());
+        test.assertTrue(ExplosionCast.get(test.getLevel(),cast.owner())==next &&
+                ExplosionCast.visible(test.getLevel()).contains(previous),"Second chant replaced the incoming blast");
+        for (int frame=0;frame<=13;frame++) {
+            double sample=cast.changed()+ExplosionCast.POINT+(frame+.5)/1.5;
+            var planes=ExplosionScene.collect(cast,cast.feet(),eye,cast.forward(),1,sample);
+            var expected=frame<3 ? ExplosionScene.Kind.CORE : frame==3 ? ExplosionScene.Kind.CROSS :
+                    frame<11 ? ExplosionScene.Kind.WAVE : frame<13 ? ExplosionScene.Kind.NEGATIVE : ExplosionScene.Kind.FIRE;
+            test.assertTrue(planes.stream().anyMatch(p->p.kind()==expected),"Wrong source beat at relative frame "+frame);
+        }
+        test.succeed();
+    }
+}

@@ -1,0 +1,695 @@
+#version 150
+uniform sampler2D Sampler0; // scene depth
+uniform sampler2D Sampler1; // seamless, independent octave fields
+uniform mat4 ClipToWorld;
+uniform int Kind;           // held blade, travelling wake, landing, charge
+uniform vec3 Origin, Axis, Across;
+uniform vec4 Params;        // current front length/height, age in sheet ticks, flow clock, strength
+uniform vec3 Style;
+in vec2 uv;
+out vec4 fragColor;
+
+const vec3 amber=vec3(1.0,.39,.045), gold=vec3(1.0,.77,.15), ivory=vec3(1.0,.995,.90);
+const vec3 red=vec3(.99,.035,.16), violet=vec3(.47,.065,.84), pink=vec3(1.0,.72,.95);
+float sat(float x){return clamp(x,0.,1.);}
+float fade(float a,float b,float x){return 1.-smoothstep(a,b,x);}
+float sq(float x){return x*x;}
+vec3 world(vec2 u,float depth){
+    vec4 p=ClipToWorld*vec4(u*2.-1.,depth*2.-1.,1.);
+    return p.xyz/p.w;
+}
+vec3 basis(vec3 p){return vec3(dot(p,Across),dot(p,cross(Axis,Across)),dot(p,Axis))/vec3(Style.z,Style.z,Kind==2?Style.z:1.); }
+float hash(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+vec3 flow(vec3 q,float time){
+    vec2 cut=q.xy*.053+vec2(q.z*.027,-q.z*.057+time*.020);
+    vec3 coarse=texture(Sampler1,cut).rgb;
+    vec2 fold=q.xy*.155+vec2(q.z*.088,-q.z*.112+time*.043)+coarse.rg*.23;
+    return .66*coarse+.34*texture(Sampler1,fold).gbr;
+}
+vec2 box(vec3 ro,vec3 rd,vec3 low,vec3 high){
+    vec3 safe=vec3(rd.x<0.?-1.:1.,rd.y<0.?-1.:1.,rd.z<0.?-1.:1.)/max(abs(rd),vec3(.00001));
+    vec3 a=(low-ro)*safe,b=(high-ro)*safe;
+    vec3 nearV=min(a,b), farV=max(a,b);
+    return vec2(max(max(nearV.x,nearV.y),nearV.z),min(min(farV.x,farV.y),farV.z));
+}
+// A straight view down the sword and a grazing view of the same skin use the same density.
+float bladeWidth(float s,float sweep,bool dark){
+    s=max(s,0.);
+    float raised=dark?.115+19.*pow(sat(s/142.),.83):.10+24.*pow(sat(s/176.),.88);
+    float fallen=dark?.15+1.72*smoothstep(.3,10.,s)+.040*min(s,60.)
+                     :.13+1.49*smoothstep(.3,10.,s)+.031*min(s,72.);
+    return mix(raised,fallen,sat(sweep));
+}
+// Each slice of the strike is picked up by the moving front as it passes that slice.
+float cutFeed(float s,float head,float age){
+    float ahead=smoothstep(0.,7.6,s-head);
+    return (1.-smoothstep(-.3,5.8,head-s))*(1.-(.25+.43*ahead)*smoothstep(.06,1.65,age));
+}
+vec4 blade(vec3 p,float t,float len,bool dark,float sweep){
+    float u=sat(p.z/max(len,.08)), r=length(p.xy);
+    if(sweep<-.5) {
+        float a=atan(p.y,p.x), w=.09+.14*sin(3.1416*u)+.026*cos(2.*a-p.z*9.+t*.30);
+        float d=r/max(.045,w);
+        float wrap=.5+.5*cos(a*2.-u*10.8+t*.40);
+        float lap=exp(-sq((d-.93)/.26))*smoothstep(.04,.77,wrap);
+        float edge=fade(.45,1.18,d), fadeEnd=fade(.91,1.04,u)*smoothstep(-.06,.08,p.z);
+        return vec4(mix(vec3(1.,.69,.11),ivory,sat(.64*edge+.91*lap)),(edge+lap*2.3)*fadeEnd);
+    }
+    float width=bladeWidth(p.z,sweep,dark);
+    // The cut remains long. Its distal edge breaks into a thin, hot score ahead of the heavy crest.
+    float chisel=1.-.71*smoothstep(.84,1.012,u);
+    float leading=1.-.82*smoothstep(.71,1.,u);
+    width*=mix(leading,chisel,sat(sweep));
+    if(Kind==4)
+        width*=1.-.61*smoothstep(.08,1.65,Params.y)*smoothstep(.1,9.,p.z-Style.y);
+    vec3 n=flow(vec3(p.xy*.78,p.z*.69),t);
+    float a=atan(p.y,p.x), jets=cos(4.*a+4.*n.g-.044*p.z+t*.16);
+    float edge=width*(.71+.32*n.r+.10*jets);
+    float d=r/edge;
+    float envelope=smoothstep(-.16,.18,p.z)*fade(.94,1.02,u);
+    float shell=fade(.48,1.17,d)*(.56+.44*n.g);
+    float ribs=exp(-5.8*abs(d-(.42+.38*n.b+.1*jets)));
+    float density=envelope*(.64*shell+.85*ribs+.16*exp(-1.3*d*d));
+    vec3 col;
+    if(dark) {
+        float edgeMark=abs(abs(p.x)/width-.46-.07*sin(p.z*.12-t*.26));
+        float seam=exp(-15.*edgeMark)*fade(.17,.81,abs(p.y)/width);
+        float cut=jets+3.3*(n.r-.50);
+        col=mix(vec3(.028,.007,.046),vec3(.45,.008,.14),smoothstep(-.20,.30,cut));
+        col=mix(col,vec3(.98,.045,.21),smoothstep(.71,.86,cut));
+        col=mix(col,vec3(1.,.93,.98),sat(2.5*seam));
+    } else {
+        float stroke=sin(a*3.+p.z*.067-t*.20+2.45*n.g);
+        float leaf=smoothstep(-.32,-.10,stroke+.46*(1.-d));
+        col=mix(vec3(.88,.29,.034),gold,.21+.73*leaf);
+        col=mix(col,ivory,sat(1.42*fade(.10,.52,d)+.76*leaf*ribs));
+    }
+    return vec4(col,density/(.72+width*.36));
+}
+// The white-hot core is continuous along the caster's aim. Terrain contact has its own mesh and clock.
+vec4 goldBeam(vec3 p,float clock,float age,float front){
+    float s=p.z+Style.y, behind=front-p.z;
+    if (p.z<0. || behind<0.) return vec4(0.);
+    float feed=mix(1.,smoothstep(0.,3.6,p.z),smoothstep(0.,1.2,Style.y));
+    float fled=smoothstep(.3,10.,s);
+    float shoulder=smoothstep(0.,2.1,behind)*fade(2.1,8.,behind);
+    float radius=(.10+1.04*fled)*(.30+.70*smoothstep(0.,2.2,behind))*(.06+.94*feed);
+    vec2 xy=p.xy/vec2(radius,radius*.76);
+    float d=length(xy), a=atan(xy.y,xy.x), downstream=s-4.6*clock;
+    vec3 n=flow(vec3(1.2*xy,downstream*.49),clock*.43);
+    float fold=sin(2.*a+.12*downstream+2.2*n.g);
+    float edge=.88+.17*fold+.10*n.r;
+    float slab=fade(edge-.16,edge+.11,d);
+    float line=1.-smoothstep(.055,.17,abs(d-(.55+.25*fold)));
+    float spine=exp(-5.*dot(xy,xy));
+    float amberFace=smoothstep(-.59,-.26,fold+n.r*.43);
+    vec3 col=mix(vec3(.93,.29,.026),vec3(1.,.83,.29),amberFace);
+    col=mix(col,ivory,sat(1.42*spine+.88*line));
+
+    // A tall, raked cutting front runs along the same axis. The tapered heel is visible from behind.
+    float rake=sat(behind/6.4), lift=sin(3.14159*rake)*(.30+.70*rake)*(.45+4.65*fled);
+    float crown=p.y/max(.035,lift), width=(.14+.91*shoulder)*(1.-.73*sat(crown));
+    float bias=.16*sin(1.17*behind+.34*clock)*sat(crown);
+    float across=abs(p.x-bias)/width;
+    float knife=fade(.40,1.15,across)*smoothstep(-.10,.13,crown)*fade(.66,1.02,crown)
+              *smoothstep(.04,.6,lift)*feed;
+    float incision=exp(-sq((crown-(.71+.13*fold))/.12))*fade(.62,1.26,across);
+    float bladeLight=knife*(.85+.85*incision);
+    float mass=slab*(.70+.88*line)+1.32*spine;
+    vec3 hot=mix(gold,ivory,sat(.40+.57*incision+.60*fade(.08,.61,across)));
+    return vec4((col*mass+hot*bladeLight)/max(.0001,mass+bladeLight),
+                (mass+bladeLight)*feed*smoothstep(0.,.25,behind));
+}
+// Two pale cutting edges ride a dense, ink-dark stream. The ground wake is sampled on the actual terrain.
+vec4 path(vec3 p,float t,float len,bool dark){
+    if(!dark)return goldBeam(p,Params.z,t,len);
+    float s=p.z+Style.y,left=len-p.z;
+    if(p.z<0. || left<0.)return vec4(0.);
+    float rear=mix(1.,smoothstep(0.,3.6,p.z),smoothstep(0.,1.2,Style.y));
+    float f=smoothstep(.5,18.,s);
+    float rad=(.080+1.74*f)*(.22+.78*smoothstep(0.,2.4,left))*(.06+.94*rear);
+    vec2 q=p.xy/(rad*vec2(1.,.63));
+    float d=length(q);
+    if(d>2.55)return vec4(0.);
+    vec3 n=flow(vec3(q*2.1,(s-3.8*t)*.64),t);
+    float a=atan(q.y,q.x);
+    float hook=sin(a*3.+(s-4.2*t)*.145+2.65*(n.r-.5));
+    float edge=.95+.18*hook+.18*sin(5.*a-.19*s+t*.41);
+    float husk=fade(edge-.14,edge+.08,d);
+    float fissure=abs(abs(q.x+.05*sin(.25*s-.54*t))-(.31+.08*n.r));
+    float seam=exp(-12.*fissure)*fade(.13,.66,abs(q.y-.3*q.x));
+    float razor=1.-smoothstep(.035,.12,abs(d-edge));
+    float tear=sin(3.*a+.28*(s-3.2*t)+3.2*n.b);
+    vec3 col=mix(vec3(.017,.008,.04),vec3(.26,.014,.19),smoothstep(-.55,.26,tear));
+    col=mix(col,red,smoothstep(.49,.72,tear)*(.29+.71*d));
+    col=mix(col,vec3(.86,.11,.36),razor*(.23+.56*smoothstep(.12,.81,tear)));
+    col=mix(col,vec3(1.,.94,.99),sat(2.4*seam));
+    // Once the front reaches the ground, the rear of the current empties first.
+    // This exposes the growing amber core to the caster looking straight down the beam.
+    float air=exp(-sq((d-1.14)/.52))*(.016+.041*f)*rear;
+    float mass=(husk*(.89+.78*seam)+.57*razor)*rear;
+    float density=air+mass;
+    return vec4((col*mass+vec3(.81,.033,.29)*air)/max(.0001,density),density*smoothstep(-.20,.35,left));
+}
+// A fast thin leading tongue is followed by a heavier sheet. Both gain height from the point of contact.
+vec4 goldenLanding(vec3 p,float t){
+    float y=p.z;
+    float base=y+Style.y;
+    if(base<-.82)return vec4(0.);
+    float h=max(0.,y), local=t-h*.105;
+    float free=smoothstep(8.,25.,local);
+    float wall=2.55+.019*h+(.68+2.45*free)*pow(smoothstep(.20,1.,h/57.),1.35);
+    wall+=.83*exp(-.93*max(base,0.));
+    vec2 xy=p.xy/wall;
+    float r=length(xy);
+    if(r>1.82)return vec4(0.);
+    float adv=y-7.2*t, a=atan(xy.y,xy.x);
+    vec3 n=flow(vec3(xy*3.6,adv*.46),t*.56);
+    float fold=sin(3.*a+.074*adv+2.75*(n.g-.5)+.41*sin(.14*adv-2.*a));
+    float lamina=smoothstep(-.54,.21,fold+1.45*(n.b-.5));
+    // Every azimuth has its own pointed front. Light enters from the foot before the mantle follows.
+    float speed=7.8+3.55*fold, head=max(0.,t-.25-.54*(1.-lamina))*speed;
+    float slender=clamp((head-h)/(3.2+.12*h),0.,1.);
+    float tipWidth=mix(.13,1.,smoothstep(0.,1.,slender));
+    float d=r/max(.12,tipWidth);
+    float lip=.77+.15*fold+.09*(n.r-.49);
+    float sheet=exp(-sq((d-lip)/(.11+.065*free)));
+    float live=smoothstep(-.15,1.15,head-h)*smoothstep(.08,1.44,t);
+    float face=fade(.35,.92,d)*(.32+.68*lamina)*fade(13.,26.,local);
+    float line=exp(-sq((d-(.47+.18*fold))/.092));
+    float roll=.5+.5*cos(.20*adv+2.9*a+2.0*n.g);
+    float frayed=mix(1.,smoothstep(.31,.69,n.g+.22*fold),smoothstep(13.,32.,local));
+    float skin=live*((sheet*(.24+1.02*lamina)+line*.47)*frayed*fade(25.,43.,local)+face);
+    // A material highlight runs up each edge. The dying column becomes separate glowing strands.
+    vec3 metal=mix(vec3(.85,.24,.021),vec3(1.,.78,.12),lamina);
+    metal=mix(metal,ivory,sat(.89*line+.82*sheet*lamina+.26*roll*face));
+    vec2 pilot=xy-vec2(.13*sin(.12*adv),.10*cos(.10*adv));
+    float pilotHeight=max(0.,t)*14.7;
+    float tip=fade(pilotHeight-3.,pilotHeight+.15,h);
+    float lead=exp(-20.*dot(pilot,pilot))*smoothstep(.04,.80,t)*fade(15.,29.,local)*tip;
+    // White-hot packets lift inside a continuous mantle. The last packets leave through the crown.
+    float pulse=.5+.5*cos(.29*h-1.73*t+1.38*xy.x);
+    vec2 streak=xy-vec2(.14*sin(.073*adv),.12*cos(.09*adv));
+    float throat=.43+.10*pulse+.055*fold;
+    float inner=live*fade(throat*.63,throat*1.24,length(streak))*fade(13.,27.,local);
+    float sail=sheet*smoothstep(-.20,.61,fold)*live*fade(19.,40.,local);
+    vec3 panel=mix(vec3(1.,.60,.025),vec3(1.,.98,.55),pulse*.72+.21);
+    float flare=smoothstep(.60,.83,n.r+.24*fold+.16*roll)*exp(-sq((r-.98)/.31));
+    flare*=live*(.15+.36*free)*fade(21.,38.,local);
+    float hot=skin+lead+inner*1.52+sail*.84+flare;
+    vec3 flame=mix(vec3(1.,.42,.04),vec3(1.10,1.,.36),roll);
+    return vec4((metal*skin+ivory*(lead+inner*1.52)+panel*sail*.84+flame*flare)/max(.0001,hot),
+                hot*smoothstep(-.82,-.28,base)*fade(99.,105.,h)*fade(47.,53.,t));
+}
+// Both surfaces of the pressure ribbon have depth: the far side disappears behind the shaft.
+void plumeCrests(vec3 eye,vec3 dir,float nearT,float farT,float t,
+                 out float frontZ,out vec4 front,out float backZ,out vec4 back){
+    frontZ=-1.;backZ=-1.;front=vec4(0.);back=vec4(0.);
+    for(int i=0;i<3;i++){
+        float k=float(i),age=t-(1.35+8.3*k+1.26*k*k);
+        if(age<=0. || age>=17.4)continue;
+        float u=age/17.4,phase=.96+2.4*k;
+        float radius=2.25+(13.8+1.8*k)*(1.-exp(-4.1*u));
+        vec2 drift=vec2(.34*sin(phase),.25*cos(phase))*age*.21;
+        vec2 o=(eye.xy-drift)/vec2(radius,.88*radius),d=dir.xy/vec2(radius,.88*radius);
+        float dd=dot(d,d);
+        if(dd<.0000001)continue;
+        float along=-dot(o,d)/dd,chord=(1.-dot(o+d*along,o+d*along))/dd;
+        if(chord<=0.)continue;
+        for(int face=0;face<2;face++){
+            float z=along+(face==0?-sqrt(chord):sqrt(chord));
+            if(z<nearT || z>farT)continue;
+            vec2 radial=o+d*z;
+            float a=atan(radial.y,radial.x);
+            float bend=sin(a+phase)+.56*sin(2.*a-phase*.8)+.18*sin(4.*a+phase);
+            float centre=1.15+2.4*k+age*(.84+.17*k)+(.42+.20*age)*bend;
+            float whip=.5+.5*sin(2.*a+phase+.76*sin(3.*a-.18*age));
+            vec3 paint=flow(vec3(radial*13.,(eye.z+dir.z*z-centre)*1.8),age*.53);
+            float whipEdge=.65+.30*sin(7.*a+phase+1.7*paint.g)+.29*paint.b;
+            float width=(.65+1.60*whip)*whipEdge*(1.+.17*k)*(.32+.68*sin(3.14159*u));
+            float across=(eye.z+dir.z*z-centre)/max(width,.10);
+            if(abs(across)>1.)continue;
+            float rag=.53+.40*whip+.14*sin(7.*a+phase-.19*age)+.58*(paint.g-.50);
+            float holes=smoothstep(.12+.40*u,.44+.44*u,rag);
+            float shear=sin(across*14.+paint.b*4.9+6.*a);
+            float alpha=smoothstep(0.,1.20,age)*fade(.57,1.,u)*fade(.57+.16*shear,1.,abs(across))*holes;
+            if(alpha<.005)continue;
+            vec3 tint=mix(vec3(1.,.60,.095),vec3(1.,.995,.81),
+                          sat(.39+.48*whip+.64*abs(across)+.26*shear));
+            vec4 surface=vec4(tint,alpha);
+            if(frontZ<0. || z<frontZ){backZ=frontZ;back=front;frontZ=z;front=surface;}
+            else if(backZ<0. || z<backZ){backZ=z;back=surface;}
+        }
+    }
+}
+
+// The jet emerges inside the incandescent core and consumes it from below.
+float coreRadius(float fill,float pressure,float t){
+    return (1.+5.05*pressure)*fill*(1.-.24*smoothstep(11.0,12.28,t));
+}
+float coreHeight(float fill,float pressure){
+    return (.70+4.25*pressure)*fill;
+}
+vec4 binding(vec3 eye,vec3 dir,float nearT,float farT,float t,out float at){
+    at=-1.;
+    float fill=smoothstep(-.08,3.4,t),pressure=smoothstep(1.1,10.2,t);
+    if(fill<.03 || t>13.)return vec4(0.);
+    float radius=(3.3+10.3*pressure)*fill;
+    vec3 centre=vec3(0.,0.,.46*radius);
+    vec3 size=radius*vec3(1.,1.,.94);
+    vec3 o=(eye-centre)/size,d=dir/size;
+    float dd=dot(d,d),z=-dot(o,d)/dd;
+    vec3 closest=o+z*d;
+    float facing2=1.-dot(closest,closest);
+    if(facing2<=0.)return vec4(0.);
+    float halfChord=sqrt(facing2/dd);
+    float entry=z-halfChord;
+    if(entry<nearT)entry=z+halfChord;
+    if(entry<nearT || entry>farT)return vec4(0.);
+    at=entry;
+    vec3 normal=o+entry*d;
+    float a=atan(normal.y,normal.x),latitude=normal.z;
+    vec3 wind=flow(normal*9.8+vec3(1.18*t,-.61*t,-.37*t),t*.8);
+    vec3 fine=flow(normal*25.+wind*6.,-1.12*t);
+    float depth=sqrt(facing2);
+    float drift=.39*(wind.g-.5)+.21*(fine.b-.5);
+    float silver=sin(13.*(latitude+drift)+2.*a-t*.76);
+    float cloud=smoothstep(.23,.83,silver)*smoothstep(.23,.76,.81*fine.r+.44*wind.b);
+    float rim=exp(-sq((depth-.16)/.125));
+    vec3 shadow=mix(vec3(.033,.009,.059),vec3(.18,.028,.31),wind.b);
+    vec3 field=mix(shadow,vec3(.55,.20,.77),cloud);
+    field+=rim*vec3(.96,.018,.21);
+    float wire=abs(sin(a*3.+latitude*3.5+drift*3.3+.62*sin(6.*latitude-t*.74)));
+    float pulse=smoothstep(.14,.66,sin(t*2.4+a*3.+latitude*2.));
+    field+=pulse*(1.8*vec3(1.,.87,1.)*fade(.016,.044,wire)+.48*violet*exp(-wire*9.));
+    // Leave a sightline into the incandescent centre from every angle.
+    vec3 coreEye=eye-vec3(0.,0.,coreHeight(fill,pressure));
+    float closestCore=length(coreEye+dir*max(0.,-dot(dir,coreEye)));
+    float window=smoothstep(.90,1.08,closestCore/coreRadius(fill,pressure,t));
+    float life=smoothstep(.04,.56,fill)*smoothstep(-.45,-.15,latitude);
+    float opacity=mix(.045,.97,window)*life;
+    // The crown burns away first. The edges follow through the impact frame.
+    float burn=smoothstep(11.18,12.29,t+.80*latitude+.42*drift);
+    field+=vec3(.84,.044,.17)*burn*(.48+cloud);
+    opacity*=1.-burn;
+    return vec4(field,opacity);
+}
+// Flames vent underneath the field. Looking across a sheet reveals its bright lip;
+// looking down it leaves the inner storm visible.
+vec4 vents(vec3 p,vec3 ray,vec3 n,float a,float t,float radius){
+    vec2 section=vec2(length(p.xy),p.z)/radius;
+    if(section.x<.74 || section.x>1.72 || section.y>.82)return vec4(0.);
+    float crosswind=abs(dot(normalize(p.xy),ray.xy));
+    float outer=smoothstep(.74,1.01,section.x)*fade(1.27,1.72,section.x);
+    float wave=sin(6.*a+5.*section.x-4.*section.y-t*.46+4.1*(n.r-.5));
+    float tongue=smoothstep(.05,.77,wave);
+    float arch=.69*(section.x-.74)+.069*sin(17.*section.x-.78*t+3.7*a);
+    float width=.025+.09*tongue+.035*n.g;
+    float band=(section.y-arch-.19*(n.r-.50))/width;
+    float crest=exp(-sq(band))+exp(-sq((band+1.77)*2.1))*.42;
+    vec3 heat=mix(vec3(.98,.27,.016),vec3(1.28,1.04,.35),smoothstep(.2,.78,crest));
+    heat+=vec3(.36,.37,.41)*smoothstep(.74,1.,crest)*tongue;
+    return vec4(heat,crest*outer*tongue*fade(.51,.84,crosswind)*fade(11.0,12.12,t));
+}
+vec4 blackLanding(vec3 p,vec3 ray,float t){
+    float y=p.z,r=length(p.xy), fill=smoothstep(-.08,3.4,t), press=smoothstep(1.1,10.2,t);
+    float a=atan(p.y,p.x);
+    vec3 n=flow(vec3(p.xy*.82,(y-2.2*t)*.72),t);
+    vec3 centre=vec3(0.,0.,coreHeight(fill,press));
+    vec3 corePoint=(p-centre)/max(.06,coreRadius(fill,press,t));
+    float lat=atan(corePoint.z,max(.015,length(corePoint.xy)));
+    float boil=.5+.5*sin(3.*a+2.8*lat-t*.62+2.7*n.g);
+    float coreD=length(corePoint)+.075*sin(3.*a+lat*2.+t*.33)+.13*(n.g-.49);
+    float burn=fade(11.06,12.18,t-.18*corePoint.z);
+    float raw=fade(.80,.99,coreD)*fill*burn;
+    float crackle=exp(-8.*abs(sin(lat*5.6+1.5*a+3.7*n.r-t*.46)));
+    float corona=exp(-sq((coreD-1.04)/.085))*fill*burn;
+    float faces=smoothstep(.24,.72,.62*boil+.38*n.g);
+    vec3 molten=mix(vec3(.90,.26,.021),vec3(1.,.79,.12),.24+.76*faces);
+    molten=mix(molten,ivory,sat(.34*fade(.38,.91,coreD)+.68*crackle+.66*corona));
+    raw+=.22*corona;
+    // A trench can already be open while the golden core is still confined.
+    // Its lower stream feeds the sphere from the bed and hands off to the crimson jet.
+    float base=y+Style.y;
+    float neck=(1.+1.65*press)*fill*(.78+.43*n.g+.11*boil);
+    raw+=fade(.21,.99,r/max(.08,neck))*fill*burn*fade(-.05,.88,y);
+    float local=t-max(0.,y)*.046;
+    float jetR=(2.30+2.65*smoothstep(11.,14.2,local)+.026*max(y,0.))*
+        mix(.29,1.,smoothstep(10.18,11.18,local));
+    molten=mix(molten,vec3(1.38,1.32,1.24),smoothstep(9.3,10.38,t));
+    jetR*=1.+.24*exp(-.84*max(0.,base));
+    vec2 xy=p.xy/jetR;
+    float radial=length(xy), gesture=sin(3.*a+.077*(y-8.*t)+2.65*(n.b-.51));
+    float rim=.89+.19*gesture;
+    float band=exp(-sq((radial-rim)/.15)), torn=smoothstep(-.42,.40,gesture);
+    float jet=(fade(.41,.92,radial)*.62+band*(.21+.98*torn))*
+        smoothstep(10.18,11.31,local)*fade(25.,42.,local);
+    float splitJet=abs(abs(xy.x+.19*sin(.087*(y-6.*t)))-(.29+.14*n.r));
+    float slit=exp(-8.*splitJet)*fade(.26,.82,abs(xy.y));
+    float vein=sin(3.*a+.059*y-1.18*local+1.47*(n.g-.5));
+    float negativeSpace=smoothstep(.49,.72,vein)*fade(.80,1.31,radial);
+    vec3 erupt=mix(vec3(.19,.006,.22),red,.65+.35*torn);
+    float white=smoothstep(.66,.93,band*torn+.27*max(-vein,0.));
+    erupt=mix(erupt,vec3(1.,.95,.995),sat(slit*2.12+.94*white));
+    erupt=mix(erupt,vec3(.085,.005,.098),negativeSpace*.95);
+    vec4 wings=vec4(0.);
+    if(t>1. && t<12.12)wings=vents(p,ray,n,a,t,(3.3+10.3*press)*fill);
+    float density=raw+jet+wings.a;
+    return vec4((molten*raw+erupt*jet+wings.rgb*wings.a)/max(.0001,density),
+                density*smoothstep(-.82,-.28,base)*fade(105.,115.,y)*fade(46.,53.,t));
+}
+vec4 tail(vec3 p,float t,bool dark){
+    float h=p.z,r=length(p.xy);
+    float born=smoothstep(1.,7.,t), adv=max(0.,t-5.);
+    vec3 n=flow(vec3(p.xy*.83,h*.8),t*.72);
+    float rim=dark?3.+adv*.45+3.4*n.r:2.1+adv*.22+1.8*n.r;
+    float haze=exp(-sq((r-rim)/(2.7+adv*.082))-
+                    sq((h-(.65+4.2*n.g+adv*.14))/(2.2+adv*.072)));
+    float embers=smoothstep(.55,.86,n.b+.14*sin(r*1.4+h*.72-t*.27));
+    float pressure=exp(-sq((r-(.8+t*1.92))/(.85+t*.065)))*exp(-sq((h-1.25)/1.9))*fade(2.,15.,t);
+    float fog=born*haze*(.16+.56*n.g)*fade(32.,52.8,t)*smoothstep(-1.,.4,h);
+    vec3 col=dark?mix(vec3(.13,.056,.17),vec3(.77,.13,.29),embers):
+                   mix(vec3(.39,.23,.089),vec3(1.,.66,.19),embers);
+    col=mix(col,dark?pink:ivory,sat(pressure));
+    return vec4(col,fog*(dark?.26:.16)+pressure*.65);
+}
+vec4 gather(vec3 p,float t,float charge,bool dark){
+    float r=length(p.xy),y=p.z;
+    vec3 n=flow(vec3(p.xy*.64,y),t);
+    float base=exp(-sq((y-.52-.6*n.g)/1.6))*exp(-r/(10.+charge*13.));
+    float spiral=cos(atan(p.y,p.x)*3.-r*.39+.63*sqrt(max(r,0.))+t*.10+3.*n.r);
+    float silk=smoothstep(.44,.95,spiral)*base*(.25+.65*n.g);
+    if(dark){
+        float smoke=exp(-sq((y-.12-.93*n.r)/.95)-sq(r/5.6));
+        float sky=exp(-sq((y-2.95-.77*n.g)/1.07)-sq(r/3.4))*charge;
+        vec3 storm=mix(vec3(.014,.004,.021),vec3(.19,.013,.092),smoothstep(.53,.79,n.b));
+        vec3 gleam=mix(vec3(.66,.13,.98),vec3(.86,.032,.20),smoothstep(.94,1.,charge)*n.r);
+        float illumination=sky*(.049+.15*n.b);
+        float shade=smoke*(.045+.42*silk);
+        float sum=illumination+shade;
+        return vec4((gleam*illumination+storm*shade)/max(sum,.0001),sum);
+    }
+    vec3 color=mix(gold,ivory,.28+.30*n.r+.30*silk);
+    return vec4(color,(.006*base+.046*silk)*(.3+.70*charge)*smoothstep(-1.,.04,y));
+}
+// Broken white crests race out over the actual bank while sparks between them drift inwards.
+vec3 footlight(vec3 p,float t,float charge,bool dark){
+    float r=length(p.xy),extent=2.+11.*charge;
+    if(abs(p.z)>2. || r>extent*1.54)return vec3(0.);
+    vec3 n=flow(vec3(p.xy*1.38,r*.20-t*.22),t*.34);
+    float a=atan(p.y,p.x);
+    float h=1.52*r-t*.40+2.85*n.g+.57*sin(4.*a+1.7*n.b);
+    float shoal=.5+.5*sin(h);
+    float edge=smoothstep(.59,.91,shoal+.63*(n.b-.5));
+    float threads=exp(-5.*abs(sin(2.9*h+12.*n.r+3.2*n.g)));
+    float flecks=smoothstep(.51,.73,n.b+.16*sin(3.*h));
+    float reach=fade(extent*.40,extent*1.49,r)*fade(.17,1.75,abs(p.z));
+    reach*=smoothstep(.45,.76,r);
+    float strength=smoothstep(.12,.93,charge)*reach*(.67+.33*shoal);
+    if(dark){
+        float vein=abs(sin(4.*a+.64*r+5.4*n.r+1.5*sin(3.*a-.22*r)+t*.037));
+        float leak=exp(-vein*15.)*smoothstep(.26,.69,n.b);
+        return strength*fade(2.,9.,r)*(vec3(.43,.007,.038)*leak+.052*red*edge);
+    }
+    return strength*(vec3(.82,.44,.066)*(.26+.56*shoal)+ivory*(.78*edge*(.30+.70*flecks)+.93*threads*flecks));
+}
+float closestToAxis(vec3 o,vec3 d,float start,float end,float zMax) {
+    if(abs(d.z)>.00001){
+        float a=-o.z/d.z,b=(zMax-o.z)/d.z;
+        start=max(start,min(a,b));end=min(end,max(a,b));
+    }
+    if(end<=start)return -1.;
+    float radial=dot(d.xy,d.xy);
+    return radial<.00005?mix(start,end,.62):clamp(-dot(o.xy,d.xy)/radial,start,end);
+}
+// Thin crossing leaders on the outside of the red jet. The analytic intersection
+// keeps the white filaments intact even where a volume step is wider than the arc.
+vec4 jetLeaders(vec3 o,vec3 d,float start,float end,float t,out float at){
+    at=-1.;
+    if(t<=12. || t>=47.)return vec4(0.);
+    float dd=dot(d.xy,d.xy);
+    if(dd<.00001)return vec4(0.);
+    float along=-dot(o.xy,d.xy)/dd;
+    float h=max(0.,(o+d*clamp(along,start,end)).z);
+    float radius=(2.3+2.65*smoothstep(11.,14.2,t-.046*h)+.026*h)*1.22;
+    vec2 closest=o.xy+along*d.xy;
+    float chord=(radius*radius-dot(closest,closest))/dd;
+    if(chord<=0.)return vec4(0.);
+    float z=along-sqrt(chord);
+    if(z<start)z=along+sqrt(chord);
+    if(z<start || z>end)return vec4(0.);
+    vec3 p=o+d*z;
+    float local=t-max(0.,p.z)*.046;
+    float power=smoothstep(11.8,13.45,local)*fade(28.,40.,local)*fade(43.,47.,t)
+                *smoothstep(.09,1.2,p.z)*fade(98.,113.,p.z);
+    if(power<=.004)return vec4(0.);
+    float a=atan(p.y,p.x);
+    float travelling=p.z-5.3*t;
+    float kick=.11*sin(travelling*.48)+.044*sin(travelling*1.18+.6);
+    float leader=abs(sin(2.*a+.145*p.z+.10*t+kick));
+    float branch=abs(sin(1.5*a-.091*p.z-.076*t+.19*sin(.36*travelling)+.48));
+    float bite=.43+.57*smoothstep(-.52,.71,sin(.31*travelling+3.*a));
+    float wire=min(leader,branch/bite);
+    float flash=fade(.027,.114,wire);
+    float fringe=exp(-7.*wire);
+    vec3 colour=mix(vec3(.72,.11,.92),vec3(1.,.985,1.),flash);
+    at=z;
+    return vec4(colour,power*sat(.29*fringe+.92*flash));
+}
+// Insert the visible molten surface in depth order between the volume strata.
+// Its projected thickness determines the colour of the rim. The violet shell can still occlude it.
+vec4 moltenFace(vec3 eye,vec3 direction,float nearT,float farT,float t,out float at) {
+    at=-1.;
+    float fill=smoothstep(-.08,3.4,t), press=smoothstep(1.1,10.2,t);
+    float size=coreRadius(fill,press,t);
+    if(size<.16 || t>=12.37)return vec4(0.);
+    vec3 relative=(eye-vec3(0.,0.,coreHeight(fill,press)))/size,d=direction/size;
+    float dd=dot(d,d),along=-dot(relative,d)/dd;
+    vec3 closest=relative+d*along;
+    float halfChord2=(1.-dot(closest,closest))/dd;
+    if(halfChord2<=0.)return vec4(0.);
+    float halfChord=sqrt(halfChord2), start=max(nearT,along-halfChord);
+    float thickness=min(farT,along+halfChord)-start;
+    if(thickness<=.001)return vec4(0.);
+    at=start;
+    vec3 normal=relative+d*start;
+    float facing=sat(halfChord*sqrt(dd)), latitude=asin(clamp(normal.z,-1.,1.));
+    float azimuth=atan(normal.y,normal.x);
+    vec3 n=flow(normal*8.4+vec3(0.,0.,-t*2.),t*.48);
+    float swirl=sin(3.*latitude-2.*azimuth+3.4*n.g+t*.42);
+    float seam=exp(-9.*abs(swirl+.27*sin(4.*azimuth-t*.31)));
+    vec3 rim=mix(vec3(1.,.37,.033),vec3(1.,.74,.13),smoothstep(.32,.70,n.r));
+    vec3 goldLight=mix(vec3(1.,.81,.14),vec3(1.,1.,.78),sat(.66*facing+.60*seam+.24*n.g));
+    vec3 colour=mix(rim,goldLight,smoothstep(.16,.66,facing))*(1.+.64*sqrt(facing));
+    colour=mix(colour,vec3(1.48,1.37,1.29),smoothstep(9.3,10.38,t));
+    colour+=vec3(.96,.73,1.04)*fade(.22,.46,facing);
+    float opacity=(1.-exp(-2.4*thickness))*(.84+.16*sqrt(facing))*fade(11.06,12.18,t-.18*normal.z);
+    return vec4(colour,opacity);
+}
+void main(){
+    bool dark=Style.x>.5;float len=max(Params.x,.01),t=Params.y,clock=Params.z,power=Params.w;
+    float depth=texture(Sampler0,uv).r;
+    vec3 point=world(uv,depth), dir=normalize(world(uv,.9999));
+    // Residual illumination uses the actual depth surface. It has no emissive axis in the air.
+    if(Kind==5){
+        if(depth>.999995){fragColor=vec4(0.);return;}
+        vec3 s=basis(point-Origin);
+        float z=clamp(s.z,0.,len), lived=t-z/(dark?10.:15.);
+        float bank=smoothstep(2.0,13.,z);
+        float glow=bank*smoothstep(-.3,.9,lived)*fade(9.,38.,lived)
+                   *exp(-length(s-vec3(0.,-.65,z))/(2.+3.2*bank));
+        float contact=smoothstep(-.1,.52,t)*fade(1.15,9.4,t)
+                      *exp(-length(s-vec3(0.,-.80,.68))/3.7);
+        vec3 reflected=dark?vec3(.73,.037,.17):vec3(.87,.43,.086);
+        fragColor=vec4(reflected*(.42*glow+.28*contact)*power,0.);
+        return;
+    }
+    float land=depth>.999995?4096.:max(0.,dot(point,dir));
+    vec3 o=basis(-Origin), d=basis(dir);
+    float rayScale=length(d);
+    d/=rayScale;
+    vec3 lo,hi;
+    bool cut=Kind==4;
+    float sweep=cut?1.:Style.y;
+    if(Kind==0 || cut){
+        float width=bladeWidth(len,sweep,dark);
+        float bound=sweep<-.5?.60:1.+1.38*width;
+        lo=vec3(-bound,-bound,-.20);hi=vec3(bound,bound,len+1.);
+    }
+    else if(Kind==1){lo=vec3(-5.,-3.4,-.45);hi=vec3(5.,6.2,len+.65);}
+    else if(Kind==2){
+        float radius=dark?min(39.,6.+2.08*t):min(25.,4.5+1.7*t);
+        float top=dark?max(5.+1.9*t,22.*(t-10.)+12.):max(2.4,14.7*t+1.);
+        lo=vec3(-radius,-radius,-2.4-Style.y);hi=vec3(radius,radius,min(dark?116.:108.,top));
+    }
+    else {lo=vec3(-42.,-42.,-1.6);hi=vec3(42.,42.,6.);}
+    vec2 hit=box(o,d,lo,hi);
+    float nearT=max(.18*rayScale,hit.x), farT=min((land+.06)*rayScale,hit.y);
+    vec3 color=vec3(0.);float alpha=0.;
+    if(farT>nearT){
+        int steps=Kind==2?32:24;
+        float firstDepth=-1.,secondDepth=-1.;
+        vec4 firstSurface=vec4(0.),secondSurface=vec4(0.);
+        float leaderDepth=-1.;
+        vec4 leaders=vec4(0.);
+        if(Kind==2 && dark){
+            leaders=jetLeaders(o,d,nearT,farT,t,leaderDepth);
+            firstSurface=binding(o,d,nearT,farT,t,firstDepth);
+            secondSurface=moltenFace(o,d,nearT,farT,t,secondDepth);
+            if(secondDepth>=0. && (firstDepth<0. || firstDepth>secondDepth)){
+                float tempDepth=firstDepth;firstDepth=secondDepth;secondDepth=tempDepth;
+                vec4 tempSurface=firstSurface;firstSurface=secondSurface;secondSurface=tempSurface;
+            }
+        }
+        else if(Kind==2)plumeCrests(o,d,nearT,farT,t,firstDepth,firstSurface,secondDepth,secondSurface);
+        // Concentrate strata on the narrow shaft inside the wider pressure fronts.
+        bool focused=Kind==0 || Kind==2 || cut;
+        float centre=focused?clamp(-dot(o.xy,d.xy)/max(.0001,dot(d.xy,d.xy)),nearT,farT):nearT;
+        float offset=.5+(focused?.047:.32)*(hash(floor(gl_FragCoord.xy))-.5);
+        float cursor=nearT;
+        for(int i=0;i<steps;i++){
+            float next=mix(nearT,farT,float(i+1)/float(steps));
+            if(focused){
+                float u=next-centre,span=u>0.?farT-centre:centre-nearT;
+                next=centre+u*(.25+.75*sq(u/max(.00001,span)));
+            }
+            float stepSize=next-cursor,depthT=mix(cursor,next,offset);
+            cursor=next;
+            if(firstDepth>=0. && (depthT>=firstDepth || i==steps-1)){
+                float coverage=(1.-alpha)*firstSurface.a*power;
+                color+=firstSurface.rgb*coverage;alpha+=coverage;firstDepth=-1.;
+            }
+            if(secondDepth>=0. && (depthT>=secondDepth || i==steps-1)){
+                float coverage=(1.-alpha)*secondSurface.a*power;
+                color+=secondSurface.rgb*coverage;alpha+=coverage;secondDepth=-1.;
+            }
+            if(leaderDepth>=0. && (depthT>=leaderDepth || i==steps-1)){
+                float coverage=(1.-alpha)*leaders.a*power;
+                color+=leaders.rgb*coverage;alpha+=coverage;leaderDepth=-1.;
+            }
+            vec3 p=o+d*depthT;
+            vec4 sampleFx;
+            if(Kind==0 || cut){
+                sampleFx=blade(p,clock,len,dark,sweep);
+                if(cut)sampleFx.a*=cutFeed(p.z,Style.y,t);
+            }
+            else if(Kind==1)sampleFx=path(p,t,len,dark);
+            else if(Kind==2){
+                sampleFx=dark?blackLanding(p,d,t):goldenLanding(p,t);
+                // Sparks and low smoke stay near the floor; the outer pressure can still roll over the rim.
+                float lowFog=Style.y*fade(dark?5.:3.,dark?16.:10.,length(p.xy));
+                vec4 dust=tail(p+vec3(0.,0.,lowFog),t,dark);
+                float sum=sampleFx.a+dust.a;
+                sampleFx=vec4((sampleFx.rgb*sampleFx.a+dust.rgb*dust.a)/max(.00001,sum),sum);
+            } else sampleFx=gather(p,clock,t,dark);
+            float opacity=(1.-exp(-max(0.,sampleFx.a)*stepSize*power))*(1.-alpha);
+            color+=sampleFx.rgb*opacity;alpha+=opacity;
+            if(alpha>.986)break;
+        }
+    }
+    // Integrate the thin incandescent spine analytically; it can be narrower than a volume step.
+    if(!dark && farT>nearT && (Kind==0 || cut || Kind==1 || Kind==2)){
+        float limit=Kind==2?min(103.,14.7*max(t,0.)):len;
+        float foot=Kind==2?Style.y+.55:0.;
+        float along=closestToAxis(o+vec3(0.,0.,foot),d,nearT,farT,limit+foot);
+        if(along>=0.){
+            vec3 p=o+d*along;float s=max(0.,p.z), radius, feed;
+            if(Kind==2){
+                float local=t-s*.105;
+                float head=smoothstep(0.,5.,limit-s);
+                radius=(.12+.32*smoothstep(.3,4.8,local))*(.12+.88*head)*(1.-.62*smoothstep(11.,24.,local));
+                feed=head*smoothstep(.20,1.95,local)*fade(15.,28.,local);
+            } else if(Kind==1){
+                feed=mix(1.,smoothstep(0.,3.6,s),smoothstep(0.,1.2,Style.y));
+                radius=(.055+.32*smoothstep(.2,13.,s+Style.y))*(.46+.54*smoothstep(0.,.86,len-s))*(.06+.94*feed);
+            } else {
+                radius=sweep<-.5 ? .037 : mix(.052+.041*s,.06+.26*bladeWidth(s,1.,false),sweep);
+                radius*=1.-.72*sat(sweep)*smoothstep(.85,1.012,s/len);
+                if(cut)radius*=1.-.63*smoothstep(.08,1.65,t)*smoothstep(.1,9.,s-Style.y);
+                feed=cut?cutFeed(s,Style.y,t):1.;
+            }
+            float distance=length(p.xy)/max(.025,radius);
+            float white=fade(.27,1.30,distance)*feed*sat(power);
+            color=mix(color,vec3(1.,1.,.955),white*.97);alpha=max(alpha,white);
+        }
+    }
+    // Scene depth also gives the water, masonry, leaves and soil their local bounce lighting.
+    if(depth<.999995){
+        vec3 s=basis(point-Origin);float r=length(s.xy), glow=0.;
+        if(Kind==3){
+            glow=(dark?.06*t:.07+.18*t)*exp(-length(vec3(s.xy,s.z*4.4))/(4.+5.*t));
+            vec3 normal=cross(dFdx(s),dFdy(s));
+            float horizontal=smoothstep(.77,.95,abs(normal.z)/max(.00000001,length(normal)));
+            color+=(1.-alpha)*footlight(s,clock,t,dark)*power*horizontal;
+        }
+        if(Kind==0 || cut){
+            float z=clamp(s.z,0.,len);
+            float radius=sweep<-.5 ? 1.4 : mix((dark?3.:1.3)+.085*z,1.75+.068*z,sweep);
+            glow=mix(dark?.20:.39,dark?.95:.73,sat(sweep))*exp(-length(s-vec3(0.,0.,z))/radius);
+            if(cut)glow*=cutFeed(z,Style.y,t);
+        }
+        if(Kind==1){
+            float z=clamp(s.z,0.,len);
+            float downstream=smoothstep(1.5,14.,z+Style.y);
+            glow=(.28+.59*downstream)*exp(-length(s-vec3(0.,-.65,z))/(1.25+3.1*downstream));
+        }
+        if(Kind==2){
+            float grown=(1.-exp(-t*1.5))*fade(27.,52.,t);
+            glow=grown*exp(-length(vec3(s.xy,max(0.,max(s.z,-s.z-Style.y))*.60))/(8.+.26*t));
+            // The footprint lights real depth, including the exposed stair-step faces of the pit.
+            float width=dark?5.2:3.5;
+            float contact=exp(-.68*sq(r/width)-.72*max(0.,abs(s.z+Style.y)-.45));
+            contact*=smoothstep(.04,1.8,t)*fade(21.,45.,t);
+            color+=(1.-alpha)*contact*(dark?mix(vec3(1.,.5,.07),vec3(1.,.22,.38),smoothstep(10.8,12.8,t)):vec3(1.,.74,.18));
+        }
+        // On a large eruption the hot ground follows the area opened per tick.
+        // Shade the depth surface itself so terraces catch the front below the old ground level.
+        if(Kind==2 && Style.z>1.20){
+            float age=t-(dark?12.10:0.);
+            float radius=(dark?18.:12.)*Style.z;
+            float dist=r/radius;
+            if(age>0. && dist<1.04 && abs(s.z)<16.){
+                float duration=max(4.,(dark?32.:14.5)*pow(Style.z/3.873,4.));
+                vec3 n=flow(vec3(s.xy*.46,r*.16),age*1.8);
+                float since=age-duration*sq(dist)-2.*(n.r-.5);
+                float strength=smoothstep(1.20,2.,Style.z)*fade(.96,1.04,dist)
+                    *fade(10.,16.,abs(s.z))*fade(42.,52.,t)*smoothstep(0.,.9,age);
+                float flare=exp(-.48*abs(since))*(.24+1.18*n.g);
+                float ash=exp(-.10*max(0.,since))*smoothstep(-1.,1.,since)*smoothstep(.44,.76,n.b);
+                vec3 fire=dark?vec3(1.,.045,.18):vec3(1.,.45,.045);
+                color+=(1.-alpha)*strength*(fire*(.92*flare+.60*ash)
+                    +vec3(1.,.83,.55)*pow(max(0.,flare),4.)*.44);
+            }
+        }
+        vec3 ground=dark?vec3(.90,.055,.30):vec3(1.,.56,.115);
+        color+=(1.-alpha)*ground*(.76*glow*power);
+    }
+    // Dust lifted off a large ground impact. Sample three moving layers over the
+    // expanding front, depth-tested against the scene, never a flat ring facing the eye.
+    if (Kind==2 && Style.z>2.2 && t>(dark?12.10:0.) && o.z>1. && d.z<-.06) {
+        float age=t-(dark?12.10:0.);
+        float radius=(dark?18.:12.)*Style.z;
+        float duration=max(4.,(dark?32.:14.5)*pow(Style.z/3.873,4.));
+        for(int j=2;j>=0;j--){
+            float layer=float(j);
+            float at=(.52+layer*1.38-o.z)/d.z;
+            if(at<.25 || at>land*rayScale)continue;
+            vec3 p=o+d*at;
+            float r=length(p.xy)/radius;
+            if(r>1.04)continue;
+            vec3 f=flow(vec3(p.xy*(.63-.009*age),2.2*layer),age*1.4);
+            float lag=age-duration*r*r+3.1*(f.r-.5)-.58*layer;
+            float wake=smoothstep(-1.,2.,lag)*fade(5.,15.,lag)*fade(.95,1.04,r);
+            float density=smoothstep(2.2,3.,Style.z)*smoothstep(1.,7.,o.z)
+                *fade(45.,52.,t)*smoothstep(0.,1.2,age)*wake;
+            float mist=density*sat(.76+1.35*(f.g-.47)-.19*layer);
+            vec3 hot=dark?vec3(1.,.07,.19):vec3(1.,.65,.11);
+            vec3 ash=dark?vec3(.13,.045,.11):vec3(.27,.16,.10);
+            float temp=fade(2.,10.,lag)*(.48+f.b);
+            vec3 dust=ash*(.55+f.r)+hot*temp+vec3(.95,.80,.60)*max(0.,temp-1.);
+            color+=(1.-alpha)*mist*dust;
+            alpha+=(1.-alpha)*mist;
+        }
+    }
+    fragColor=vec4(color,alpha);
+}

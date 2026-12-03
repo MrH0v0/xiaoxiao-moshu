@@ -1,0 +1,16 @@
+{
+  "vertex": "cleavetime:rho_aias",
+  "fragment": "cleavetime:rho_aias",
+  "samplers": [{"name":"Corolla"}],
+  "uniforms": [
+    {"name":"WorldToClip","type":"matrix4x4","count":16,"values":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
+    {"name":"Center","type":"float","count":3,"values":[0,0,0]},
+    {"name":"Across","type":"float","count":3,"values":[1,0,0]},
+    {"name":"Up","type":"float","count":3,"values":[0,1,0]},
+    {"name":"Facing","type":"float","count":3,"values":[0,0,-1]},
+    {"name":"Surface","type":"float","count":4,"values":[1,0,0,1]},
+    {"name":"Motion","type":"float","count":4,"values":[0,-1,-1,1]},
+    {"name":"Contact","type":"float","count":3,"values":[0,0,0]},
+    {"name":"Bloom","type":"float","count":3,"values":[0,0,0]}
+  ]
+}

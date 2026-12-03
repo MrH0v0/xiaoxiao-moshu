@@ -1,0 +1,602 @@
+package dev.cleavetime.net;
+
+import dev.cleavetime.CleaveTime;
+import dev.cleavetime.cleave.Cleave;
+import dev.cleavetime.explosion.ExplosionCast;
+import dev.cleavetime.explosion.ExplosionSpell;
+import dev.cleavetime.fold.FoldField;
+import dev.cleavetime.fold.FoldGait;
+import dev.cleavetime.fold.FoldSpell;
+import dev.cleavetime.sword.SwordBeam;
+import dev.cleavetime.sword.SwordForm;
+import dev.cleavetime.sword.SwordSignal;
+import dev.cleavetime.time.LocalTime;
+import dev.cleavetime.time.HourSpells;
+import dev.cleavetime.time.HourField;
+import dev.cleavetime.time.HourTrace;
+import dev.cleavetime.ward.RhoAias;
+import dev.cleavetime.ward.WardFrame;
+import io.netty.handler.codec.DecoderException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+
+public final class SpellNet {
+    public enum Action { SELECT_CLEAVE, SELECT_TIME, AIM, CANCEL, TIME_PRESS, TIME_RELEASE,
+                         SELECT_EXCALIBUR, SELECT_MORGAN, SWORD_PRESS, SWORD_RELEASE,
+                         SELECT_FOLD, SELECT_FOLD_AUTO, FOLD_PRESS, FOLD_RELEASE,
+                         SELECT_RHO_AIAS, WARD_PRESS, WARD_RELEASE,
+                         SELECT_EXPLOSION, EXPLOSION_PRESS, EXPLOSION_RELEASE, HOUR_CUT }
+    public enum Mode {
+        CLEAVE(Action.SELECT_CLEAVE, null), TIME(Action.SELECT_TIME, null),
+        EXCALIBUR(Action.SELECT_EXCALIBUR, SwordForm.EXCALIBUR), MORGAN(Action.SELECT_MORGAN, SwordForm.MORGAN),
+        FOLD(Action.SELECT_FOLD, null), FOLD_AUTO(Action.SELECT_FOLD_AUTO, null), RHO_AIAS(Action.SELECT_RHO_AIAS, null),
+        EXPLOSION(Action.SELECT_EXPLOSION, null);
+
+        public final Action select;
+        public final SwordForm sword;
+        Mode(Action select, SwordForm sword) { this.select = select; this.sword = sword; }
+        public boolean fold() { return this == FOLD || this == FOLD_AUTO; }
+    }
+    public enum Phase { IDLE, CHARGING, READY, RELEASED, CANCELLED }
+    public static final int CAST_TICKS = 160;
+    public static final int MAX_STROKE_POINTS = 13;
+    public static final int END_EFFECT_TICKS = 16;
+    public static final int RELEASE_EFFECT_TICKS = 26;
+    public static final int REWIND_IMPACT_TICK = 60;
+    public static final int REWIND_RECOVERY_TICK = REWIND_IMPACT_TICK + 3;
+
+    public record State(Mode mode, boolean aiming, Phase phase, int ticks, Vec3 anchor, Vec3 facing, int castId,
+                        List<BlockPos> rewoundBlocks, BlockPos targetBlock, int swordTicks, long releasedAt)
+            implements CustomPacketPayload {
+        public State {
+            if (rewoundBlocks.size() > LocalTime.MAX_REWOUND_BLOCKS || phase != Phase.RELEASED && !rewoundBlocks.isEmpty())
+                throw new IllegalArgumentException("Rewind samples must belong to a bounded successful release");
+            rewoundBlocks = List.copyOf(rewoundBlocks);
+            if (targetBlock != null) targetBlock = targetBlock.immutable();
+        }
+        public State(Mode mode, boolean aiming, Phase phase, int ticks, Vec3 anchor, Vec3 facing, int castId,
+                     List<BlockPos> rewoundBlocks, BlockPos targetBlock, int swordTicks) {
+            this(mode, aiming, phase, ticks, anchor, facing, castId, rewoundBlocks, targetBlock, swordTicks, -1);
+        }
+        public State(boolean timeMode, boolean aiming, Phase phase, int ticks, Vec3 anchor, Vec3 facing, int castId) {
+            this(timeMode, aiming, phase, ticks, anchor, facing, castId, List.of(), null);
+        }
+        public State(boolean timeMode, boolean aiming, Phase phase, int ticks, Vec3 anchor, Vec3 facing, int castId,
+                     List<BlockPos> rewoundBlocks) {
+            this(timeMode, aiming, phase, ticks, anchor, facing, castId, rewoundBlocks, null);
+        }
+        public State(boolean timeMode, boolean aiming, Phase phase, int ticks, Vec3 anchor, Vec3 facing, int castId,
+                     List<BlockPos> rewoundBlocks, BlockPos targetBlock) {
+            this(timeMode ? Mode.TIME : Mode.CLEAVE, aiming, phase, ticks, anchor, facing, castId,
+                    rewoundBlocks, targetBlock, -1);
+        }
+        public boolean timeMode() { return mode == Mode.TIME; }
+        private State withSamples(List<BlockPos> samples) {
+            return new State(mode, aiming, phase, ticks, anchor, facing, castId, samples, targetBlock, swordTicks, releasedAt);
+        }
+        static final Type<State> TYPE = new Type<>(CleaveTime.id("state"));
+        static final StreamCodec<FriendlyByteBuf, State> CODEC = StreamCodec.of((buf, state) -> {
+            buf.writeEnum(state.mode);
+            buf.writeByte(state.swordTicks);
+            buf.writeBoolean(state.aiming);
+            buf.writeEnum(state.phase);
+            buf.writeVarInt(state.ticks);
+            buf.writeNullable(state.anchor, FriendlyByteBuf::writeVec3);
+            buf.writeNullable(state.targetBlock, (b, pos) -> b.writeBlockPos(pos));
+            buf.writeVec3(state.facing);
+            buf.writeVarInt(state.castId);
+            if (state.phase == Phase.RELEASED) {
+                buf.writeVarLong(state.releasedAt);
+                buf.writeByte(state.rewoundBlocks.size());
+                for (BlockPos pos : state.rewoundBlocks) buf.writeBlockPos(pos);
+            }
+        }, buf -> {
+            Mode mode = buf.readEnum(Mode.class);
+            int swordTicks = buf.readUnsignedByte();
+            if (swordTicks == 255) swordTicks = -1;
+            boolean aiming = buf.readBoolean();
+            Phase phase = buf.readEnum(Phase.class);
+            int ticks = buf.readVarInt();
+            Vec3 anchor = buf.readNullable(FriendlyByteBuf::readVec3);
+            BlockPos targetBlock = buf.readNullable(b -> b.readBlockPos());
+            Vec3 facing = buf.readVec3();
+            int castId = buf.readVarInt();
+            long releasedAt = phase == Phase.RELEASED ? buf.readVarLong() : -1;
+            int count = phase == Phase.RELEASED ? buf.readUnsignedByte() : 0;
+            if (count > LocalTime.MAX_REWOUND_BLOCKS) throw new DecoderException("Invalid rewind sample count " + count);
+            List<BlockPos> blocks = new ArrayList<>(count);
+            for (int i = 0; i < count; i++) blocks.add(buf.readBlockPos());
+            return new State(mode, aiming, phase, ticks, anchor, facing, castId, blocks, targetBlock, swordTicks, releasedAt);
+        });
+        @Override public Type<State> type() { return TYPE; }
+    }
+
+    private record Input(Action action) implements CustomPacketPayload {
+        static final Type<Input> TYPE = new Type<>(CleaveTime.id("action"));
+        static final StreamCodec<FriendlyByteBuf, Input> CODEC = StreamCodec.of(
+            (buf, input) -> buf.writeEnum(input.action), buf -> new Input(buf.readEnum(Action.class)));
+        @Override public Type<Input> type() { return TYPE; }
+    }
+
+    record Stroke(Vec3 eye, List<Vec3> rays) implements CustomPacketPayload {
+        static final Type<Stroke> TYPE = new Type<>(CleaveTime.id("stroke"));
+        static final StreamCodec<FriendlyByteBuf, Stroke> CODEC = StreamCodec.of((buf, stroke) -> {
+            buf.writeVec3(stroke.eye);
+            buf.writeByte(stroke.rays.size());
+            for (Vec3 ray : stroke.rays) buf.writeVec3(ray);
+        }, buf -> {
+            Vec3 eye = buf.readVec3();
+            int count = buf.readUnsignedByte();
+            if (count < 2 || count > MAX_STROKE_POINTS) throw new DecoderException("Invalid cleave point count " + count);
+            List<Vec3> rays = new ArrayList<>(count);
+            for (int i = 0; i < count; i++) rays.add(buf.readVec3());
+            return new Stroke(eye, rays);
+        });
+        @Override public Type<Stroke> type() { return TYPE; }
+    }
+
+    /** A world commit may arrive while the player is already charging another cast. */
+    record Recovery(State state) implements CustomPacketPayload {
+        static final Type<Recovery> TYPE = new Type<>(CleaveTime.id("rewind_recovery"));
+        static final StreamCodec<FriendlyByteBuf, Recovery> CODEC = State.CODEC.map(Recovery::new, Recovery::state);
+        @Override public Type<Recovery> type() { return TYPE; }
+    }
+    private record PendingRewind(State release, LocalTime.RewindPoint point) {}
+
+    private static final Vec3 NORTH = new Vec3(0, 0, -1);
+    private static final State IDLE = new State(false, false, Phase.IDLE, 0, null, NORTH, 0);
+    private static volatile State client = IDLE;
+    private static State pendingRelease;
+    private static int lastReleaseCast;
+    private static State pendingRecovery;
+    private static int lastRecoveryCast;
+    private static State pendingCancel;
+    private static int lastCancelCast;
+    private static final Map<ServerPlayer, Controls> controls = new WeakHashMap<>();
+
+    private static final class Controls {
+        final ServerLevel level;
+        Mode mode = Mode.CLEAVE;
+        int hour = 12;
+        boolean lowerHeld;
+        int swordTicks = -1;
+        SwordBeam.Charge pressure;
+        long swordStarted, lastVisibleStart = -1;
+        SwordForm lastVisibleForm;
+        final List<SwordBeam.Flight> strokes = new ArrayList<>();
+        int slot = -1;
+        Vec3 aimForward;
+        FoldSpell.Aim foldAim;
+        RhoAias ward;
+        ExplosionSpell explosion;
+        BlockPos center;
+        Vec3 sealOrigin;
+        Vec3 facing = NORTH;
+        Phase phase = Phase.IDLE;
+        int ticks, castId, remainingEffect, lastHurt;
+        long releasedAt;
+        int ticksUntilRecovery;
+        PendingRewind pending;
+        State last;
+        List<BlockPos> rewoundBlocks = List.of();
+
+        Controls(ServerLevel level) { this.level = level; }
+        boolean casting() { return phase == Phase.CHARGING || phase == Phase.READY; }
+        State state() {
+            return new State(mode, aimForward != null || foldAim != null, phase, ticks, sealOrigin, facing, castId,
+                    phase == Phase.RELEASED ? rewoundBlocks : List.of(), center, swordTicks, phase == Phase.RELEASED ? releasedAt : -1);
+        }
+        void end(Phase result) {
+            phase = result;
+            remainingEffect = result == Phase.RELEASED ? REWIND_RECOVERY_TICK + RELEASE_EFFECT_TICKS : END_EFFECT_TICKS;
+            slot = -1;
+        }
+        void interrupt() {
+            lowerHeld=false;
+            if (explosion != null) { explosion.cancel(); explosion = null; }
+            if (ward != null) { ward.close(); ward = null; }
+            aimForward = null;
+            foldAim = null;
+            swordTicks = -1;
+            pressure = null;
+            if (casting()) end(Phase.CANCELLED);
+            slot = -1;
+        }
+    }
+
+    private SpellNet() {}
+
+    public static void register(RegisterPayloadHandlersEvent event) {
+        var registrar = event.registrar("12");
+        MindMenu.register(registrar.versioned("mind-1"));
+        HourField.register(registrar.versioned("hour-1"));
+        HourTrace.register(registrar.versioned("hour-1"));
+        registrar.playToServer(Input.TYPE, Input.CODEC, (input, context) -> handle((ServerPlayer) context.player(), input.action));
+        registrar.playToServer(Stroke.TYPE, Stroke.CODEC, (stroke, context) -> finishCut((ServerPlayer) context.player(), stroke));
+        registrar.playToClient(State.TYPE, State.CODEC, (state, context) -> receiveState(state));
+        registrar.playToClient(Recovery.TYPE, Recovery.CODEC, (recovery, context) -> receiveRecovery(recovery.state));
+        var swords = registrar.versioned("sword-radiance-5");
+        swords.playToClient(SwordBeam.TYPE, SwordBeam.CODEC, (beam, context) -> SwordSignal.receive(context.player().level(),beam));
+        swords.playToClient(SwordSignal.TYPE, SwordSignal.CODEC, (status, context) -> status.receive(context.player().level()));
+        var fold = registrar.versioned("fold-2");
+        fold.playToClient(FoldField.TYPE, FoldField.CODEC, (field, context) -> field.apply(context.player().level()));
+        fold.playToServer(FoldGait.Input.TYPE, FoldGait.Input.CODEC, (input, context) -> input.accept((ServerPlayer)context.player()));
+        registrar.playToClient(WardFrame.TYPE, WardFrame.CODEC, (frame, context) -> frame.receive(context.player().level()));
+        registrar.playToClient(ExplosionCast.TYPE, ExplosionCast.CODEC, (cast, context) -> cast.receive(context.player().level()));
+    }
+
+    public static State clientState() { return client; }
+    static void receiveState(State state) {
+        if (state.phase == Phase.RELEASED && client.phase == Phase.RELEASED && state.castId == client.castId
+                && state.rewoundBlocks.isEmpty() && !client.rewoundBlocks.isEmpty()) {
+            state = state.withSamples(client.rewoundBlocks);
+        }
+        client = state;
+        if (state.phase == Phase.RELEASED && state.castId != lastReleaseCast) {
+            pendingRelease = state;
+            lastReleaseCast = state.castId;
+        } else if (state.phase == Phase.CANCELLED && state.castId != lastCancelCast) {
+            pendingCancel = state;
+            lastCancelCast = state.castId;
+        }
+    }
+    /** Read once from a drawable client frame, even if the caster has already started another cast. */
+    public static State consumeRelease() {
+        State release = pendingRelease;
+        pendingRelease = null;
+        return release;
+    }
+    static void receiveRecovery(State restored) {
+        if (restored.castId <= lastRecoveryCast) return;
+        lastRecoveryCast = restored.castId;
+        pendingRecovery = restored;
+        if (client.phase == Phase.RELEASED && client.castId == restored.castId)
+            client = client.withSamples(restored.rewoundBlocks);
+    }
+    public static State consumeRecovery() {
+        State restored = pendingRecovery;
+        pendingRecovery = null;
+        return restored;
+    }
+    public static State consumeCancellation() {
+        State cancelled = pendingCancel;
+        pendingCancel = null;
+        return cancelled;
+    }
+    public static void clearClientState() {
+        MindMenu.resetClient();
+        HourTrace.clearClient();
+        client = IDLE;
+        pendingRelease = null;
+        lastReleaseCast = 0;
+        pendingRecovery = null;
+        lastRecoveryCast = 0;
+        pendingCancel = null;
+        SwordSignal.bind(null);
+        lastCancelCast = 0;
+    }
+    public static void send(Action action) { PacketDistributor.sendToServer(new Input(action)); }
+    public static void cut(Vec3 eye, List<Vec3> rays) { PacketDistributor.sendToServer(new Stroke(eye, rays)); }
+
+    private static boolean wielding(ServerPlayer player) {
+        return player.isAlive() && player.isCreative() && player.getMainHandItem().is(CleaveTime.STAFF.get());
+    }
+
+    private static Controls controlsFor(ServerPlayer player) {
+        Controls previous = controls.get(player);
+        if (previous != null && previous.level == player.serverLevel()) return previous;
+        Controls next = new Controls(player.serverLevel());
+        if (previous != null) {
+            if (previous.ward != null || previous.explosion != null) previous.interrupt();
+            next.mode = previous.mode;
+            next.hour = previous.hour;
+            next.castId = previous.castId;
+        }
+        controls.put(player, next);
+        return next;
+    }
+
+    static State state(ServerPlayer player) { return controlsFor(player).state(); }
+    static int loadedHour(ServerPlayer player) { return controlsFor(player).hour; }
+    static void syncSelection(ServerPlayer player) {
+        var c=controlsFor(player);
+        MindMenu.sync(player,c.hour);
+        HourField.syncTo(player);
+        c.last=null;
+        publish(player,c);
+    }
+    static void loadHour(ServerPlayer player, int hour) {
+        if (!wielding(player) || !MindMenu.validHour(hour)) return;
+        Controls c=controlsFor(player);
+        if (c.mode==Mode.TIME && c.hour!=12) HourSpells.cancel(player);
+        c.interrupt();
+        c.mode=Mode.TIME;
+        c.hour=hour;
+        MindMenu.notifyLoaded(player,hour,true);
+        publish(player,c);
+    }
+    static WardFrame ward(ServerPlayer player) {
+        RhoAias field = controlsFor(player).ward;
+        return field == null ? null : field.snapshot();
+    }
+
+    private static boolean interrupted(ServerPlayer player, Controls control) {
+        return !wielding(player) || control.slot != player.getInventory().selected
+                || player.hurtTime > control.lastHurt || player.containerMenu != player.inventoryMenu;
+    }
+
+    static void handle(ServerPlayer player, Action action) {
+        Controls control = controlsFor(player);
+        if (action == Action.CANCEL || control.slot >= 0 && interrupted(player, control)) {
+            if (control.mode==Mode.TIME && control.hour!=12) HourSpells.cancel(player);
+            control.interrupt();
+        } else if (action == Action.TIME_RELEASE) {
+            if (control.lowerHeld) {
+                control.lowerHeld=false; control.slot=-1;
+                HourSpells.release(player,control.hour);
+            } else if (control.casting()) release(player, control);
+        } else if (!wielding(player)) {
+            player.displayClientMessage(Component.translatable("message.cleavetime.creative"), true);
+        } else {
+            switch (action) {
+                case SELECT_CLEAVE, SELECT_TIME, SELECT_EXCALIBUR, SELECT_MORGAN, SELECT_FOLD, SELECT_FOLD_AUTO, SELECT_RHO_AIAS, SELECT_EXPLOSION -> {
+                    if(control.mode==Mode.TIME && control.hour!=12) HourSpells.cancel(player);
+                    if (action == Action.SELECT_TIME && control.hour != 12) {
+                        control.interrupt();
+                        control.hour=12;
+                        MindMenu.sync(player,12);
+                    }
+                    for (Mode mode : Mode.values()) {
+                        if (mode.select == action && mode != control.mode) {
+                            control.interrupt();
+                            control.mode = mode;
+                            break;
+                        }
+                    }
+                }
+                case AIM -> {
+                    if (control.mode == Mode.CLEAVE && control.aimForward == null) {
+                        control.aimForward = player.getLookAngle();
+                        control.slot = player.getInventory().selected;
+                        control.lastHurt = player.hurtTime;
+                    }
+                }
+                case WARD_PRESS -> {
+                    if (control.mode != Mode.RHO_AIAS || control.ward != null) break;
+                    control.ward = new RhoAias(player);
+                    control.slot = player.getInventory().selected;
+                    control.lastHurt = player.hurtTime;
+                }
+                case WARD_RELEASE -> { if (control.ward != null) control.interrupt(); }
+                case EXPLOSION_PRESS -> {
+                    if (control.mode != Mode.EXPLOSION || control.explosion != null) break;
+                    var target = RewindTarget.pick(player).orElse(null);
+                    if (target == null) {
+                        player.displayClientMessage(Component.translatable("message.cleavetime.explosion_aim", RewindTarget.RANGE), true);
+                        break;
+                    }
+                    control.explosion = new ExplosionSpell(player, target.surface());
+                    control.slot = player.getInventory().selected;
+                    control.lastHurt = player.hurtTime;
+                }
+                case EXPLOSION_RELEASE -> {
+                    if (control.mode != Mode.EXPLOSION || control.explosion == null) break;
+                    control.explosion.release(player);
+                    control.explosion = null;
+                    control.slot = -1;
+                }
+                case FOLD_PRESS -> {
+                    if (!control.mode.fold() || control.foldAim != null || FoldSpell.dispel(player)) break;
+                    control.foldAim = FoldSpell.aim(player, control.mode == Mode.FOLD_AUTO);
+                    if (control.foldAim == null) {
+                        player.displayClientMessage(Component.translatable("message.cleavetime.fold_target", FoldField.RANGE), true);
+                    } else {
+                        control.slot = player.getInventory().selected;
+                        control.lastHurt = player.hurtTime;
+                    }
+                }
+                case FOLD_RELEASE -> {
+                    if (!control.mode.fold() || control.foldAim == null) break;
+                    var aim = control.foldAim;
+                    control.interrupt();
+                    if (FoldSpell.open(player, aim)) player.swing(InteractionHand.MAIN_HAND, false);
+                    else player.displayClientMessage(Component.translatable("message.cleavetime.fold_target", FoldField.RANGE), true);
+                }
+                case TIME_PRESS -> {
+                    if (control.mode==Mode.TIME && control.hour!=12) {
+                        if (!control.lowerHeld) {
+                            control.lowerHeld=true; control.slot=player.getInventory().selected; control.lastHurt=player.hurtTime;
+                            HourSpells.press(player,control.hour);
+                        }
+                        break;
+                    }
+                    if (control.mode == Mode.TIME && !control.casting()) {
+                        var target = RewindTarget.pick(player).orElse(null);
+                        if (target == null) {
+                            player.displayClientMessage(Component.translatable("message.cleavetime.time_aim", RewindTarget.RANGE), true);
+                            break;
+                        }
+                        control.slot = player.getInventory().selected;
+                        control.center = target.block();
+                        control.sealOrigin = target.surface();
+                        control.facing = Vec3.directionFromRotation(0, player.getYRot());
+                        control.phase = Phase.CHARGING;
+                        control.rewoundBlocks = List.of();
+                        control.ticks = 0;
+                        control.lastHurt = player.hurtTime;
+                        control.castId++;
+                    }
+                }
+                case SWORD_PRESS -> {
+                    if (control.mode.sword != null && control.swordTicks < 0
+                            && (control.strokes.isEmpty() || !control.strokes.getLast().travelling())) {
+                        control.swordTicks = 0;
+                        control.pressure = new SwordBeam.Charge(control.mode.sword);
+                        control.swordStarted = player.serverLevel().getGameTime();
+                        control.slot = player.getInventory().selected;
+                        control.lastHurt = player.hurtTime;
+                    }
+                }
+                case HOUR_CUT -> { if(control.mode==Mode.TIME && control.hour==10) HourSpells.cut(player); }
+                case SWORD_RELEASE -> {
+                    SwordForm sword = control.mode.sword;
+                    if (sword == null || control.swordTicks < 0) break;
+                    int held = control.swordTicks;
+                    var pressure = control.pressure;
+                    control.interrupt();
+                    if (held >= sword.chargeTicks) {
+                        SwordBeam beam = SwordBeam.prepare(player, sword, held);
+                        var flight = new SwordBeam.Flight(beam,pressure);
+                        control.strokes.add(flight);
+                        SwordSignal.broadcast(player,flight.predict(player,0),true);
+                        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                                sword == SwordForm.MORGAN ? CleaveTime.MORGAN_RELEASE.get() : CleaveTime.EXCALIBUR_RELEASE.get(),
+                                SoundSource.PLAYERS, 1.2f, 1f);
+                    }
+                }
+                default -> { }
+            }
+        }
+        publish(player, control);
+    }
+
+    private static void release(ServerPlayer player, Controls control) {
+        if (control.phase != Phase.READY) {
+            control.end(Phase.CANCELLED);
+            return;
+        }
+        LocalTime.RewindPoint point = LocalTime.mark(control.level);
+        LocalTime.Result result = LocalTime.check(player, control.center, point);
+        if (result != LocalTime.Result.SUCCESS) {
+            control.end(Phase.CANCELLED);
+            reportRewindFailure(player, result);
+            return;
+        }
+        control.releasedAt = control.level.getGameTime();
+        control.end(Phase.RELEASED);
+        control.pending = new PendingRewind(control.state(), point);
+        control.ticksUntilRecovery = REWIND_RECOVERY_TICK;
+    }
+
+    private static void recover(ServerPlayer player, Controls control) {
+        PendingRewind pending = control.pending;
+        control.pending = null;
+        State release = pending.release;
+        LocalTime.Result result = LocalTime.restore(player, release.targetBlock, pending.point, samples -> {
+            if (control.castId == release.castId) control.rewoundBlocks = samples;
+            if (player.connection.hasChannel(Recovery.TYPE))
+                PacketDistributor.sendToPlayer(player, new Recovery(release.withSamples(samples)));
+        });
+        if (result != LocalTime.Result.SUCCESS) {
+            if (control.castId == release.castId) control.end(Phase.CANCELLED);
+            reportRewindFailure(player, result);
+        }
+    }
+
+    private static void reportRewindFailure(ServerPlayer player, LocalTime.Result result) {
+        String key = switch (result) {
+            case HISTORY_UNAVAILABLE -> "history_unavailable";
+            case BOUNDARY -> "time_boundary";
+            case CONFLICT -> "time_conflict";
+            case SUCCESS -> throw new IllegalStateException();
+        };
+        player.displayClientMessage(Component.translatable("message.cleavetime." + key), true);
+    }
+
+    static void finishCut(ServerPlayer player, Stroke stroke) {
+        Controls control = controls.get(player);
+        if (control == null || control.level != player.serverLevel() || control.aimForward == null) return;
+        Vec3 forward = control.aimForward;
+        boolean valid = !interrupted(player, control) && stroke.eye.distanceToSqr(player.getEyePosition()) <= 1.25 * 1.25
+                && stroke.rays.size() >= 2 && stroke.rays.size() <= MAX_STROKE_POINTS;
+        control.interrupt();
+        if (valid && stroke.rays.stream().allMatch(ray -> validRay(ray, forward))) {
+            Component result = Cleave.castPath(player.serverLevel(), stroke.eye, stroke.rays, player);
+            HourSpells.remember(player,stroke.eye,stroke.rays,Math.min(48,dev.cleavetime.CleaveConfig.rangeBlocks()));
+            player.swing(InteractionHand.MAIN_HAND, false);
+            player.displayClientMessage(result, true);
+        }
+        publish(player, control);
+    }
+
+    private static boolean validRay(Vec3 ray, Vec3 forward) {
+        double length = ray.lengthSqr();
+        return length >= 0.96 && length <= 1.04 && ray.dot(forward) > 0.025;
+    }
+
+    public static void afterTick(ServerPlayer player) {
+        MindMenu.tick(player);
+        if (!controls.containsKey(player) && !wielding(player)) return;
+        Controls control = controlsFor(player);
+        if (control.slot >= 0 && interrupted(player, control)) {
+            if (control.lowerHeld) HourSpells.cancel(player);
+            control.interrupt();
+        }
+        else if (control.phase == Phase.CHARGING && ++control.ticks >= CAST_TICKS) control.phase = Phase.READY;
+        else if ((control.phase == Phase.RELEASED || control.phase == Phase.CANCELLED) && --control.remainingEffect <= 0) {
+            control.phase = Phase.IDLE;
+            control.center = null;
+            control.sealOrigin = null;
+            control.rewoundBlocks = List.of();
+            control.ticks = 0;
+        }
+        if (control.pending != null && --control.ticksUntilRecovery == 0) recover(player, control);
+        if (control.swordTicks >= 0 && control.swordTicks < control.mode.sword.fullChargeTicks()) {
+            ++control.swordTicks;
+        }
+        if (control.pressure != null) control.pressure.advance(player,player.position(),true);
+        control.strokes.removeIf(stroke -> stroke.advance(player));
+        control.lastHurt = player.hurtTime;
+        if (control.ward != null) control.ward.tick(player);
+        if (control.explosion != null) control.explosion.holding(player);
+        publish(player, control);
+    }
+
+    private static void publish(ServerPlayer player, Controls control) {
+        State state = control.state();
+        SwordForm visible = wielding(player) ? state.mode.sword : null;
+        long started = state.swordTicks >= 0 ? control.swordStarted : -1;
+        boolean refresh = visible != null && (player.tickCount + player.getId()) % 40 == 0;
+        if (visible != control.lastVisibleForm || started != control.lastVisibleStart || refresh) {
+            SwordSignal.broadcast(player,new SwordSignal(player.getId(),visible,started,player.position(),player.getYRot()),false);
+            control.lastVisibleForm = visible;
+            control.lastVisibleStart = started;
+        }
+        if (!state.equals(control.last)) {
+            if (player.connection.hasChannel(State.TYPE)) {
+                // Mode and aim can change during the release tail. Send the position list only on entry.
+                boolean sameRelease = state.phase == Phase.RELEASED && control.last != null
+                        && control.last.phase == Phase.RELEASED && control.last.castId == state.castId;
+                State payload = sameRelease ? state.withSamples(List.of()) : state;
+                PacketDistributor.sendToPlayer(player, payload);
+            }
+            control.last = state;
+        }
+    }
+
+    public static void leave(ServerPlayer player) {
+        MindMenu.close(player);
+        HourSpells.cancel(player);
+        Controls control = controls.get(player);
+        if (control != null && (control.ward != null || control.explosion != null)) control.interrupt();
+    }
+    public static void unload(ServerLevel level) {
+        MindMenu.unload(level);
+        controls.values().removeIf(control -> control.level == level);
+        RhoAias.unload(level);
+    }
+}

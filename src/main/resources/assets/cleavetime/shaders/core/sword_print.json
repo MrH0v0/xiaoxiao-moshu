@@ -1,0 +1,33 @@
+{
+  "vertex": "cleavetime:abyss_fold",
+  "fragment": "cleavetime:sword_print",
+  "samplers": [
+    {
+      "name": "Sampler0"
+    },
+    {"name":"Sampler1"},
+    {"name":"Sampler2"}
+  ],
+  "uniforms": [
+    {"name":"Breach","type":"float","count":1,"values":[0]},
+    {"name":"Focus","type":"float","count":2,"values":[0.5,0.5]},
+    {
+      "name": "Pixel",
+      "type": "float",
+      "count": 2,
+      "values": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "Impact",
+      "type": "float",
+      "count": 2,
+      "values": [
+        0,
+        0
+      ]
+    }
+  ]
+}

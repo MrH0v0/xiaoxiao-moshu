@@ -1,0 +1,66 @@
+package dev.cleavetime.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.player.PlayerModelPart;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
+
+/** The vanilla arm and its sleeve rotate as one rigid block. */
+final class SwordArms {
+    private SwordArms() {}
+
+    static Vec3 hand(SwordRelic.Pose sword, boolean upper, Vec3 dominantSide) {
+        Vec3 side=sword.cross().cross(sword.axis()).normalize();
+        if(side.dot(dominantSide)<0)side=side.scale(-1);
+        Vec3 onHilt=upper?sword.upperGrip():sword.lowerGrip();
+        return onHilt.add(side.scale((upper?.055:-.055)*sword.units()));
+    }
+
+    static void aim(ModelPart arm,Vec3 hand) {
+        Vec3 shoulder=new Vec3(arm.x,arm.y,arm.z).scale(1/16.);
+        Vec3 dir=hand.subtract(shoulder).normalize();
+        arm.setRotation((float)-Math.acos(Math.clamp(dir.y,-1,1)),(float)Math.atan2(-dir.x,-dir.z),0);
+    }
+
+    static void drawViewArm(PoseStack pose,MultiBufferSource buffers,int light,AbstractClientPlayer player,
+                            HumanoidArm hand,Vec3 grip) {
+        if(!(Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer))return;
+        boolean right=hand==HumanoidArm.RIGHT;
+        // A straight arm enters at the lower edge; the inner face of each fist touches the grip.
+        int sign=right?1:-1;
+        grip=grip.add(sign*.070,0,0);
+        Vec3 shoulder=new Vec3(sign*.46,-.66,-.035);
+        Vec3 dir=grip.subtract(shoulder).normalize();
+        Vec3 pivot=grip.subtract(dir.scale(.55));
+        var model=renderer.getModel();
+        var skin=buffers.getBuffer(RenderType.entityCutoutNoCull(player.getSkin().texture()));
+        pose.pushPose();
+        pose.translate(pivot.x,pivot.y,pivot.z);
+        pose.mulPose(new Quaternionf().rotationTo(0,1,0,(float)dir.x,(float)dir.y,(float)dir.z));
+        pose.translate(right?.055:-.055,0,0);
+        renderPart(right?model.rightArm:model.leftArm,pose,skin,light);
+        if(player.isModelPartShown(right?PlayerModelPart.RIGHT_SLEEVE:PlayerModelPart.LEFT_SLEEVE))
+            renderPart(right?model.rightSleeve:model.leftSleeve,pose,skin,light);
+        pose.popPose();
+    }
+    private static void renderPart(ModelPart part,PoseStack pose,VertexConsumer skin,int light) {
+        var saved=part.storePose();boolean shown=part.visible;
+        float sx=part.xScale,sy=part.yScale,sz=part.zScale;
+        try {
+            part.setPos(0,0,0);part.setRotation(0,0,0);
+            part.xScale=part.yScale=part.zScale=1;part.visible=true;
+            part.render(pose,skin,light,OverlayTexture.NO_OVERLAY);
+        } finally {
+            part.loadPose(saved);part.xScale=sx;part.yScale=sy;part.zScale=sz;part.visible=shown;
+        }
+    }
+}

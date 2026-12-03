@@ -1,0 +1,119 @@
+package dev.cleavetime;
+
+import dev.cleavetime.cleave.FlyingStructure;
+import dev.cleavetime.explosion.ExplosionSpell;
+import dev.cleavetime.net.SpellNet;
+import dev.cleavetime.time.LocalTime;
+import dev.cleavetime.time.HourSpells;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredItem;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+@Mod(CleaveTime.ID)
+public final class CleaveTime {
+    public static final String ID = "cleavetime";
+    private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ID);
+    private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, ID);
+    private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, ID);
+    public static final DeferredHolder<SoundEvent, SoundEvent> CLOCK_TICK = sound("clock_tick");
+    public static final DeferredHolder<SoundEvent, SoundEvent> CLOCK_TOCK = sound("clock_tock");
+    public static final DeferredHolder<SoundEvent, SoundEvent> REWIND_WIND = sound("rewind_wind");
+    public static final DeferredHolder<SoundEvent, SoundEvent> REWIND_TENSION = sound("rewind_tension");
+    public static final DeferredHolder<SoundEvent, SoundEvent> REWIND_READY = sound("rewind_ready");
+    public static final DeferredHolder<SoundEvent, SoundEvent> REWIND_CANCEL = sound("rewind_cancel");
+    public static final DeferredHolder<SoundEvent, SoundEvent> REWIND_RELEASE = sound("rewind_release");
+    public static final DeferredHolder<SoundEvent, SoundEvent> REWIND_SNAP = sound("rewind_snap");
+    public static final DeferredHolder<SoundEvent, SoundEvent> REWIND_RECOVERY = sound("rewind_recovery");
+    public static final DeferredHolder<SoundEvent, SoundEvent> REWIND_ECHO = sound("rewind_echo");
+    public static final DeferredHolder<SoundEvent, SoundEvent> EXCALIBUR_CHARGE = sound("excalibur_charge");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MORGAN_CHARGE = sound("morgan_charge");
+    public static final DeferredHolder<SoundEvent, SoundEvent> EXCALIBUR_HOLD = sound("excalibur_hold");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MORGAN_HOLD = sound("morgan_hold");
+    public static final DeferredHolder<SoundEvent, SoundEvent> EXCALIBUR_RELEASE = rangedSound("excalibur_release", 144);
+    public static final DeferredHolder<SoundEvent, SoundEvent> MORGAN_RELEASE = rangedSound("morgan_release", 144);
+    public static final DeferredHolder<SoundEvent, SoundEvent> EXCALIBUR_AFTERMATH = rangedSound("excalibur_aftermath", 448);
+    public static final DeferredHolder<SoundEvent, SoundEvent> MORGAN_AFTERMATH = rangedSound("morgan_aftermath", 448);
+    public static final DeferredHolder<SoundEvent, SoundEvent> EXPLOSION_ARRAY = sound("explosion_array");
+    public static final DeferredHolder<SoundEvent, SoundEvent> EXPLOSION_CALL = rangedSound("explosion_call", 128);
+    public static final DeferredHolder<SoundEvent, SoundEvent> EXPLOSION_IMPACT = rangedSound("explosion_impact", 160);
+
+    private static DeferredHolder<SoundEvent, SoundEvent> rangedSound(String path, int range) {
+        return SOUNDS.register(path, () -> SoundEvent.createFixedRangeEvent(id(path), range));
+    }
+
+    private static DeferredHolder<SoundEvent, SoundEvent> sound(String path) {
+        return SOUNDS.register(path, () -> SoundEvent.createVariableRangeEvent(id(path)));
+    }
+
+    public static final DeferredItem<Item> STAFF = ITEMS.registerSimpleItem("staff", new Item.Properties().stacksTo(1));
+    public static final DeferredHolder<EntityType<?>, EntityType<FlyingStructure>> ASSEMBLY =
+        ENTITIES.register("flying_structure", () -> EntityType.Builder.<FlyingStructure>of(FlyingStructure::new, MobCategory.MISC)
+            .sized(1, 1).clientTrackingRange(12).updateInterval(1).build(ID + ":flying_structure"));
+
+    public CleaveTime(IEventBus modBus, ModContainer container) {
+        container.registerConfig(ModConfig.Type.SERVER, CleaveConfig.SPEC);
+        ITEMS.register(modBus);
+        ENTITIES.register(modBus);
+        SOUNDS.register(modBus);
+        modBus.addListener(SpellNet::register);
+        modBus.addListener(CleaveTime::creativeTab);
+        NeoForge.EVENT_BUS.addListener(CleaveTime::beforeTick);
+        NeoForge.EVENT_BUS.addListener(CleaveTime::afterTick);
+        NeoForge.EVENT_BUS.addListener(CleaveTime::onUnload);
+        NeoForge.EVENT_BUS.addListener(CleaveTime::onLogout);
+    }
+
+    public static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath(ID, path);
+    }
+
+    private static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) SpellNet.leave(player);
+    }
+
+    private static void creativeTab(BuildCreativeModeTabContentsEvent event) {
+        if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) event.accept(STAFF);
+    }
+
+    private static void beforeTick(LevelTickEvent.Pre event) {
+        if (event.getLevel() instanceof ServerLevel level) {
+            LocalTime.tickStart(level);
+            HourSpells.before(level);
+        }
+    }
+
+    private static void afterTick(LevelTickEvent.Post event) {
+        if (event.getLevel() instanceof ServerLevel level) {
+            ExplosionSpell.tick(level);
+            HourSpells.after(level);
+            LocalTime.tickEnd(level);
+            level.players().forEach(SpellNet::afterTick);
+        }
+    }
+
+    private static void onUnload(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ServerLevel level) {
+            LocalTime.unload(level);
+            HourSpells.unload(level);
+            SpellNet.unload(level);
+            ExplosionSpell.unload(level);
+        }
+    }
+}

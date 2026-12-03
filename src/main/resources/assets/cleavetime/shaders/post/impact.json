@@ -1,0 +1,6 @@
+{
+  "targets": ["cleave_ink"],
+  "passes": [
+    {"name":"cleavetime:impact","intarget":"minecraft:main","outtarget":"cleave_ink"}
+  ]
+}

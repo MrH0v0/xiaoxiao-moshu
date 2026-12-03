@@ -1,0 +1,552 @@
+package dev.cleavetime.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import dev.cleavetime.CleaveTime;
+import dev.cleavetime.net.SpellNet;
+import dev.cleavetime.sword.SwordBeam;
+import dev.cleavetime.sword.SwordForm;
+import dev.cleavetime.sword.SwordSignal;
+import dev.cleavetime.sword.SwordTremor;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RenderHandEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.RenderPlayerEvent;
+import net.neoforged.neoforge.client.event.ViewportEvent;
+
+@EventBusSubscriber(modid="cleavetime",value=Dist.CLIENT)
+public final class SwordEffects {
+    private static final Vec3 UP=new Vec3(0,1,0),FORWARD=new Vec3(0,0,1);
+    private static final List<Playback> flights=new ArrayList<>();
+    private static SwordBed bed=new SwordBed();
+    private static ClientLevel level;
+    private static SwordForm localCharge;
+    private static int lastChargeTick=-1;
+    private static double localStarted=Double.NEGATIVE_INFINITY, lastHeldTime;
+    private static double handFovRatio=1;
+    private static Body body;
+    private SwordEffects() {}
+
+    private static final class Playback {
+        SwordBeam beam;
+        final double ageAtReceipt;
+        final int renderTickAtReceipt;
+        Vec3 tip;
+        SwordDischarge discharge;
+        double chargedFor = Double.NaN;
+        boolean contactShown;
+        Playback(SwordBeam beam,long worldTick,int renderTick,float partial) {
+            this.beam=beam;
+            // The release is already committed. If our world clock lags the
+            // server, start at this frame instead of pinning the pose at zero.
+            ageAtReceipt=Math.max(-(double)partial,worldTick-beam.releasedAt());
+            renderTickAtReceipt=renderTick;
+        }
+        double age(int renderTick,double partial) {
+            // World time packets can repeat a game tick. Keep the server phase at receipt,
+            // then advance the blade, discharge and camera on the same pausable client clock.
+            return Math.max(0,ageAtReceipt+(renderTick-renderTickAtReceipt)+partial);
+        }
+    }
+    private static double sync(float partial) {
+        var game=Minecraft.getInstance();
+        if(game.level!=level) {
+            bed=new SwordBed();
+            level=game.level; flights.clear(); localCharge=null; lastChargeTick=-1; localStarted=Double.NEGATIVE_INFINITY; body=null;
+        }
+        SwordSignal.bind(level);
+        if(level==null)return 0;
+        long worldTick=level.getGameTime();
+        int renderTick=game.levelRenderer.getTicks();
+        SwordBeam beam;
+        while((beam=SwordSignal.poll())!=null) {
+            Playback existing=null;
+            for(var flight:flights)
+                if(flight.beam.casterId()==beam.casterId() && flight.beam.releasedAt()==beam.releasedAt()) existing=flight;
+            if(existing==null) flights.add(new Playback(beam,worldTick,renderTick,partial));
+            else if(!existing.beam.equals(beam)) {
+                existing.beam=beam;
+                if(existing.discharge!=null && !existing.discharge.correct(beam))existing.discharge=null;
+            }
+        }
+        flights.removeIf(f -> f.age(renderTick,partial)>f.beam.form().visualLifetime(f.beam.origin().distanceTo(f.beam.end()))+1);
+        return worldTick+(double)partial;
+    }
+    private static Playback latest(int id) {
+        for(int i=flights.size()-1;i>=0;i--) if(flights.get(i).beam.casterId()==id)return flights.get(i);
+        return null;
+    }
+    private static double heldAtRelease(SwordBeam beam, boolean local) {
+        if (beam.held()<beam.form().fullChargeTicks()) return beam.held();
+        double began=local?localStarted:SwordSignal.lastStart(beam.casterId());
+        if(began>=0 && began<=beam.releasedAt())return Math.max(beam.held(),beam.releasedAt()-began);
+        return beam.held();
+    }
+    static boolean discharging(SwordForm form) {
+        var game=Minecraft.getInstance();
+        if(game.level==null || game.level!=level || game.player==null)return false;
+        Playback flight=latest(game.player.getId());
+        return flight!=null && flight.beam.form()==form && flight.age(game.levelRenderer.getTicks(),0)<form.impactTick+30*SwordForm.ENERGY_STRETCH;
+    }
+
+    private record Casting(SwordForm form,double held,double release,double visible,SwordBeam beam) {
+        boolean dark() { return form==SwordForm.MORGAN; }
+        boolean active() { return held>=0 || release>=0; }
+        double charge() { return Math.clamp(held/form.chargeTicks,0,1)*visible; }
+        double weight() {
+            if(dark())return 1;
+            if(release>=0)return 1-RitualFrame.smooth((release-24)/7);
+            return RitualFrame.smooth(held/7)*visible;
+        }
+        double joined() {
+            if(dark())return 1;
+            return release>=0?1-RitualFrame.smooth((release-22)/9):RitualFrame.smooth(held/14)*visible;
+        }
+        double bladeGlow() { return charge()*(release<0?1:1-RitualFrame.smooth((release-form.impactTick)/4)); }
+        SwordMotion.Frame frame() { return SwordMotion.sample(form,Math.max(0,held),release); }
+    }
+    private static Casting casting(AbstractClientPlayer actor,float partial) {
+        var game=Minecraft.getInstance();
+        double time=sync(partial);
+        if(!actor.isAlive() || !actor.getMainHandItem().is(CleaveTime.STAFF.get())) {
+            if(actor==game.player)localCharge=null;
+            return null;
+        }
+        SwordForm form;
+        double held=-1;
+        if(actor==game.player) {
+            var state=SpellNet.clientState();
+            form=state.mode().sword;
+            if(!actor.isCreative() || form==null){localCharge=null;return null;}
+            int tick=state.swordTicks();
+            if(tick>=0){
+                if(localCharge!=form || lastChargeTick<0 || tick<lastChargeTick)
+                    localStarted=Math.floor(time)-tick;
+                localCharge=form;
+                lastChargeTick=tick;
+                // Packets confirm when the charge begins. Render every subsequent pose between game ticks.
+                held=Math.max(0,time-localStarted);
+                lastHeldTime=time;
+            } else lastChargeTick=-1;
+        } else {
+            var signal=SwordSignal.of(actor.getId());
+            var pending=latest(actor.getId());
+            if(signal!=null && signal.form()==null || signal==null && pending==null)return null;
+            form=signal!=null?signal.form():pending.beam.form();
+            if(signal!=null && signal.started()>=0)held=Math.max(0,time-signal.started());
+        }
+        if(held>=0)return new Casting(form,held,-1,1,null);
+        var last=latest(actor.getId());
+        double mostRecentStart=actor==game.player?localStarted:SwordSignal.lastStart(actor.getId());
+        if(last!=null && last.beam.form()==form && mostRecentStart<=last.beam.releasedAt()) {
+            double age=last.age(game.levelRenderer.getTicks(),partial);
+            if(age<=(form==SwordForm.MORGAN?38:31)) {
+                if(actor==game.player)localCharge=null;
+                return new Casting(form,heldAtRelease(last.beam,actor==game.player),age,1,last.beam);
+            }
+        }
+        if(actor==game.player && localCharge==form) {
+            double fade=1-RitualFrame.smooth((time-lastHeldTime)/6);
+            if(fade>.001)return new Casting(form,Math.max(0,lastHeldTime-localStarted),-1,fade,null);
+            localCharge=null;
+        }
+        return new Casting(form,-1,-1,1,null);
+    }
+    private static Vec3 aim(AbstractClientPlayer actor,Casting s,float partial) {
+        if(s.beam!=null)return s.beam.end();
+        var game=Minecraft.getInstance();
+        if(actor==game.player && game.hitResult!=null && game.hitResult.getType()!=HitResult.Type.MISS)
+            return game.hitResult.getLocation();
+        return actor.getEyePosition(partial).add(actor.getViewVector(partial).scale(s.form.range(s.held)));
+    }
+    private static Vec3 inBasis(Vec3 p,Vec3 side,Vec3 forward) {
+        return side.scale(p.x).add(0,p.y,0).add(forward.scale(p.z));
+    }
+    private static SwordRelic.Pose authored(AbstractClientPlayer actor,Casting s,float partial,boolean eyes) {
+        Vec3 feet=actor.getPosition(partial).add(0,actor.isCrouching()?-.12*actor.getScale():0,0);
+        Vec3 forward=Vec3.directionFromRotation(0,actor.getViewYRot(partial));
+        Vec3 side=forward.cross(UP).scale(actor.getMainArm()==HumanoidArm.RIGHT?1:-1);
+        double units=actor.getScale();
+        Vec3 target=aim(actor,s,partial).subtract(feet).scale(1/units);
+        target=new Vec3(target.dot(side),target.y,target.dot(forward));
+        var frame=s.frame();
+        Vec3 localGrip=SwordStance.bodyGrip(s.form,frame,s.release);
+        if(eyes) {
+            var camera=Minecraft.getInstance().gameRenderer.getMainCamera();
+            Vec3 view=SwordStance.viewGrip(localGrip,s.form,s.release).scale(units);
+            double handed=actor.getMainArm()==HumanoidArm.RIGHT?1:-1;
+            Vec3 offset=camera.getPosition().subtract(feet)
+                    .add(new Vec3(camera.getLeftVector()).scale(-view.x*handed))
+                    .add(new Vec3(camera.getUpVector()).scale(view.y))
+                    .add(new Vec3(camera.getLookVector()).scale(view.z)).scale(1/units);
+            localGrip=new Vec3(offset.dot(side),offset.y,offset.dot(forward));
+        }
+        var pose=SwordStance.pose(frame,localGrip,target,s.release>=0);
+        return new SwordRelic.Pose(feet.add(inBasis(pose.grip(),side,forward).scale(units)),
+                inBasis(pose.axis(),side,forward),inBasis(pose.cross(),side,forward),units);
+    }
+    private static Vec3 modelDirection(Vec3 v,float yaw) {
+        Vec3 r=v.yRot(yaw*Mth.DEG_TO_RAD);
+        return new Vec3(r.x,-r.y,-r.z);
+    }
+    private static SwordRelic.Pose intoModel(SwordRelic.Pose p,AbstractClientPlayer actor,float partial) {
+        float yaw=Mth.rotLerp(partial,actor.yBodyRotO,actor.yBodyRot);
+        Vec3 feet=actor.getPosition(partial).add(0,actor.isCrouching()?-.12*actor.getScale():0,0);
+        double units=.9375*actor.getScale();
+        return new SwordRelic.Pose(modelDirection(p.grip().subtract(feet),yaw).scale(1/units).add(0,1.501,0),
+                modelDirection(p.axis(),yaw),modelDirection(p.cross(),yaw),p.units()/units);
+    }
+    private static Vec3 viewVector(Vec3 delta,Camera cam) {
+        return new Vec3(-delta.dot(new Vec3(cam.getLeftVector())),delta.dot(new Vec3(cam.getUpVector())),
+                -delta.dot(new Vec3(cam.getLookVector())));
+    }
+
+    private record Saved(ModelPart part,PartPose pose,float xScale,float yScale,float zScale,boolean visible) {
+        Saved(ModelPart p) { this(p,p.storePose(),p.xScale,p.yScale,p.zScale,p.visible); }
+        void restore() {
+            part.loadPose(pose);part.xScale=xScale;part.yScale=yScale;part.zScale=zScale;part.visible=visible;
+        }
+    }
+    private static final class Body {
+        final PlayerModel<?> model;
+        final AbstractClientPlayer actor;
+        final Casting state;
+        final float partial;
+        final List<Saved> parts;
+        SwordRelic.Pose sword;
+        Body(PlayerModel<?> model,AbstractClientPlayer actor,Casting state,float partial) {
+            this.model=model;this.actor=actor;this.state=state;this.partial=partial;
+            parts=List.of(model.body,model.jacket,model.head,model.hat,model.rightArm,model.leftArm,model.rightSleeve,
+                    model.leftSleeve,model.rightLeg,model.leftLeg,model.rightPants,model.leftPants).stream().map(Saved::new).toList();
+        }
+    }
+    @SubscribeEvent(priority=EventPriority.LOWEST)
+    public static void beforePlayer(RenderPlayerEvent.Pre e) {
+        if(!(e.getEntity() instanceof AbstractClientPlayer actor))return;
+        if(body!=null){body.parts.forEach(Saved::restore);body=null;}
+        Casting s=casting(actor,e.getPartialTick());
+        if(s!=null)body=new Body(e.getRenderer().getModel(),actor,s,e.getPartialTick());
+    }
+    @SubscribeEvent public static void afterPlayer(RenderPlayerEvent.Post e) {
+        if(body!=null && body.actor==e.getEntity()){body.parts.forEach(Saved::restore);body=null;}
+    }
+    private static Vec3 dominant(AbstractClientPlayer actor) { return new Vec3(actor.getMainArm()==HumanoidArm.RIGHT?-1:1,0,0); }
+
+    public static void poseArms(HumanoidModel<?> model,LivingEntity entity) {
+        if(body==null || body.actor!=entity || body.model!=model)return;
+        var actor=body.actor;
+        float partial=body.partial;
+        Casting s=body.state;
+        var carry=SwordCarry.body(body.model,actor.getMainArm());
+        var cast=intoModel(authored(actor,s,partial,false),actor,partial);
+        double weight=s.weight();
+        body.sword=carry.blend(cast,weight);
+        if(weight<.001)return;
+        if(!actor.isCrouching() && !actor.isPassenger() && !actor.isVisuallySwimming()) {
+            model.body.resetPose();
+        }
+        for(HumanoidArm arm:HumanoidArm.values()){
+            boolean upper=arm==actor.getMainArm(),right=arm==HumanoidArm.RIGHT;
+            if(!upper && s.joined()<.001)continue;
+            ModelPart part=right?model.rightArm:model.leftArm;
+            Vec3 target=SwordArms.hand(body.sword,upper,dominant(actor));
+            if(!upper)target=SwordCarry.wrist(body.model,arm).lerp(target,s.joined());
+            part.resetPose();
+            SwordArms.aim(part,target);
+            (right?body.model.rightSleeve:body.model.leftSleeve).copyFrom(part);
+        }
+    }
+
+    public static boolean heldLayer(LivingEntity entity,ItemStack stack,HumanoidArm hand,PoseStack poses,
+                                    MultiBufferSource buffers,int light) {
+        if(body==null || body.actor!=entity || body.sword==null)return false;
+        var actor=body.actor;var s=body.state;
+        if(hand!=actor.getMainArm())return s.joined()>.001;
+        if(!stack.is(CleaveTime.STAFF.get()))return false;
+        SwordRelic.draw(poses,buffers,SwordRelic.lit(light,s.charge()),s.form,body.sword,s.bladeGlow(),s.held+Math.max(0,s.release));
+        return true;
+    }
+    @SubscribeEvent public static void hand(RenderHandEvent e) {
+        var game=Minecraft.getInstance();
+        if(game.player==null)return;
+        var actor=game.player;
+        Casting s=casting(actor,e.getPartialTick());
+        if(s==null)return;
+        if(e.getHand()!=InteractionHand.MAIN_HAND){if(s.joined()>.001)e.setCanceled(true);return;}
+        if(!e.getItemStack().is(CleaveTime.STAFF.get()))return;
+        e.setCanceled(true);
+        var carry=SwordCarry.eyes(actor.getMainArm(),s.active()?0:e.getSwingProgress(),e.getEquipProgress());
+        var camera=game.gameRenderer.getMainCamera();
+        var world=authored(actor,s,e.getPartialTick(),true);
+        var cast=new SwordRelic.Pose(viewVector(world.grip().subtract(camera.getPosition()),camera),
+                viewVector(world.axis(),camera),viewVector(world.cross(),camera),world.units());
+        var sword=carry.blend(cast,s.weight());
+        var mat=e.getPoseStack();int light=e.getPackedLight();
+        mat.pushPose();
+        float projection=(float)Mth.lerp(s.weight(),1,1/handFovRatio);
+        mat.scale(projection,projection,1);
+        if(s.weight()>.001 && !actor.isInvisible())for(HumanoidArm arm:HumanoidArm.values()) {
+            boolean upper=arm==actor.getMainArm();
+            if(!upper && s.joined()<.001)continue;
+            int side=arm==HumanoidArm.RIGHT?1:-1;
+            Vec3 palm=SwordArms.hand(sword,upper,new Vec3(actor.getMainArm()==HumanoidArm.RIGHT?1:-1,0,0));
+            if(!upper)palm=new Vec3(.40*side,-.52,-.40).lerp(palm,s.joined());
+            int handLight=s.charge()>.01?SwordRelic.lit(light,s.charge()*.82):light;
+            SwordArms.drawViewArm(mat,e.getMultiBufferSource(),handLight,actor,arm,palm);
+        }
+        SwordRelic.draw(mat,e.getMultiBufferSource(),SwordRelic.lit(light,s.charge()),s.form,sword,s.bladeGlow(),s.held+Math.max(0,s.release));
+        mat.popPose();
+    }
+
+    @SubscribeEvent public static void terrain(net.neoforged.neoforge.event.level.ChunkEvent.Load event) {
+        if(event.getLevel()!=level
+                || !(event.getChunk() instanceof net.minecraft.world.level.chunk.LevelChunk chunk))return;
+        int tick=Minecraft.getInstance().levelRenderer.getTicks();
+        bed.invalidate(chunk.getPos());
+        for(var f:flights)
+            if(f.age(tick,1)>=f.beam.form().impactTick)bed.accept(chunk,f.beam,tick);
+    }
+
+    @SubscribeEvent public static void world(RenderLevelStageEvent e) {
+        // Clouds are drawn after particles. Draw the transparent wake after the clouds,
+        // still against world depth, so distant squares cannot punch holes in a nearby arc.
+        if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_WEATHER)return;
+        var game=Minecraft.getInstance();
+        float partial=e.getPartialTick().getGameTimeDeltaPartialTick(false);
+        double time=sync(partial);
+        SwordAtmosphere.begin(level);
+        if(level==null || game.player==null)return;
+        Vec3 camera=e.getCamera().getPosition();
+        boolean first=game.getCameraEntity()==game.player && game.options.getCameraType().isFirstPerson();
+        handFovRatio=game.gameRenderer.getProjectionMatrix(70).m11()/e.getProjectionMatrix().m11();
+        List<SwordSignal> remote=new ArrayList<>();
+        for(var signal:SwordSignal.observers(level.getGameTime()))if(signal.started()>=0)remote.add(signal);
+        Casting local=casting(game.player,partial);
+        boolean localActive=local!=null && local.active() && local.release<0;
+        // Large blasts can finish before the last ring of underground geometry uploads.
+        bed.draw(game,e.getPoseStack().last().pose(),camera,game.levelRenderer.getTicks(),e.getFrustum());
+        if(!localActive && remote.isEmpty() && flights.isEmpty())return;
+        var mesh=new RitualMesh(game.renderBuffers().bufferSource(),e.getPoseStack().last().pose(),Vec3.ZERO,FORWARD,1);
+        if(localActive) field(mesh,game.player,local,first,partial,time,camera,local.form.range(local.held));
+        for(var signal:remote) {
+            double held=time-signal.started();
+            Casting s=new Casting(signal.form(),held,-1,1,null);
+            if(level.getEntity(signal.actor()) instanceof AbstractClientPlayer actor)
+                field(mesh,actor,s,false,partial,time,camera,s.form.range(s.held));
+            else {
+                Vec3 forward=Vec3.directionFromRotation(0,signal.yaw());
+                Vec3 guard=signal.feet().add(forward.scale(.2)).add(0,2.06,0).subtract(camera);
+                SwordLight.held(mesh,s.form,signal.feet().subtract(camera),guard,UP,forward,held,-1,time,s.form.range(s.held),1,1);
+            }
+        }
+        for(Playback flight:flights) {
+            SwordBeam beam=flight.beam;
+            var source=level.getEntity(beam.casterId());
+            AbstractClientPlayer actor=source instanceof AbstractClientPlayer p?p:null;
+            boolean view=first && actor==game.player;
+            // A release can arrive before this client's partial tick reaches the server stamp.
+            // Keep the charged blade on screen during that interval.
+            double r=flight.age(game.levelRenderer.getTicks(),partial),age=SwordForm.energyBeat(r-beam.form().impactTick);
+            double strokeTime=beam.releasedAt()+r;
+            if(r==0 && localActive && actor==game.player)continue;
+            double reach=beam.origin().distanceTo(beam.end());
+            if(Double.isNaN(flight.chargedFor))flight.chargedFor=heldAtRelease(beam,actor==game.player);
+            Casting cut=new Casting(beam.form(),flight.chargedFor,r,1,beam);
+            double strike=r-beam.form().impactTick;
+            if(strike>=-.55 && strike<15)
+                SwordPressure.downstroke(mesh,beam.origin().add(0,-1.62,0).subtract(camera),
+                        beam.end().subtract(beam.origin()),strike,cut.dark());
+            if(strike>=-2.8 && strike<9) {
+                Vec3 tip=flight.tip;
+                if(tip==null){
+                    var impact=new Casting(beam.form(),flight.chargedFor,beam.form().impactTick,1,beam);
+                    tip=actor==null?beam.origin():authored(actor,impact,partial,view).tip();
+                    if(strike>=0)flight.tip=tip;
+                }
+                Vec3 aim=beam.end().subtract(beam.origin()).normalize();
+                Vec3 contact=tip.add(aim.scale(view?2.8:.26));
+                if(contact.subtract(beam.end()).dot(aim)>0)contact=beam.end();
+                // A low frame rate can step over the first white exposure. Present it once while the strike is fresh.
+                double exposure=!flight.contactShown && strike>=0 && strike<2.5?Math.min(.32,strike):strike;
+                Vec3 upCut=UP;
+                if(actor!=null) {
+                    var raised=new Casting(beam.form(),flight.chargedFor,beam.form().impactTick-2.7,1,beam);
+                    var lifted=authored(actor,raised,partial,view);
+                    upCut=lifted.grip().add(lifted.axis().scale(5.)).subtract(contact).normalize();
+                }
+                Vec3 caster=!view && actor!=null && game.getCameraEntity()==actor
+                        ?actor.getPosition(partial).add(0,1.14*actor.getScale(),0).subtract(camera):null;
+                SwordAtmosphere.stroke(contact.subtract(camera),upCut,caster,exposure,cut.dark(),view);
+                if(strike>=0)flight.contactShown=true;
+            }
+            if(age<1.65) {
+                if(actor!=null)field(mesh,actor,cut,view,partial,strokeTime,camera,reach);
+                else {
+                    Vec3 dir=beam.end().subtract(beam.origin()).normalize();
+                    Vec3 f=new Vec3(dir.x,0,dir.z).normalize();
+                    if(f.lengthSqr()<.001)f=FORWARD;
+                    var pose=SwordStance.pose(cut.frame(),SwordStance.bodyGrip(cut.form,cut.frame(),cut.release),new Vec3(0,dir.y*reach+1.62,Math.hypot(dir.x,dir.z)*reach),true);
+                    Vec3 axis=inBasis(pose.axis(),f.cross(UP),f),edge=inBasis(pose.cross(),f.cross(UP),f);
+                    Vec3 feet=beam.origin().add(0,-1.62,0).subtract(camera);
+                    SwordLight.held(mesh,cut.form,feet,feet.add(inBasis(pose.grip(),f.cross(UP),f)).add(axis.scale(.20)),
+                            axis,edge,cut.held,cut.release,strokeTime,reach,1,1);
+                }
+            }
+            if(beam.form()==SwordForm.MORGAN)SwordLight.distant(mesh,beam.origin().subtract(camera),age);
+            if(age<0)continue;
+            if(flight.discharge==null) {
+                if(flight.tip==null) {
+                    var impact=new Casting(beam.form(),beam.form().chargeTicks,beam.form().impactTick,1,beam);
+                    flight.tip=actor==null?beam.origin():authored(actor,impact,partial,view).tip();
+                }
+                flight.discharge=new SwordDischarge(level,actor!=null?actor:game.player,beam,flight.tip);
+            }
+            Vec3 liveTip=actor!=null && age<3 ? authored(actor,cut,partial,view).tip() : null;
+            flight.discharge.draw(mesh,camera,age,liveTip);
+            if(age>=1.65 && r-beam.form().impactTick<18)
+                SwordPressure.charge(mesh,beam.origin().subtract(camera).add(0,-1.62,0),beam.form(),
+                        flight.chargedFor,r,1);
+        }
+        mesh.finish();
+        SwordWake.finish();
+    }
+    private static Playback eyeStroke() {
+        var game=Minecraft.getInstance();
+        if(game.level!=level || game.player==null || game.getCameraEntity()!=game.player
+                || !game.options.getCameraType().isFirstPerson())return null;
+        return latest(game.player.getId());
+    }
+    @SubscribeEvent public static void landingTremor(ViewportEvent.ComputeCameraAngles event) {
+        var game=Minecraft.getInstance();
+        float partial=(float)event.getPartialTick();
+        sync(partial);
+        if(flights.isEmpty() || event.getCamera().getEntity()==null)return;
+        double preference=game.options.damageTiltStrength().get();
+        if(preference<=0)return;
+        Vec3 eye=event.getCamera().getEntity().getEyePosition(partial);
+        Vec3 motion=Vec3.ZERO;
+        for(var f:flights) {
+            Vec3 a=SwordTremor.angles(f.beam,f.age(game.levelRenderer.getTicks(),partial),eye,event.getYaw());
+            if(a!=Vec3.ZERO)motion=motion.add(a);
+        }
+        if(motion==Vec3.ZERO)return;
+        motion=SwordTremor.limit(motion,preference);
+        event.setPitch(event.getPitch()+(float)motion.x);
+        event.setYaw(event.getYaw()+(float)motion.y);
+        event.setRoll(event.getRoll()+(float)motion.z);
+    }
+    @SubscribeEvent public static void recoil(ViewportEvent.ComputeCameraAngles event) {
+        var flight=eyeStroke();
+        if(flight==null)return;
+        var game=Minecraft.getInstance();
+        var beam=flight.beam;
+        double t=flight.age(game.levelRenderer.getTicks(),event.getPartialTick())-beam.form().impactTick;
+        if(t< -5 || t>9)return;
+        double scale=game.options.damageTiltStrength().get()*(beam.form()==SwordForm.MORGAN?1.19:1.);
+        double brace=RitualFrame.smooth((t+5)/3.)*(1-RitualFrame.smooth((t+2.0)/2.));
+        double fall=RitualFrame.smooth((t+1.65)/2.45)*(1-RitualFrame.smooth((t-.85)/2.55));
+        double spring=RitualFrame.smooth((t-1.65)/2.0)*(1-RitualFrame.smooth((t-3.65)/5.35));
+        float handed=game.player.getMainArm()==HumanoidArm.RIGHT?1f:-1f;
+        event.setPitch(event.getPitch()+(float)((-2.5*brace+6.7*fall-1.8*spring)*scale));
+        event.setRoll(event.getRoll()+handed*(float)((1.14*brace-2.0*fall+.55*spring)*scale));
+    }
+    @SubscribeEvent public static void lens(ViewportEvent.ComputeFov event) {
+        if(!event.usedConfiguredFov())return;
+        var flight=eyeStroke();
+        if(flight==null)return;
+        var game=Minecraft.getInstance();
+        double t=flight.age(game.levelRenderer.getTicks(),event.getPartialTick())-flight.beam.form().impactTick;
+        if(t< -5 || t>8)return;
+        double brace=RitualFrame.smooth((t+5)/3.)*(1-RitualFrame.smooth((t+1.6)/1.8));
+        double kick=RitualFrame.smooth((t+.85)/1.65)*(1-RitualFrame.smooth((t-.82)/7.1));
+        double scale=game.options.fovEffectScale().get()*(flight.beam.form()==SwordForm.MORGAN?1.16:1.);
+        event.setFOV(event.getFOV()*(1+(-.046*brace+.105*kick)*scale));
+    }
+    private static void field(RitualMesh m,AbstractClientPlayer actor,Casting s,boolean eyes,float partial,
+                              double time,Vec3 camera,double reach) {
+        var pose=authored(actor,s,partial,eyes);
+        Vec3 guard=pose.grip().add(pose.axis().scale(.20*pose.units())).subtract(camera);
+        if(s.beam!=null)reach=guard.distanceTo(s.beam.end().subtract(camera));
+        SwordLight.held(m,s.form,actor.getPosition(partial).subtract(camera),guard,pose.axis(),pose.cross(),
+                s.held,s.release,time,reach,s.visible,pose.units());
+        if(s.release>0 && s.release<s.form.impactTick+4)
+            sweep(m,actor,s,eyes,partial,camera,reach);
+        if(!s.dark() && s.beam!=null) {
+            double contact=s.release-s.form.impactTick;
+            double heat=RitualFrame.smooth((contact+2.2)/1.8)*(1-RitualFrame.smooth((contact-.4)/3.1));
+            if(heat>.005) {
+                Vec3 tip=pose.tip().subtract(camera);
+                m.shaft(guard,tip,.045,.105,0xffffd0,(int)(203*heat),(int)(249*heat));
+                Vec3 direction=s.beam.end().subtract(pose.tip());
+                Vec3 front=tip.add(direction.normalize().scale(Math.min(direction.length(),.15+2.4*heat)));
+                Vec3 lip=tip.lerp(front,.62).add(0,.36*heat,0);
+                m.shaft(tip,lip,.07,.22,0xffd155,(int)(248*heat),(int)(239*heat));
+                m.shaft(lip,front,.21,.026,0xffffcf,(int)(250*heat),0);
+                m.spark(lip,eyes?.29:.53,0xffd267,(int)(187*heat));
+            }
+        }
+    }
+
+    // The wake is made from the actual orientations the blade has already crossed.
+    // Texture time is measured from the moving edge, so the airborne paint dies behind it.
+    private static void sweep(RitualMesh mesh, AbstractClientPlayer actor, Casting cast, boolean eyes,
+                              float partial, Vec3 camera, double reach) {
+        double now = cast.release;
+        double load = RitualFrame.smooth((now-cast.form.impactTick+4.8)/3.8);
+        double persistence = (cast.dark() ? 1.94 : 1.72) + 1.30*load;
+        double first = Math.max(.35, now - persistence);
+        double last = Math.min(now, cast.form.impactTick);
+        if (last <= first) return;
+
+        Vec3[] previous = null;
+        double previousLag = 0;
+        int poses = 7, bands = 6;
+        for (int j = 0; j <= poses; j++) {
+            double sample = first + (last - first) * j / poses;
+            double lag = (now - sample) / persistence;
+            var history = new Casting(cast.form, cast.held, sample, cast.visible, cast.beam);
+            var blade = authored(actor, history, partial, eyes);
+            Vec3 guard = blade.grip().subtract(camera).add(blade.axis().scale(.20 * blade.units()));
+            double metal = (SwordRelic.Pose.bladeLengthAt(12) - .20) * blade.units();
+            double length = SwordLight.litLength(cast.form, cast.held, sample, metal, reach);
+            double tip = Math.min(length, metal);
+            Vec3[] row = new Vec3[bands + 1];
+            for (int k = 0; k <= bands; k++) {
+                double u = k / (double) bands;
+                double radial = tip + (length - tip) * (u * (.58 + .42 * u));
+                row[k] = guard.add(blade.axis().scale(radial));
+                if (previous != null && k > 0) {
+                    double winding = RitualFrame.smooth((sample - .35) / 2.1) * cast.visible;
+                    boolean painted = SwordWake.slash(mesh.transform(), previous[k-1], previous[k],
+                            row[k], row[k-1], (k-1) / (double) bands, u, previousLag, lag,
+                            now / cast.form.impactTick, cast.dark(), SwordLight.alpha(249 * winding));
+                    if (!painted && k == bands && lag < .45)
+                        mesh.shaft(previous[k], row[k], .08, .14, cast.dark() ? 0xffb9e8 : 0xffefac,
+                                SwordLight.alpha(130 * winding), SwordLight.alpha(172 * winding));
+                }
+            }
+            previous = row;
+            previousLag = lag;
+        }
+    }
+}

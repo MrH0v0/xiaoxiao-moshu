@@ -1,0 +1,9 @@
+{
+  "vertex":"cleavetime:rho_aias_light","fragment":"cleavetime:rho_aias_light","samplers":[{"name":"WorldDepth"}],
+  "uniforms":[
+    {"name":"ClipToWorld","type":"matrix4x4","count":16,"values":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
+    {"name":"Lamp","type":"float","count":3,"values":[0,0,0]},
+    {"name":"Facing","type":"float","count":3,"values":[0,0,-1]},
+    {"name":"Energy","type":"float","count":2,"values":[0,0]}
+  ]
+}

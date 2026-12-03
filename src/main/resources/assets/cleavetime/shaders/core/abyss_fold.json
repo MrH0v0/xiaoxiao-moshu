@@ -1,0 +1,15 @@
+{
+  "vertex": "cleavetime:abyss_fold",
+  "fragment": "cleavetime:abyss_fold",
+  "samplers": [{"name":"Sampler0"},{"name":"Sampler1"}],
+  "uniforms": [
+    {"name":"WorldToClip","type":"matrix4x4","count":16,"values":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
+    {"name":"ClipToWorld","type":"matrix4x4","count":16,"values":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
+    {"name":"Lanes","type":"float","count":192,"values":[0]},
+    {"name":"Travel","type":"float","count":16,"values":[0]},
+    {"name":"LaneCount","type":"int","count":1,"values":[0]},
+    {"name":"Clock","type":"float","count":1,"values":[0]},
+    {"name":"Bend","type":"float","count":1,"values":[1]},
+    {"name":"Pixel","type":"float","count":2,"values":[0,0]}
+  ]
+}

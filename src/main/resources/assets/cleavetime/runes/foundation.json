@@ -1,0 +1,297 @@
+{
+  "version": "1.1.1",
+  "primitives": [
+    {
+      "id": "pin",
+      "name": "定钉",
+      "meaning": "钉住一个参照。",
+      "invariant": "一经取定，本次引用始终指向同一点或同一刻。",
+      "origin": "方界展开后，四角远离杖指的方块，中心仍钉在原处，故取钉形。",
+      "words": [
+        "ANCHOR",
+        "AIM_BLOCK",
+        "TARGET"
+      ]
+    },
+    {
+      "id": "bound",
+      "name": "界角",
+      "meaning": "用一对角划出内外。",
+      "invariant": "相对的两角界定同一空间，角内与角外可分别判断。",
+      "origin": "方界尺从中心伸向山谷四角，两处相对的转角已能指出哪一侧在界内。",
+      "words": [
+        "BOUND",
+        "CUBE"
+      ]
+    },
+    {
+      "id": "flow",
+      "name": "径脉",
+      "meaning": "沿同一条径传递先后。",
+      "invariant": "相邻位置沿同一径相接，读向决定先后。",
+      "origin": "持杖描线时，后一笔接在前一笔末端，留下一条可循的径。",
+      "words": [
+        "TRACE",
+        "PATH",
+        "BEFORE"
+      ]
+    },
+    {
+      "id": "tally",
+      "name": "量齿",
+      "meaning": "逐单位计量。",
+      "invariant": "等距的齿表明此处要计量。计多少、以什么为单位，由接入的数值与单位给定。",
+      "origin": "契文数码通过添齿计数。量域时有一格一格的边长，候满时有一秒一秒的守持，都可逐单位计量。",
+      "words": [
+        "SECTION",
+        "SECOND",
+        "D1",
+        "D2"
+      ]
+    },
+    {
+      "id": "gate",
+      "name": "闩口",
+      "meaning": "凭条件把住通路。",
+      "invariant": "条件满足才准通过，获准与执行分属两步。",
+      "origin": "第八叶扣紧后，天冠仍等释手才开，故取能把住出口的闩形。",
+      "words": [
+        "HOLD",
+        "READY",
+        "THEN",
+        "RELEASE"
+      ]
+    },
+    {
+      "id": "reverse",
+      "name": "返钩",
+      "meaning": "沿原来的径回向。",
+      "invariant": "折回后仍引用同一条轨迹或同一对象的历史。",
+      "origin": "释手时逆刻盘的游标沿原有刻度倒扫，故以回钩标出方向改变处。",
+      "words": [
+        "BEFORE",
+        "RESTORE"
+      ]
+    },
+    {
+      "id": "part",
+      "name": "断楔",
+      "meaning": "使相连的两端分开。",
+      "invariant": "断开发生在母形承载的连接上。",
+      "origin": "断契时锁叶解开，循迹切割时切线两侧分离，两种现象都可用彼此分开的两端表示。",
+      "words": [
+        "BREAK",
+        "CANCEL",
+        "CUT"
+      ]
+    }
+  ],
+  "runes": [
+    {
+      "id": "anchor",
+      "name": "立锚",
+      "meaning": "固定本次施法的空间原点。",
+      "parts": [
+        "bound",
+        "pin"
+      ],
+      "words": [
+        "ANCHOR",
+        "AIM_BLOCK",
+        "BEGIN"
+      ],
+      "inputs": {
+        "point": "point"
+      },
+      "outputs": {
+        "origin": "origin"
+      },
+      "derivation": "母形界角指定空间，内印定钉把输入位置钉作原点。方界取起手时杖指的第一个方块，施法者移步或转向后仍从该处量起。"
+    },
+    {
+      "id": "domain",
+      "name": "量域",
+      "meaning": "从原点量出立方体的边界。",
+      "parts": [
+        "bound",
+        "tally"
+      ],
+      "words": [
+        "BOUND",
+        "CUBE",
+        "SECTION"
+      ],
+      "inputs": {
+        "origin": "origin",
+        "side": "length"
+      },
+      "outputs": {
+        "region": "region"
+      },
+      "derivation": "母形界角规定内外，内印量齿按传入边长量出三条等长边，以原点为中心围成立方域。"
+    },
+    {
+      "id": "ready",
+      "name": "候满",
+      "meaning": "守持满指定时长，取得释手许可。",
+      "parts": [
+        "gate",
+        "tally"
+      ],
+      "words": [
+        "HOLD",
+        "SECOND",
+        "THEN",
+        "READY"
+      ],
+      "inputs": {
+        "held": "hold",
+        "span": "duration"
+      },
+      "outputs": {
+        "allow": "permit"
+      },
+      "derivation": "母形闩口守住许可，内印量齿累计连续守持的时长。达到门槛时只交出许可，继续按住便继续等待。"
+    },
+    {
+      "id": "release",
+      "name": "释闩",
+      "meaning": "记下获准后的松手瞬间。",
+      "parts": [
+        "gate",
+        "pin"
+      ],
+      "words": [
+        "READY",
+        "AND",
+        "RELEASE"
+      ],
+      "inputs": {
+        "allow": "permit",
+        "edge": "release_edge"
+      },
+      "outputs": {
+        "at": "release_instant"
+      },
+      "derivation": "母形闩口要求同时有许可和主动松手事件，内印定钉钉住这次松手的瞬间，供后续成符引用。"
+    },
+    {
+      "id": "past",
+      "name": "逆取",
+      "meaning": "从松手的一刻向过去取时。",
+      "parts": [
+        "flow",
+        "reverse",
+        "tally"
+      ],
+      "words": [
+        "TARGET",
+        "RELEASE",
+        "BEFORE",
+        "SECOND"
+      ],
+      "inputs": {
+        "at": "release_instant",
+        "delta": "duration"
+      },
+      "outputs": {
+        "then": "instant"
+      },
+      "derivation": "母形径脉承载时间先后，内印返钩令读向转往过去，脚注量齿规定走多远。从实际松手时刻倒数给定时长，得到目标时刻。"
+    },
+    {
+      "id": "restore",
+      "name": "还相",
+      "meaning": "在释手时将域内恢复到选定时刻的状态。",
+      "parts": [
+        "bound",
+        "reverse",
+        "gate"
+      ],
+      "words": [
+        "BOUND",
+        "TARGET",
+        "READY",
+        "AND",
+        "RELEASE",
+        "THEN",
+        "RESTORE"
+      ],
+      "inputs": {
+        "region": "region",
+        "then": "instant",
+        "at": "release_instant"
+      },
+      "outputs": {
+        "result": "world_change"
+      },
+      "derivation": "母形界角圈定受影响的区域，内印返钩取回该区域在目标时刻的状态，脚注闩口将写回动作扣在获准的松手瞬间。"
+    },
+    {
+      "id": "cancel",
+      "name": "解契",
+      "meaning": "中断本次施法，散阵。",
+      "parts": [
+        "gate",
+        "part"
+      ],
+      "words": [
+        "BREAK",
+        "THEN",
+        "CANCEL"
+      ],
+      "inputs": {
+        "edge": "break_edge"
+      },
+      "outputs": {
+        "result": "no_change"
+      },
+      "derivation": "母形闩口把住本次施法的执行通路，内印断楔在断契事件到来时截断这条通路。提前释手或主动、受力打断均散阵，世界保留原状。"
+    },
+    {
+      "id": "trace",
+      "name": "留迹",
+      "meaning": "依落笔次序留下可循的轨迹。",
+      "parts": [
+        "flow",
+        "pin"
+      ],
+      "words": [
+        "TRACE",
+        "PATH"
+      ],
+      "inputs": {
+        "origin": "origin",
+        "samples": "stroke_stream"
+      },
+      "outputs": {
+        "path": "directed_path",
+        "allow": "permit"
+      },
+      "derivation": "母形径脉按采样先后把各笔连成有向轨迹，内印定钉将笔迹系在同一原点。有迹可循时交出路径及释手许可。"
+    },
+    {
+      "id": "cleave",
+      "name": "循斩",
+      "meaning": "在给定距离内沿迹切开。",
+      "parts": [
+        "flow",
+        "part"
+      ],
+      "words": [
+        "PATH",
+        "THEN",
+        "CUT"
+      ],
+      "inputs": {
+        "path": "directed_path",
+        "at": "release_instant",
+        "reach": "length"
+      },
+      "outputs": {
+        "result": "world_change"
+      },
+      "derivation": "母形径脉把切割送往笔迹依次经过的位置，内印断楔使这些位置上的目标沿切线分开。到获准的松手瞬间执行，作用距离由输入给定。"
+    }
+  ]
+}

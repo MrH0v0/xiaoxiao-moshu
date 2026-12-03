@@ -1,0 +1,477 @@
+{
+  "version": "1.1.1",
+  "spells": [
+    {
+      "id": "rewind",
+      "name": "局域回溯",
+      "summary": "起手立界，守持就绪后可继续持杖，松手时取刻，爆鸣后复原。",
+      "bindings": {
+        "aimed_block": {
+          "type": "point",
+          "label": "起手时杖指的方块",
+          "source": "A1",
+          "evidence": [
+            "covenant",
+            "center",
+            "aim",
+            "aim_test"
+          ]
+        },
+        "side": {
+          "type": "length",
+          "label": "立方体每边长度",
+          "source": "A2",
+          "value": 10,
+          "unit": "section",
+          "blocksPerSection": 16,
+          "evidence": [
+            "covenant",
+            "system"
+          ]
+        },
+        "held": {
+          "type": "hold",
+          "label": "持续持杖",
+          "source": "B",
+          "evidence": [
+            "covenant",
+            "ready_gate"
+          ]
+        },
+        "span": {
+          "type": "duration",
+          "label": "就绪所需时长",
+          "source": "B",
+          "value": 8,
+          "unit": "second",
+          "evidence": [
+            "covenant",
+            "system",
+            "ready_gate"
+          ]
+        },
+        "edge": {
+          "type": "release_edge",
+          "label": "主动松手",
+          "source": "D1",
+          "evidence": [
+            "covenant",
+            "release_gate"
+          ]
+        },
+        "delta": {
+          "type": "duration",
+          "label": "取刻时距",
+          "source": "C",
+          "value": 20,
+          "unit": "second",
+          "evidence": [
+            "covenant",
+            "release_test"
+          ]
+        },
+        "broken": {
+          "type": "break_edge",
+          "label": "提前松手或施法中断",
+          "source": "D2",
+          "evidence": [
+            "covenant",
+            "cancel_test"
+          ]
+        }
+      },
+      "nodes": [
+        {
+          "id": "base",
+          "rune": "anchor",
+          "inputs": {
+            "point": "$aimed_block"
+          },
+          "clauses": [
+            "A1"
+          ],
+          "basis": "inscription",
+          "note": "固定起手时射线命中的第一个方块。",
+          "evidence": [
+            "covenant",
+            "center",
+            "aim",
+            "aim_test"
+          ]
+        },
+        {
+          "id": "box",
+          "rune": "domain",
+          "inputs": {
+            "origin": "base.origin",
+            "side": "$side"
+          },
+          "clauses": [
+            "A2"
+          ],
+          "basis": "inscription",
+          "note": "以锚点为中心划定每边 160 格的立方体。",
+          "evidence": [
+            "covenant",
+            "system"
+          ]
+        },
+        {
+          "id": "wait",
+          "rune": "ready",
+          "inputs": {
+            "held": "$held",
+            "span": "$span"
+          },
+          "clauses": [
+            "B"
+          ],
+          "basis": "inscription",
+          "note": "八秒后就绪，继续按住可等待。",
+          "evidence": [
+            "covenant",
+            "ready_gate"
+          ]
+        },
+        {
+          "id": "lift",
+          "rune": "release",
+          "inputs": {
+            "allow": "wait.allow",
+            "edge": "$edge"
+          },
+          "clauses": [
+            "D1"
+          ],
+          "basis": "inscription",
+          "note": "就绪后真正松手才确定参照时刻。",
+          "evidence": [
+            "covenant",
+            "release_gate"
+          ]
+        },
+        {
+          "id": "target",
+          "rune": "past",
+          "inputs": {
+            "at": "lift.at",
+            "delta": "$delta"
+          },
+          "clauses": [
+            "C"
+          ],
+          "basis": "inscription",
+          "note": "从实际松手向前数二十秒。",
+          "evidence": [
+            "covenant",
+            "release_test"
+          ]
+        },
+        {
+          "id": "rewind",
+          "rune": "restore",
+          "inputs": {
+            "region": "box.region",
+            "then": "target.then",
+            "at": "lift.at"
+          },
+          "clauses": [
+            "C",
+            "D1"
+          ],
+          "basis": "inscription",
+          "note": "在爆鸣后将方界内可复原的状态还原到松手时锁定的目标时刻。",
+          "evidence": [
+            "covenant",
+            "restore",
+            "release_test"
+          ]
+        },
+        {
+          "id": "abort",
+          "rune": "cancel",
+          "inputs": {
+            "edge": "$broken"
+          },
+          "clauses": [
+            "D2"
+          ],
+          "basis": "inscription",
+          "note": "提前松手、主动或外力打断皆散阵。已就绪时被打断同样散阵。",
+          "evidence": [
+            "covenant",
+            "cancel_test"
+          ]
+        }
+      ],
+      "outcomes": {
+        "success": "rewind.result",
+        "cancelled": "abort.result"
+      },
+      "evidence": [
+        {
+          "file": "concepts/sky-hourglass/covenant/script.json",
+          "anchor": "\"A1\": [\"ANCHOR\"",
+          "note": "原契文的六句及逐句释义。",
+          "id": "covenant",
+          "kind": "inscription"
+        },
+        {
+          "file": "concepts/sky-hourglass/covenant/SYSTEM.md",
+          "anchor": "四阵六句",
+          "note": "空间单位、就绪等待及两扇结局。",
+          "id": "system",
+          "kind": "inscription"
+        },
+        {
+          "file": "src/main/java/dev/cleavetime/net/SpellNet.java",
+          "anchor": "LocalTime.restore(player, release.targetBlock, pending.point,",
+          "note": "服务端按松手时锁定的阵心和时刻复原，并取样本次真正改写的方块坐标供回刻显形。",
+          "id": "restore",
+          "kind": "implementation"
+        },
+        {
+          "file": "src/main/java/dev/cleavetime/net/SpellControlTests.java",
+          "anchor": "manualReleaseUsesTwentySecondsBeforeRelease",
+          "note": "实际松手前二十秒的测试。",
+          "id": "release_test",
+          "kind": "test"
+        },
+        {
+          "file": "src/main/java/dev/cleavetime/net/SpellControlTests.java",
+          "anchor": "earlyReleaseSlotChangeAndExplicitInterruptOnlyDisperse",
+          "note": "提前松手、换槽与打断的测试。",
+          "id": "cancel_test",
+          "kind": "test"
+        },
+        {
+          "id": "center",
+          "kind": "implementation",
+          "file": "src/main/java/dev/cleavetime/net/SpellNet.java",
+          "anchor": "control.center = target.block()",
+          "note": "服务端仅在起手时写入已命中的方块，用作整个术域的整数坐标。"
+        },
+        {
+          "id": "aim",
+          "kind": "implementation",
+          "file": "src/main/java/dev/cleavetime/net/RewindTarget.java",
+          "anchor": "BlockGetter.traverseBlocks(eye, end",
+          "note": "沿服务端视线依次检查已加载方块的可选轮廓，最远一百格。"
+        },
+        {
+          "id": "aim_test",
+          "kind": "test",
+          "file": "src/main/java/dev/cleavetime/net/SpellControlTests.java",
+          "anchor": "rewindUsesFirstOutlineWithinIndependentReach",
+          "note": "侧面与顶面命中同一格。射线穿过半砖的空处可选中后方方块，射空或超出射程时无法立锚。"
+        },
+        {
+          "id": "ready_gate",
+          "kind": "implementation",
+          "file": "src/main/java/dev/cleavetime/net/SpellNet.java",
+          "anchor": "++control.ticks >= CAST_TICKS",
+          "note": "施法计时达到门槛后进入就绪。"
+        },
+        {
+          "id": "release_gate",
+          "kind": "implementation",
+          "file": "src/main/java/dev/cleavetime/net/SpellNet.java",
+          "anchor": "if (control.phase != Phase.READY)",
+          "note": "松手时服务端检查就绪状态。"
+        }
+      ]
+    },
+    {
+      "id": "cleave",
+      "name": "相位切割",
+      "summary": "松手后沿各段笔迹在原位削开方块。命中的生物立即死亡，外形按实际刀面分开。",
+      "bindings": {
+        "eye": {
+          "type": "point",
+          "label": "施法眼位",
+          "source": "现行服务端校验",
+          "evidence": [
+            "cast",
+            "stroke_gate"
+          ]
+        },
+        "samples": {
+          "type": "stroke_stream",
+          "label": "有序笔迹样本",
+          "source": "E。现行 stroke.rays",
+          "evidence": [
+            "covenant",
+            "sample_order",
+            "path_test"
+          ]
+        },
+        "edge": {
+          "type": "release_edge",
+          "label": "绘制结束时松手",
+          "source": "现行输入控制",
+          "evidence": [
+            "mouse_release"
+          ]
+        },
+        "reach": {
+          "type": "length",
+          "label": "切割射程",
+          "source": "现行配置",
+          "config": "cleaveRangeBlocks",
+          "unit": "block",
+          "evidence": [
+            "config"
+          ]
+        }
+      },
+      "nodes": [
+        {
+          "id": "base",
+          "rune": "anchor",
+          "inputs": {
+            "point": "$eye"
+          },
+          "clauses": [],
+          "basis": "design",
+          "note": "E 未指定原点，以施法眼位解释描画射线。",
+          "evidence": [
+            "cast",
+            "stroke_gate"
+          ]
+        },
+        {
+          "id": "stroke",
+          "rune": "trace",
+          "inputs": {
+            "origin": "base.origin",
+            "samples": "$samples"
+          },
+          "clauses": [
+            "E"
+          ],
+          "basis": "design",
+          "note": "E 明示描画轨迹。此处补入有效性许可，按采样顺序保留各段和拐折。",
+          "evidence": [
+            "covenant",
+            "sample_order",
+            "stroke_gate",
+            "path_test"
+          ]
+        },
+        {
+          "id": "lift",
+          "rune": "release",
+          "inputs": {
+            "allow": "stroke.allow",
+            "edge": "$edge"
+          },
+          "clauses": [],
+          "basis": "design",
+          "note": "把现行松手提交动作表达为需要有效笔迹的触发条件。",
+          "evidence": [
+            "mouse_release",
+            "stroke_gate"
+          ]
+        },
+        {
+          "id": "cut",
+          "rune": "cleave",
+          "inputs": {
+            "path": "stroke.path",
+            "at": "lift.at",
+            "reach": "$reach"
+          },
+          "clauses": [
+            "E"
+          ],
+          "basis": "inscription",
+          "note": "E 明示沿轨迹切开。松手时机和射程分别来自控制节点与配置绑定。",
+          "evidence": [
+            "covenant",
+            "cast",
+            "path_test",
+            "roof_test",
+            "mob_test",
+            "mob_model",
+            "config"
+          ]
+        }
+      ],
+      "outcomes": {
+        "success": "cut.result"
+      },
+      "evidence": [
+        {
+          "file": "concepts/sky-hourglass/covenant/script.json",
+          "anchor": "\"E\": [\"TRACE\"",
+          "note": "原契文仅给出描画、轨迹和切开。",
+          "id": "covenant",
+          "kind": "inscription"
+        },
+        {
+          "file": "src/main/java/dev/cleavetime/net/SpellNet.java",
+          "anchor": "Cleave.castPath(player.serverLevel(), stroke.eye, stroke.rays, player)",
+          "note": "现行服务端使用眼位和有序射线。",
+          "id": "cast",
+          "kind": "implementation"
+        },
+        {
+          "file": "src/main/java/dev/cleavetime/cleave/CleavePathTests.java",
+          "anchor": "zStrokeCutsItsThreeLegsAndLeavesItsChordIntact",
+          "note": "Z 字连笔沿三段切开，保留首尾之间的弦线。",
+          "id": "path_test",
+          "kind": "test"
+        },
+        {
+          "file": "src/main/java/dev/cleavetime/CleaveConfig.java",
+          "anchor": "cleaveRangeBlocks",
+          "note": "射程由现行配置决定。",
+          "id": "config",
+          "kind": "implementation"
+        },
+        {
+          "id": "roof_test",
+          "kind": "test",
+          "file": "src/main/java/dev/cleavetime/cleave/CleaveTests.java",
+          "anchor": "diagonalCutOnlyRemovesCrossedPartsOfBothRoofs",
+          "note": "两处屋顶分别在原位切开，只移除刀带内的方块。"
+        },
+        {
+          "id": "mob_test",
+          "kind": "test",
+          "file": "src/main/java/dev/cleavetime/cleave/MobCutTests.java",
+          "anchor": "crossedPlanesKillOnceAndRewindEquipmentAndLoot",
+          "note": "数条刀面通过同一只生物，死亡只结算一次，回溯时收回掉落并复原装备。"
+        },
+        {
+          "id": "mob_model",
+          "kind": "implementation",
+          "file": "src/main/java/dev/cleavetime/client/MobPieces.java",
+          "anchor": "SlicedModel.cut(capture.finish(), slice.cuts())",
+          "note": "按服务端传回的切面分割原模型和外皮，并为切开的方块封口。"
+        },
+        {
+          "id": "mouse_release",
+          "kind": "implementation",
+          "file": "src/main/java/dev/cleavetime/client/StaffControls.java",
+          "anchor": "boolean mouseReleased(double x, double y, int button)",
+          "note": "客户端处理松手并结束本次描画。"
+        },
+        {
+          "id": "sample_order",
+          "kind": "implementation",
+          "file": "src/main/java/dev/cleavetime/client/SwipePath.java",
+          "anchor": "samples.add(next)",
+          "note": "将新采样追加到笔迹末尾。"
+        },
+        {
+          "id": "stroke_gate",
+          "kind": "implementation",
+          "file": "src/main/java/dev/cleavetime/net/SpellNet.java",
+          "anchor": "stroke.rays.stream().allMatch",
+          "note": "服务端校验眼位、点数和各采样射线。"
+        }
+      ]
+    }
+  ]
+}

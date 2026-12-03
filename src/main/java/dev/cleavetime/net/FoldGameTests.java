@@ -1,0 +1,374 @@
+package dev.cleavetime.net;
+
+import dev.cleavetime.CleaveTime;
+import dev.cleavetime.fold.FoldField;
+import dev.cleavetime.fold.FoldDistance;
+import dev.cleavetime.fold.FoldSpell;
+import dev.cleavetime.net.SpellNet.Action;
+import io.netty.buffer.Unpooled;
+import com.mojang.logging.LogUtils;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+@GameTestHolder("cleavetime")
+@PrefixGameTestTemplate(false)
+public final class FoldGameTests {
+    private static final class Mine implements AutoCloseable {
+        final GameTestHelper test;
+        final ServerPlayer player;
+        final Vec3 feet;
+        final List<Entity> entities = new ArrayList<>();
+        final List<BlockPos> placed = new ArrayList<>();
+
+        Mine(GameTestHelper test, int height) {
+            this(test,height,false);
+        }
+
+        Mine(GameTestHelper test, int height, boolean centerWalkers) {
+            this.test = test;
+            player = test.makeMockServerPlayerInLevel();
+            player.setGameMode(GameType.CREATIVE);
+            player.getInventory().setItem(0,new ItemStack(CleaveTime.STAFF.get()));
+            player.getInventory().selected = 0;
+            BlockPos anchor = test.absolutePos(new BlockPos(3,height,3));
+            if (centerWalkers) {
+                // All three MoveControls must live in the entity-ticking test chunk even at a chunk border.
+                var chunk = new net.minecraft.world.level.ChunkPos(anchor);
+                anchor = new BlockPos(chunk.getMinBlockX()+7,anchor.getY(),chunk.getMinBlockZ()+8);
+            }
+            feet = Vec3.atBottomCenterOf(anchor);
+            player.moveTo(feet.x,feet.y,feet.z,-90,0);
+            for (int x=-6; x<=8; x++) for (int z=-1; z<=1; z++) block(x,-1,z);
+        }
+
+        void block(int x, int y, int z) {
+            BlockPos at = BlockPos.containing(feet).offset(x,y,z);
+            test.getLevel().setBlockAndUpdate(at,Blocks.STONE.defaultBlockState());
+            placed.add(at);
+        }
+
+        <T extends Mob> T mob(EntityType<T> type,double x,double y,double z) {
+            T e = type.create(test.getLevel());
+            e.setNoAi(true);
+            e.setNoGravity(true);
+            e.setPos(feet.add(x,y,z));
+            test.getLevel().addFreshEntity(e);
+            entities.add(e);
+            return e;
+        }
+
+        void act(Action action) { SpellNet.handle(player, action); }
+        FoldField field() {
+            return FoldField.in(test.getLevel()).stream().filter(f->f.owner().equals(player.getUUID())).findFirst().orElse(null);
+        }
+        @Override public void close() {
+            FoldSpell.dispel(player);
+            entities.forEach(Entity::discard);
+            placed.forEach(p -> test.getLevel().removeBlock(p,false));
+            player.discard();
+        }
+    }
+
+    @GameTest(template="arena",batch="cleavetime_fold")
+    public static void foldOneTargetChangesTheRoadForEveryTraveler(GameTestHelper test) {
+        try (var mine=new Mine(test,44)) {
+            var target=mine.mob(EntityType.ZOMBIE,6,0,0);
+            mine.mob(EntityType.ZOMBIE,3,0,4);
+            mine.act(Action.SELECT_FOLD);
+            mine.act(Action.FOLD_PRESS);
+            test.assertTrue(SpellNet.state(mine.player).aiming() && mine.field()==null,"Locking moved space before release");
+            mine.act(Action.FOLD_RELEASE);
+            var field=mine.field();
+            test.assertTrue(field!=null && field.ends().size()==1 && field.retreat()!=null,"Single cast did not isolate the selected path");
+            Vec3 feet = target.position();
+            target.move(MoverType.SELF,new Vec3(-1,0,0));
+            test.assertTrue(target.position().equals(feet),"A selected target slid across the mine floor");
+            target.hurtTime = 6;
+            target.move(MoverType.SELF,new Vec3(-.3,0,0));
+            test.assertTrue(target.position().equals(feet),"A hurt target advanced on the caster");
+            target.move(MoverType.SELF,new Vec3(.3,0,0));
+            test.assertTrue(target.getX()>feet.x+.29,"The fold swallowed outward knockback");
+            var passer=mine.mob(EntityType.PIG,3,0,0);
+            passer.move(MoverType.SELF,new Vec3(-1,0,0));
+            test.assertTrue(Math.abs(passer.getX()-mine.feet.x-2.8)<.005,"Bystander did not share the road");
+            var inside=EntityType.MINECART.create(test.getLevel());
+            var outside=EntityType.MINECART.create(test.getLevel());
+            for (var cart : List.of(inside,outside)) {
+                cart.setPos(mine.feet.add(4,.2,cart==inside ? .8 : 6));
+                cart.setNoGravity(true);
+                cart.setDeltaMovement(-.4,0,0);
+                test.getLevel().addFreshEntity(cart);
+                mine.entities.add(cart);
+                cart.tick();
+            }
+            double ordinary=mine.feet.x+4-outside.getX(), folded=mine.feet.x+4-inside.getX();
+            test.assertTrue(ordinary>.1 && Math.abs(ordinary-5*folded)<.005,"A moving minecart did not share the fivefold distance");
+            mine.player.move(MoverType.SELF,new Vec3(-1,0,0));
+            test.assertTrue(Math.abs(mine.player.getX()-mine.feet.x+5)<.005,"Caster did not traverse five blocks in one ordinary step");
+            mine.player.move(MoverType.SELF,new Vec3(-1,0,0));
+            test.assertTrue(Math.abs(mine.player.getX()-mine.feet.x+6)<.005,"Compression leaked beyond the short lane");
+            var buf=new FriendlyByteBuf(Unpooled.buffer());
+            try {
+                FoldField.CODEC.encode(buf,field);
+                test.assertTrue(field.equals(FoldField.CODEC.decode(buf)),"Visible paths and server paths differ on the wire");
+            } finally { buf.release(); }
+            mine.act(Action.FOLD_PRESS);
+            mine.act(Action.FOLD_RELEASE);
+            test.assertTrue(mine.field()==null,"Tapping an open field recast it instead of closing it");
+            test.succeed();
+        }
+    }
+
+    @GameTest(template="arena",batch="cleavetime_fold")
+    public static void foldedArrowUsesTheSameRayAndTheShortExitKeepsCollision(GameTestHelper test) {
+        try (var mine=new Mine(test,64)) {
+            mine.mob(EntityType.ZOMBIE,7,0,0);
+            mine.act(Action.SELECT_FOLD); mine.act(Action.FOLD_PRESS); mine.act(Action.FOLD_RELEASE);
+            var arrow=EntityType.ARROW.create(test.getLevel());
+            arrow.setNoGravity(true);
+            arrow.setPos(mine.feet.add(4,1,0));
+            arrow.setDeltaMovement(-1,0,0);
+            test.getLevel().addFreshEntity(arrow);
+            mine.entities.add(arrow);
+            arrow.tick(); arrow.tick();
+            test.assertTrue(Math.abs(arrow.getX()-mine.feet.x-3.602)<.005 && Math.abs(arrow.getDeltaMovement().x+.9801)<.005,
+                    "Arrow must fly the longer path without repeatedly damping its stored velocity");
+            mine.block(-3,0,0);
+            mine.block(-3,1,0);
+            mine.player.move(MoverType.SELF,new Vec3(-1,0,0));
+            double moved=mine.feet.x-mine.player.getX();
+            test.assertTrue(moved>1.9 && moved<2.5,"New obstruction was skipped by compressed travel");
+            mine.player.setPos(mine.feet.add(0,0,4));
+            var backArrow=EntityType.ARROW.create(test.getLevel());
+            backArrow.setNoGravity(true); backArrow.setPos(mine.feet.add(-.4,1,0));
+            backArrow.setDeltaMovement(-1,0,0);
+            test.getLevel().addFreshEntity(backArrow); mine.entities.add(backArrow);
+            backArrow.tick();
+            test.assertTrue(Math.abs(backArrow.getX()-(mine.feet.x-2.45))<.06,
+                    "Arrow sweep on short path stopped at relative x=" + (backArrow.getX()-mine.feet.x));
+            test.succeed();
+        }
+    }
+
+    @GameTest(template="arena",batch="cleavetime_fold")
+    public static void automaticFoldSuspendsIncomingFlightAndReleasesIt(GameTestHelper test) {
+        try (var mine=new Mine(test,142,true)) {
+            var level=test.getLevel();
+            var witness=mine.mob(EntityType.PIG,1,0,0);
+            var outside=mine.mob(EntityType.PIG,5,0,0);
+            mine.act(Action.SELECT_FOLD_AUTO); mine.act(Action.FOLD_PRESS); mine.act(Action.FOLD_RELEASE);
+            FoldField field=mine.field();
+            test.assertTrue(field.automatic() && field.targets().isEmpty(),"Unoccupied all-direction field did not open");
+            Vec3 center=field.origin();
+            var arrow=EntityType.ARROW.create(level);
+            var data=arrow.saveWithoutId(new net.minecraft.nbt.CompoundTag());
+            data.putByte("PierceLevel",(byte)2);
+            arrow.load(data);
+            float health=witness.getHealth(), outerHealth=outside.getHealth();
+            var snow=EntityType.SNOWBALL.create(level);
+            var fireball=EntityType.SMALL_FIREBALL.create(level);
+            var trident=EntityType.TRIDENT.create(level);
+            var shots=List.of(arrow,snow,fireball,trident);
+            var from=List.of(new Vec3(9,0,0),new Vec3(0,0,-6),new Vec3(0,6,0),new Vec3(-6,0,0));
+            for (int i=0;i<shots.size();i++) {
+                var shot=shots.get(i);
+                shot.setPos(center.add(from.get(i)));shot.setNoGravity(true);
+                shot.setDeltaMovement(from.get(i).reverse().scale(1.4));
+                level.addFreshEntity(shot);mine.entities.add(shot);
+                level.tickNonPassenger(shot);
+                Vec3 retained=shot.getDeltaMovement();
+                for (int tick=0;tick<7;tick++) level.tickNonPassenger(shot);
+                test.assertTrue(shot.isAlive() && Math.abs(shot.position().distanceTo(center)-3)<.005,
+                        "Fast incoming "+shot.getType()+" crossed the folded space");
+                test.assertTrue(shot.getDeltaMovement().distanceTo(retained)<1e-5 && retained.length()>from.get(i).length(),
+                        "Suspension consumed the projectile's flight velocity");
+            }
+            test.assertTrue(outside.getHealth()<outerHealth && witness.getHealth()==health,
+                    "A piercing shot must hit a nearer creature and still stop before the one inside");
+            mine.act(Action.FOLD_PRESS);mine.act(Action.FOLD_RELEASE);
+            level.tickNonPassenger(arrow);
+            test.assertTrue(witness.getHealth()<health,"Released flight failed to resume its native entity hit");
+            test.succeed();
+        }
+    }
+
+    @GameTest(template="arena",batch="cleavetime_fold")
+    public static void foldFlightRespectsDirectionAndEarlierImpacts(GameTestHelper test) {
+        try (var mine=new Mine(test,159,true)) {
+            var level=test.getLevel();
+            mine.mob(EntityType.ZOMBIE,7,0,0);
+            mine.act(Action.SELECT_FOLD);mine.act(Action.FOLD_PRESS);mine.act(Action.FOLD_RELEASE);
+            Vec3 center=mine.field().origin();
+            var incoming=EntityType.SNOWBALL.create(level);
+            var side=EntityType.SNOWBALL.create(level);
+            var outgoing=EntityType.SNOWBALL.create(level);
+            var blocked=EntityType.SNOWBALL.create(level);
+            var shots=List.of(incoming,side,outgoing,blocked);
+            var from=List.of(new Vec3(5,0,0),new Vec3(0,0,5),new Vec3(1,0,0),new Vec3(6,0,0));
+            var steps=List.of(new Vec3(-3,0,0),new Vec3(0,0,-3),new Vec3(3,0,0),new Vec3(-5,0,0));
+            for (int i=0;i<shots.size();i++) {
+                var shot=shots.get(i);
+                shot.setPos(center.add(from.get(i)));shot.setDeltaMovement(steps.get(i));shot.setNoGravity(true);
+                level.addFreshEntity(shot);mine.entities.add(shot);
+                if (shot==blocked) mine.block(4,0,0);
+                level.tickNonPassenger(shot);
+            }
+            test.assertTrue(incoming.isAlive() && Math.abs(incoming.getX()-center.x-3)<.005,"Single selected lane let a shot through");
+            test.assertTrue(side.isAlive() && Math.abs(side.getZ()-center.z-2)<.005,"Single mode blocked an unrelated direction");
+            test.assertTrue(outgoing.isAlive() && Math.abs(outgoing.getX()-center.x-4)<.005,"Field caught an outgoing shot");
+            test.assertTrue(blocked.isRemoved(),"A terrain impact before the fold was skipped");
+            test.succeed();
+        }
+    }
+
+    @GameTest(template="arena",batch="cleavetime_fold")
+    public static void foldLosesObscuredTargetsAndCancelsInterruptedHolds(GameTestHelper test) {
+        try (var mine=new Mine(test,84)) {
+            mine.mob(EntityType.ZOMBIE,6,0,0);
+            mine.act(Action.SELECT_FOLD); mine.act(Action.FOLD_PRESS);
+            mine.act(Action.CANCEL); mine.act(Action.FOLD_RELEASE);
+            test.assertTrue(mine.field()==null,"Cancelled hold opened a field");
+            mine.act(Action.FOLD_PRESS);
+            mine.block(3,0,0); mine.block(3,1,0);
+            mine.act(Action.FOLD_RELEASE);
+            test.assertTrue(mine.field()==null,"A solid wall inserted after targeting did not prevent release");
+            mine.act(Action.FOLD_PRESS);
+            test.assertTrue(!SpellNet.state(mine.player).aiming(),"Acquired a creature through a wall");
+            mine.act(Action.SELECT_FOLD_AUTO); mine.act(Action.FOLD_PRESS); mine.act(Action.SELECT_CLEAVE);
+            mine.act(Action.FOLD_RELEASE);
+            test.assertTrue(mine.field()==null,"A fold survived switching spells mid-hold");
+            test.succeed();
+        }
+    }
+
+    @GameTest(template="arena",batch="cleavetime_fold",timeoutTicks=145)
+    public static void automaticFoldTracksRearAndHighTargetsAndExpires(GameTestHelper test) {
+        var mine=new Mine(test,104);
+        var far = mine.mob(EntityType.ZOMBIE,7,0,0);
+        var near = mine.mob(EntityType.ZOMBIE,3,0,0);
+        var high = mine.mob(EntityType.SKELETON,-5,2,0);
+        var passive = mine.mob(EntityType.PIG,0,0,4);
+        mine.act(Action.SELECT_FOLD_AUTO); mine.act(Action.FOLD_PRESS); mine.act(Action.FOLD_RELEASE);
+        var first=mine.field();
+        test.assertTrue(first!=null && first.ends().size()==2 && first.ends().stream().anyMatch(p->p.y>first.origin().y+1),
+                "Omnidirectional fold missed rear/elevated threat, included passive mob, or stacked collinear targets");
+        test.assertTrue(first.targets().keySet().containsAll(List.of(far.getId(),near.getId(),high.getId()))
+                && !first.targets().containsKey(passive.getId()), "Sharing one lane must bind both chosen walkers but spare passive mobs");
+        mine.mob(EntityType.SPIDER,0,0,5);
+        test.runAfterDelay(8, () -> test.assertTrue(mine.field()!=null && mine.field().ends().size()==3,"New direction did not open automatically"));
+        test.runAfterDelay(104, () -> {
+            try {
+                test.assertTrue(mine.field()==null, "Field outlived five seconds");
+                test.succeed();
+            } finally { mine.close(); }
+        });
+    }
+
+    @GameTest(template="arena",batch="cleavetime_fold",timeoutTicks=110)
+    public static void singleTargetWalksInPlaceWithAStationaryCaster(GameTestHelper test) {
+        watchFootsteps(test, false);
+    }
+
+    @GameTest(template="arena",batch="cleavetime_fold")
+    public static void movingRoadsStopAndResumeFromTheirOwnStride(GameTestHelper test) {
+        var front = new FoldDistance();
+        var rear = new FoldDistance();
+        front.setStride(40,12);
+        rear.setStride(40,8);
+        front.setStride(48,0);
+        test.assertTrue(front.at(52.5)==1.5f && rear.at(52.5)==1.5625f,
+                "An idle target moved its road or stopped another direction");
+        front.setStride(64,8);
+        test.assertTrue(front.at(64)==1.5f && front.at(68.5)==2.0625f,
+                "Retaking a step reset the moving geometry or lost sub-tick motion");
+        test.succeed();
+    }
+
+    @GameTest(template="arena",batch="cleavetime_fold",timeoutTicks=110)
+    public static void allSelectedTargetsWalkInPlaceWithAStationaryCaster(GameTestHelper test) {
+        watchFootsteps(test, true);
+    }
+
+    private static void watchFootsteps(GameTestHelper test, boolean automatic) {
+        var mine = new Mine(test,automatic ? 148 : 124,true);
+        var walkers = new ArrayList<Mob>();
+        walkers.add(mine.mob(EntityType.ZOMBIE,7.6,0,0));
+        if (automatic) {
+            for (int x=-5; x<=-1; x++) for (int z=-6; z<=-2; z++) mine.block(x,0,z);
+            for (int x=-1; x<=1; x++) for (int z=2; z<=6; z++) mine.block(x,-1,z);
+            walkers.add(mine.mob(EntityType.SKELETON,-3.4,1,-4.8));
+            walkers.add(mine.mob(EntityType.SPIDER,0,0,5.2));
+        }
+        for (Mob mob : walkers) {
+            mob.removeAllGoals(goal -> true);
+            mob.setNoAi(false);
+            mob.setNoGravity(false);
+            mob.setInvulnerable(true);
+            Vec3 to = mine.feet.subtract(mob.position());
+            mob.setYRot((float)Math.toDegrees(Math.atan2(-to.x,to.z)));
+        }
+        var anchors = new ArrayList<Vec3>();
+        var phases = new ArrayList<Float>();
+        for (int tick=0; tick<=88; tick++) {
+            int t = tick;
+            test.runAfterDelay(t+1, () -> {
+                if (t==12) {
+                    mine.act(automatic ? Action.SELECT_FOLD_AUTO : Action.SELECT_FOLD);
+                    mine.act(Action.FOLD_PRESS); mine.act(Action.FOLD_RELEASE);
+                    test.assertTrue(mine.field()!=null && mine.field().targets().size()==walkers.size(),"Missing selected walker");
+                    for (Mob mob : walkers) { anchors.add(mob.position()); phases.add(mob.walkAnimation.position()); }
+                    if (Boolean.getBoolean("cleavetime.fold.trace")) {
+                        var field=mine.field();
+                        var paths=new ArrayList<>(field.ends());
+                        if (field.retreat()!=null) paths.add(field.retreat());
+                        for (Vec3 end : paths) {
+                            Vec3 a=field.origin().subtract(mine.feet), b=end.subtract(mine.feet);
+                            LogUtils.getLogger().info("FOLD_PATH {} {} {} {} {} {} {} {}",automatic?1:0,
+                                    end.equals(field.retreat())?1:0,a.x,a.y,a.z,b.x,b.y,b.z);
+                        }
+                    }
+                }
+                if (t==72) { mine.act(Action.FOLD_PRESS); mine.act(Action.FOLD_RELEASE); }
+                test.assertTrue(mine.player.position().distanceToSqr(mine.feet)<1e-10,"Casting displaced an idle player");
+                for (int i=0; i<walkers.size(); i++) {
+                    Mob mob = walkers.get(i);
+                    // Drive vanilla MoveControl, travel, collision and walkAnimation on real server ticks.
+                    mob.getMoveControl().setWantedPosition(mine.feet.x,mob.getY(),mine.feet.z,.82);
+                    if (t>=12 && t<72) {
+                        test.assertTrue(mob.position().distanceToSqr(anchors.get(i))<1e-8,"Walking target left its anchor at tick "+t);
+                        if (t==68) {
+                            test.assertTrue(mob.walkAnimation.position()-phases.get(i)>5,"Feet froze when position stopped");
+                            test.assertTrue(mine.field().targets().get(mob.getId())>0,"Remote observers did not receive the walking stride");
+                        }
+                    } else if (t==88) {
+                        test.assertTrue(mob.position().distanceToSqr(anchors.get(i))>.025,"Walker did not resume after release");
+                    }
+                    if (Boolean.getBoolean("cleavetime.fold.trace")) {
+                        Vec3 p=mine.player.position().subtract(mine.feet), m=mob.position().subtract(mine.feet);
+                        var field=mine.field();
+                        LogUtils.getLogger().info("FOLD_TRACE {} {} {} {} {} {} {} {} {} {} {} {} {} {}",
+                                automatic?1:0,t,i,p.x,p.y,p.z,m.x,m.y,m.z,mob.walkAnimation.position(),
+                                mob.walkAnimation.speed(),field==null?-1:mine.test.getLevel().getGameTime()-field.opened(),
+                                field==null?0:field.targets().getOrDefault(mob.getId(),0),mob.getYRot());
+                    }
+                }
+                if (t==88) { mine.close(); test.succeed(); }
+            });
+        }
+    }
+}

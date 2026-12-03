@@ -1,0 +1,44 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.cleavetime.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "FractionalTickRateMixin",
+    "MindClockWake",
+    "HourTickMixin",
+    "HourScheduleMixin",
+    "HourBlockEntityMixin",
+    "HourDelayMixin",
+    "FoldMovementMixin",
+    "FoldWalkMixin",
+    "FoldArrowMixin",
+    "FoldProjectileAccess",
+    "WardArrowMixin",
+    "WardTridentAccessor",
+    "LevelChunkMixin",
+    "ServerLevelMixin",
+    "LivingDeathAccessor",
+    "HopperTransferMixin",
+    "BlockEventAccessor",
+    "LoadedChunksAccessor",
+    "PendingTicksAccessor",
+    "ItemMergeMixin",
+    "OrbMergeMixin",
+    "PickupMixin"
+  ],
+  "client": [
+    "PhaseMobRenderMixin",
+    "WardCameraMixin",
+    "HolySwordArmsMixin",
+    "HolySwordItemLayerMixin",
+    "ClockChannelMixin",
+    "ClockBufferAccessor",
+    "ClockSoundEngineMixin",
+    "ClientImpactMixin",
+    "MouseHandlerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

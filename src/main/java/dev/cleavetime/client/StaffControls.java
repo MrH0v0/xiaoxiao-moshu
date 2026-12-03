@@ -1,0 +1,501 @@
+package dev.cleavetime.client;
+
+import com.mojang.math.Axis;
+import dev.cleavetime.CleaveTime;
+import dev.cleavetime.explosion.ExplosionCast;
+import dev.cleavetime.fold.FoldField;
+import dev.cleavetime.net.SpellNet;
+import dev.cleavetime.net.SpellNet.Action;
+import dev.cleavetime.net.SpellNet.Mode;
+import dev.cleavetime.net.MindMenu;
+import java.util.List;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.*;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
+import org.lwjgl.glfw.GLFW;
+
+@EventBusSubscriber(modid = "cleavetime", value = Dist.CLIENT)
+public final class StaffControls {
+    private static final Matrix4f inverse = new Matrix4f();
+    private static Vec3 cameraEye;
+    private static int heldSlot = -1;
+    private static Mode mode = Mode.CLEAVE, heldMode;
+    private static boolean projectionReady;
+    private static int tabTicks = -1, modeGrace;
+    private static final int RESULT_DELAY_MS = 100;
+    private static int resultTicks;
+    private static boolean awaitingReveal, swingFramePending, contactPose;
+    private static long releasedAt, revealTime, showResultAfter;
+    private static int gestureSlot = -1;
+    private static float strokeX, strokeY, preparation;
+    private static Component cutResult = Component.empty(), pendingCutResult;
+    private static Object level;
+
+    private static boolean holding(Minecraft game) {
+        return game.player != null && game.player.isAlive() && game.player.getMainHandItem().is(CleaveTime.STAFF.get());
+    }
+
+    static boolean available(Minecraft game) {
+        return holding(game) && game.player.isCreative() && game.isWindowActive() && game.getOverlay() == null;
+    }
+    static boolean holdingHour(int h) { return heldMode==Mode.TIME && MindMenu.clientHour()==h; }
+
+    private static long now() { return net.minecraft.Util.getMillis(); }
+
+    private static void resetGesture() {
+        releasedAt = revealTime = showResultAfter = 0;
+        preparation = 0;
+        gestureSlot = -1;
+        awaitingReveal = swingFramePending = contactPose = false;
+        pendingCutResult = null;
+        resultTicks = 0;
+    }
+
+    static boolean needsSwingFrame() { return swingFramePending; }
+
+    static void onCleaveContact() {
+        if (releasedAt != 0) contactPose = true;
+    }
+
+    static void onCleaveRevealed() {
+        if (awaitingReveal) revealTime = now();
+        awaitingReveal = false;
+    }
+
+    // Called after a color world frame, including the equipped hand, and before the HUD.
+    static void onCleaveWorldFrame(boolean waitingForContact) {
+        swingFramePending = false;
+        if (pendingCutResult == null || waitingForContact) return;
+        if (showResultAfter == 0) {
+            onCleaveRevealed(); // A successful cut can have no visible blade contact.
+            showResultAfter = now() + RESULT_DELAY_MS;
+        } else if (now() >= showResultAfter) {
+            cutResult = pendingCutResult;
+            pendingCutResult = null;
+            resultTicks = 24;
+            Minecraft.getInstance().getNarrator().say(cutResult);
+        }
+    }
+
+    static void transformStaff(com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.world.entity.HumanoidArm arm) {
+        var game = Minecraft.getInstance();
+        if (!available(game) || game.level != level || gestureSlot != game.player.getInventory().selected
+                || arm != game.player.getMainArm()) return;
+        if (releasedAt == 0) {
+            if (!(game.screen instanceof AimScreen aim)) return;
+            aim.prepare(aim.path.vertices());
+        }
+        float side = arm == net.minecraft.world.entity.HumanoidArm.RIGHT ? 1 : -1;
+        float along = -0.42f * preparation, lower = 0, engaged = preparation;
+        if (releasedAt != 0) {
+            float age = now() - releasedAt;
+            float travel = contactPose ? 1 : Mth.clamp((age + 20) / 100f, 0, 1);
+            float recovery = awaitingReveal ? 0 : Mth.clamp(
+                    (now() - Math.max(releasedAt + 115, revealTime)) / 170f, 0, 1);
+            recovery = recovery * recovery * (3 - 2 * recovery);
+            along = Mth.lerp(travel, along, 0.65f) * (1 - recovery);
+            lower = travel * (1 - recovery);
+            engaged = Mth.lerp(travel, preparation, 1f) * (1 - recovery);
+        }
+        // The idle staff head already touches the outside edge. Bring the grip in and
+        // back before swinging, then rotate around vanilla's equipped-hand pivot.
+        pose.translate(-side * .18f * engaged + strokeX * along * .17f,
+                -.035f * lower - strokeY * along * .13f, -.12f * engaged);
+        pose.translate(side * .56f, -.52f, -.72f);
+        pose.mulPose(Axis.ZP.rotationDegrees(-strokeX * along * 15));
+        pose.mulPose(Axis.XP.rotationDegrees(strokeY * along * 10));
+        pose.translate(-side * .56f, .52f, .72f);
+    }
+
+    @SubscribeEvent
+    public static void captureCamera(RenderLevelStageEvent event) {
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
+            event.getProjectionMatrix().mul(event.getModelViewMatrix(), inverse).invert();
+            // View bobbing can translate the optical centre inside the supplied projection.
+            // In homogeneous clip space the perspective eye has only a nonzero Z component.
+            Vector4f eye = inverse.transform(new Vector4f(0,0,1,0));
+            projectionReady = Float.isFinite(eye.w) && Math.abs(eye.w) > 1e-6f;
+            if (projectionReady) cameraEye = event.getCamera().getPosition().add(eye.x/eye.w, eye.y/eye.w, eye.z/eye.w);
+        }
+    }
+
+    private static Vec3 ray(double x, double y, int width, int height) {
+        float nx = (float)(2 * x / width - 1);
+        float ny = (float)(1 - 2 * y / height);
+        Vector4f near = inverse.transform(new Vector4f(nx, ny, -1, 1));
+        Vector4f far = inverse.transform(new Vector4f(nx, ny, 0.5f, 1));
+        near.div(near.w);
+        far.div(far.w);
+        return new Vec3(far.x - near.x, far.y - near.y, far.z - near.z).normalize();
+    }
+
+    @SubscribeEvent
+    public static void key(InputEvent.Key event) {
+        Minecraft game = Minecraft.getInstance();
+        if (event.getKey() == GLFW.GLFW_KEY_ESCAPE && event.getAction() == GLFW.GLFW_PRESS) endHold(false);
+        if (event.getKey() != GLFW.GLFW_KEY_TAB) return;
+        if (event.getAction() == GLFW.GLFW_RELEASE) tabTicks = -1;
+        else if (event.getAction() == GLFW.GLFW_PRESS && available(game) && game.screen == null
+                && game.mouseHandler.isMouseGrabbed()) tabTicks = 0;
+    }
+
+    static void select(Mode next) {
+        if (mode == next) return;
+        endHold(false);
+        mode = next;
+        resetGesture();
+        modeGrace = 12;
+        SpellNet.send(next.select);
+    }
+
+    static void loadHour(int hour) {
+        endHold(false);
+        mode=Mode.TIME;
+        resetGesture();
+        modeGrace=12;
+        MindMenu.send(hour);
+    }
+
+    @SubscribeEvent
+    public static void mouse(InputEvent.MouseButton.Pre event) {
+        if(event.getButton()==GLFW.GLFW_MOUSE_BUTTON_LEFT && event.getAction()==GLFW.GLFW_PRESS
+                && mode==Mode.TIME && MindMenu.clientHour()==10) {
+            var game=Minecraft.getInstance();
+            if(game.screen==null && available(game) && dev.cleavetime.time.HourField.in(game.level).stream()
+                    .anyMatch(f->f.hour()==10 && f.owner().equals(game.player.getUUID()) && f.end()>game.level.getGameTime())) {
+                sendCurrentRotation(game);
+                SpellNet.send(Action.HOUR_CUT);
+                game.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                event.setCanceled(true);
+                return;
+            }
+        }
+        if (event.getButton() != GLFW.GLFW_MOUSE_BUTTON_RIGHT) return;
+        Minecraft game = Minecraft.getInstance();
+        if (event.getAction() == GLFW.GLFW_RELEASE && heldMode != null) {
+            endHold(game.screen == null && available(game) && heldSlot == game.player.getInventory().selected);
+            event.setCanceled(true);
+            return;
+        }
+        if (game.screen != null || game.getOverlay() != null || !game.isWindowActive() || !holding(game)) return;
+        event.setCanceled(true);
+        if (event.getAction() != GLFW.GLFW_PRESS) return;
+        tabTicks = -1;
+        if (!game.mouseHandler.isMouseGrabbed()) {
+            game.mouseHandler.grabMouse();
+        } else if (!game.player.isCreative()) {
+            game.player.displayClientMessage(Component.translatable("message.cleavetime.creative"), true);
+        } else if (mode != Mode.CLEAVE) {
+            if (heldMode == null) {
+                heldMode = mode;
+                heldSlot = game.player.getInventory().selected;
+                sendCurrentRotation(game);
+                SpellNet.send(mode == Mode.EXPLOSION ? Action.EXPLOSION_PRESS : mode.fold() ? Action.FOLD_PRESS : mode == Mode.TIME ? Action.TIME_PRESS :
+                        mode == Mode.RHO_AIAS ? Action.WARD_PRESS : Action.SWORD_PRESS);
+            }
+        } else {
+            sendCurrentRotation(game);
+            SpellNet.send(Action.AIM);
+            game.setScreen(new AimScreen());
+        }
+    }
+
+    // A right press may land between movement packets just after a fast camera turn.
+    private static void sendCurrentRotation(Minecraft game) {
+        game.getConnection().send(new ServerboundMovePlayerPacket.Rot(
+                game.player.getYRot(), game.player.getXRot(), game.player.onGround()));
+    }
+
+    private static void endHold(boolean release) {
+        if (heldMode == null) return;
+        var game = Minecraft.getInstance();
+        if (heldMode == Mode.TIME && MindMenu.clientHour()==12) TemporalAudio.endHold();
+        if (game.getConnection() != null) {
+            if (release && (heldMode.sword != null || heldMode==Mode.TIME && MindMenu.clientHour()!=12)) sendCurrentRotation(game);
+            SpellNet.send(!release ? Action.CANCEL : heldMode == Mode.EXPLOSION ? Action.EXPLOSION_RELEASE : heldMode.fold() ? Action.FOLD_RELEASE :
+                    heldMode == Mode.TIME ? Action.TIME_RELEASE : heldMode == Mode.RHO_AIAS ? Action.WARD_RELEASE : Action.SWORD_RELEASE);
+        }
+        heldMode = null;
+        heldSlot = -1;
+    }
+
+    @SubscribeEvent
+    public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
+        SpellNet.clearClientState();
+        mode = Mode.CLEAVE;
+        heldMode = null;
+        projectionReady = false;
+        heldSlot = -1;
+        modeGrace = resultTicks = 0;
+        tabTicks = -1;
+        resetGesture();
+        level = null;
+    }
+
+    @SubscribeEvent
+    public static void interaction(InputEvent.InteractionKeyMappingTriggered event) {
+        if (holding(Minecraft.getInstance()) && event.isUseItem()) {
+            event.setCanceled(true);
+            event.setSwingHand(false);
+        }
+    }
+
+    @SubscribeEvent
+    public static void tick(ClientTickEvent.Post event) {
+        Minecraft game = Minecraft.getInstance();
+        if (game.level != level) {
+            if (game.screen instanceof AimScreen aim) aim.onClose();
+            resetGesture();
+            level = game.level;
+            endHold(false);
+            SpellNet.clearClientState();
+            if (game.level!=null && game.player!=null && game.getConnection()!=null) MindMenu.send(MindMenu.SYNC);
+            projectionReady = false;
+            modeGrace = resultTicks = 0;
+            tabTicks = -1;
+        }
+        if (game.level == null) return;
+        dev.cleavetime.time.HourField.expire(game.level);
+        dev.cleavetime.time.HourTrace.expire(game.level);
+        if (modeGrace > 0) modeGrace--;
+        else mode = SpellNet.clientState().mode();
+        if (gestureSlot >= 0 && (!available(game) || gestureSlot != game.player.getInventory().selected)) resetGesture();
+        if (awaitingReveal && pendingCutResult == null && !CasterImpact.waitingForReveal()
+                && now() - releasedAt > 2500) onCleaveRevealed();
+        if (resultTicks > 0 && !awaitingReveal) resultTicks--;
+        if (!available(game) || game.screen != null) {
+            tabTicks = -1;
+            endHold(false);
+        }
+        if (heldMode != null && heldSlot != game.player.getInventory().selected) endHold(false);
+        if (game.screen instanceof StaffScreen screen && !available(game)) screen.onClose();
+        if (game.screen instanceof AimScreen aim && aim.endedOnServer()) aim.onClose();
+        if (tabTicks >= 0 && ++tabTicks >= 4) {
+            tabTicks = -1;
+            endHold(false);
+            game.setScreen(new SpellWheelScreen());
+        }
+    }
+
+    @SubscribeEvent
+    public static void hideItemName(RenderGuiLayerEvent.Pre event) {
+        if (event.getName().equals(VanillaGuiLayers.SELECTED_ITEM_NAME)
+                && Minecraft.getInstance().screen instanceof StaffScreen) event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public static void cutFeedback(ClientChatReceivedEvent.System event) {
+        if (!event.isOverlay() || !(event.getMessage().getContents() instanceof TranslatableContents text)) return;
+        switch (text.getKey()) {
+            case "message.cleavetime.gash", "message.cleavetime.mob_cut", "message.cleavetime.mob_gash" -> {
+                if (!holding(Minecraft.getInstance())) return;
+                event.setCanceled(true);
+                if (mode == Mode.CLEAVE) {
+                    pendingCutResult = event.getMessage();
+                    showResultAfter = 0;
+                }
+            }
+            case "message.cleavetime.short_swipe", "message.cleavetime.no_cut" -> onCleaveRevealed();
+        }
+    }
+
+    @SubscribeEvent
+    public static void hud(RenderGuiEvent.Post event) {
+        Minecraft game = Minecraft.getInstance();
+        if (!holding(game) || game.screen != null || game.options.hideGui) return;
+        if (mode == Mode.CLEAVE && (awaitingReveal || pendingCutResult != null || now() - revealTime < RESULT_DELAY_MS
+                || releasedAt != 0 && resultTicks == 0 && now() - releasedAt < 295)) return;
+        var state = SpellNet.clientState();
+        GuiGraphics gui = event.getGuiGraphics();
+        int cx = gui.guiWidth()/2, y = gui.guiHeight()-55;
+        Component status;
+        if (mode == Mode.EXPLOSION) {
+            var cast = ExplosionCast.get(game.level, game.player.getUUID());
+            if (cast == null || cast.stage() != ExplosionCast.Stage.CHANT)
+                status = Component.translatable("hud.cleavetime.explosion");
+            else {
+                long left = cast.opened() + ExplosionCast.CHARGE - game.level.getGameTime();
+                status = left > 0 ? Component.translatable("hud.cleavetime.explosion_chant", (left+19)/20)
+                        : Component.translatable("hud.cleavetime.explosion_ready");
+            }
+        } else if (mode == Mode.RHO_AIAS) {
+            var ward = dev.cleavetime.ward.WardFrame.get(game.level, game.player.getUUID());
+            status = Component.translatable("hud.cleavetime.ward");
+            if (heldMode == mode && ward != null && !ward.released()) {
+                long age=game.level.getGameTime()-ward.opened();
+                int standing=dev.cleavetime.ward.WardGeometry.standing(ward.mask(),age);
+                SpellWheelScreen.countMark(gui,cx,y-11,standing);
+                status=Component.translatable(age<dev.cleavetime.ward.WardGeometry.FULLY_OPEN
+                        ? "hud.cleavetime.ward_forming" : "hud.cleavetime.ward_layers",standing);
+            }
+        } else if (mode.fold()) {
+            String key = mode == Mode.FOLD_AUTO ? "fold_auto" : "fold";
+            if (FoldField.in(game.level).stream().anyMatch(field -> field.owner().equals(game.player.getUUID()) && field.live(game.level.getGameTime())))
+                key = "fold_active";
+            else if (state.aiming() && state.mode() == mode) key = "fold_ready";
+            status = Component.translatable("hud.cleavetime." + key);
+        } else if (mode.sword != null) {
+            int ticks = state.mode() == mode ? state.swordTicks() : -1;
+            if (ticks < 0 && SwordEffects.discharging(mode.sword)) return;
+            Component name = Component.translatable(mode == Mode.MORGAN ? "wheel.cleavetime.morgan" : "wheel.cleavetime.excalibur");
+            if (ticks < 0) status = Component.translatable("hud.cleavetime.sword", name, mode.sword.chargeTicks / 20);
+            else if (ticks < mode.sword.chargeTicks) status = Component.translatable("hud.cleavetime.sword_charging",
+                    name, (mode.sword.chargeTicks - ticks + 19) / 20);
+            else if(ticks >= mode.sword.fullChargeTicks()) status = Component.translatable("hud.cleavetime.sword_peak", name, dev.cleavetime.sword.SwordForm.MAX_POWER);
+            else status = Component.translatable("hud.cleavetime.sword_ready", name,
+                    String.format(java.util.Locale.ROOT, "%.2f", mode.sword.power(ticks)));
+            if (ticks >= 0) SwordRelic.covenant(gui,cx,y-11,ticks >= mode.sword.chargeTicks ? 2 : mode == Mode.MORGAN ? 1 : 0);
+        } else if (mode == Mode.CLEAVE) status = resultTicks > 0 ? cutResult : Component.translatable("hud.cleavetime.cut");
+        else if (MindMenu.clientHour()!=12) {
+            int h=MindMenu.clientHour();
+            status=Component.translatable("mind.cleavetime.equipped",SpellWheelScreen.hourName(h),
+                    Component.translatable("mind.cleavetime.h"+h+".hint"));
+        }
+        else switch (state.phase()) {
+            case CHARGING -> status = Component.translatable("hud.cleavetime.charging",
+                    (SpellNet.CAST_TICKS - state.ticks() + 19) / 20);
+            case READY -> status = Component.translatable("hud.cleavetime.ready");
+            case RELEASED, CANCELLED -> { return; }
+            default -> status = Component.translatable("hud.cleavetime.time");
+        }
+        gui.drawCenteredString(game.font, status, cx, y, mode == Mode.MORGAN ? 0xff889c : mode == Mode.CLEAVE ? 0xe2ddea : 0xffdc88);
+    }
+
+    private static void aimGuide(GuiGraphics gui, List<SwipePath.Point> points) {
+        if (points.size() < 2) return;
+        var pose = gui.pose();
+        for (int i = 1; i < points.size(); i++) {
+            var a = points.get(i-1);
+            var b = points.get(i);
+            int length = (int)Math.round(a.distance(b));
+            pose.pushPose();
+            pose.translate(a.x(), a.y(), 0);
+            pose.mulPose(Axis.ZP.rotation((float)Math.atan2(b.y()-a.y(), b.x()-a.x())));
+            gui.fill(0, 0, length, 1, 0xcaeee9ef);
+            gui.fill(0, 1, length, 2, 0x82362c46);
+            if (i == points.size()-1) {
+                gui.fill(Math.max(0,length-4), -1, length, 0, 0xcdad86df);
+                gui.fill(length-1, -1, length+1, 1, 0xfffaf2ff);
+            }
+            pose.popPose();
+        }
+    }
+
+    static abstract class StaffScreen extends Screen {
+        StaffScreen(String key) { super(Component.translatable(key)); }
+        @Override public boolean isPauseScreen() { return false; }
+        @Override public boolean keyPressed(int key, int scan, int mods) {
+            var game = Minecraft.getInstance();
+            for (int slot = 0; slot < game.options.keyHotbarSlots.length; slot++) {
+                if (game.options.keyHotbarSlots[slot].matches(key, scan) && game.player != null) {
+                    game.player.getInventory().selected = slot;
+                    onClose();
+                    return true;
+                }
+            }
+            return super.keyPressed(key, scan, mods);
+        }
+    }
+
+    public static void sampleCursor(long window,double x,double y) {
+        var game=Minecraft.getInstance();
+        if (!(game.screen instanceof AimScreen aim) || !game.isWindowActive() || game.getOverlay()!=null) return;
+        var display=game.getWindow();
+        if (display.getWindow()!=window || aim.width<=0 || aim.height<=0) return;
+        aim.sample(x*aim.width/display.getScreenWidth(),y*aim.height/display.getScreenHeight());
+    }
+
+    private static final class AimScreen extends StaffScreen {
+        private final CameraType previousCamera;
+        private final SwipePath path = new SwipePath(SpellNet.MAX_STROKE_POINTS);
+        private boolean sent, acknowledged;
+        private int awaiting;
+        AimScreen() {
+            super("hud.cleavetime.aim");
+            var game = Minecraft.getInstance();
+            resetGesture();
+            gestureSlot = game.player.getInventory().selected;
+            previousCamera = game.options.getCameraType();
+            if (previousCamera != CameraType.FIRST_PERSON) {
+                game.options.setCameraType(CameraType.FIRST_PERSON);
+                projectionReady = false;
+            }
+        }
+        @Override protected void init() {
+            // Vanilla grabs the pointer at the crosshair; opening this screen releases it there.
+            if (path.vertices().isEmpty()) path.add(width/2.0, height/2.0);
+        }
+        @Override public void resize(Minecraft game, int w, int h) { onClose(); }
+        private void sample(double x, double y) {
+            path.add(Mth.clamp(x, 0, width), Mth.clamp(y, 0, height));
+        }
+        boolean endedOnServer() {
+            awaiting++;
+            if (SpellNet.clientState().aiming()) {
+                acknowledged = true;
+                return false;
+            }
+            return acknowledged || awaiting > 100;
+        }
+        @Override public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
+            if (vertical != 0 && minecraft.player != null) {
+                minecraft.player.getInventory().swapPaint(vertical);
+                onClose();
+            }
+            return true;
+        }
+        private void prepare(List<SwipePath.Point> points) {
+            preparation = (float)Math.min(1, path.length() / Math.max(12, height * .15));
+            if (points.size() < 2) return;
+            var a = points.get(points.size()-2);
+            var b = points.getLast();
+            double distance = a.distance(b);
+            if (distance < .01) return;
+            strokeX = (float)((b.x()-a.x())/distance);
+            strokeY = (float)((b.y()-a.y())/distance);
+        }
+
+        @Override public boolean mouseReleased(double x, double y, int button) {
+            if (button != GLFW.GLFW_MOUSE_BUTTON_RIGHT) return true;
+            sample(x,y);
+            var points = path.vertices();
+            if (available(minecraft) && projectionReady && gestureSlot == minecraft.player.getInventory().selected
+                    && points.size() >= 2 && path.length() >= Math.max(5, Math.min(width,height)*.018)) {
+                prepare(points);
+                releasedAt = now();
+                swingFramePending = awaitingReveal = true;
+                SpellNet.cut(cameraEye, points.stream().map(p -> ray(p.x(),p.y(),width,height)).toList());
+                sent = true;
+            }
+            onClose();
+            return true;
+        }
+        @Override public void removed() {
+            minecraft.options.setCameraType(previousCamera);
+            if (!sent) resetGesture();
+            if (!sent && minecraft.getConnection() != null) SpellNet.send(Action.CANCEL);
+            sent = true;
+        }
+        @Override public void render(GuiGraphics gui, int x, int y, float partialTick) {
+            var points = path.vertices();
+            aimGuide(gui,points);
+            var type=SlashInscription.Texture.TYPE;
+            SlashInscription.hud(points,width,height,SlashInscription.textured(gui.bufferSource().getBuffer(type),gui.pose().last().pose()));
+            gui.flush();
+            gui.drawCenteredString(font,title,width/2,height-40,0xffedc3);
+        }
+    }
+}

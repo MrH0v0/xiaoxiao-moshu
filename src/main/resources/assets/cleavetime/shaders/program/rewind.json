@@ -1,0 +1,17 @@
+{
+  "vertex":"minecraft:blit","fragment":"cleavetime:rewind","attributes":["Position"],
+  "samplers":[{"name":"DiffuseSampler"},{"name":"WorldDepth"},{"name":"ItemDepth"},
+              {"name":"ParticleDepth"},{"name":"WeatherDepth"},{"name":"CloudDepth"}],
+  "uniforms":[
+    {"name":"ProjMat","type":"matrix4x4","count":16,"values":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
+    {"name":"OutSize","type":"float","count":2,"values":[1,1]},
+    {"name":"ClipToWorld","type":"matrix4x4","count":16,"values":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
+    {"name":"EyeInField","type":"float","count":3,"values":[0,0,0]},
+    {"name":"FocusInField","type":"float","count":3,"values":[0,0,0]},
+    {"name":"HalfExtent","type":"float","count":1,"values":[80]},
+    {"name":"FieldAge","type":"float","count":1,"values":[0]},
+    {"name":"FieldFade","type":"float","count":1,"values":[0]},
+    {"name":"LayeredDepth","type":"float","count":1,"values":[0]},
+    {"name":"Strength","type":"float","count":1,"values":[1]}
+  ]
+}

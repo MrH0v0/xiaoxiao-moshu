@@ -1,0 +1,10 @@
+{
+  "vertex": "cleavetime:abyss_fold",
+  "fragment": "cleavetime:sword_glare",
+  "samplers": [{ "name": "Sampler0" }, { "name": "Sampler1" }],
+  "uniforms": [
+    { "name": "Viewport", "type": "float", "count": 2, "values": [1280, 720] },
+    { "name": "Emitter", "type": "float", "count": 3, "values": [0.5, 0.5, 1] },
+    { "name": "Flash", "type": "float", "count": 3, "values": [0, 1, 60] }
+  ]
+}
