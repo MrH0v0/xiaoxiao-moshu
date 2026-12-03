@@ -16,6 +16,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 /**
  * When the roof of a section vanishes, its old mesh can retire several frames
@@ -26,6 +27,7 @@ final class SwordBed {
     private record Tile(int x,int y,int z,int w,int h,BlockState stone) {}
     private record Patch(int expires,net.minecraft.world.phys.AABB bounds,List<Tile> tiles) {}
     private final HashMap<ChunkPos,Patch> patches=new HashMap<>();
+    private final Vector3f vertexPos=new Vector3f();
 
     private int visibilityCheck=-1;
     void invalidate(ChunkPos key) { patches.remove(key); }
@@ -107,16 +109,17 @@ final class SwordBed {
         }
         if(v!=null)buffers.endBatch(render);
     }
-    private static void edge(VertexConsumer v,Matrix4f m,TextureAtlasSprite s,int light,
+    private void edge(VertexConsumer v,Matrix4f m,TextureAtlasSprite s,int light,
                              float x,float z,float X,float Z,float y,int tint) {
         vertex(v,m,x,y,z,s.getU0(),s.getV0(),light,tint);
         vertex(v,m,X,y,Z,s.getU1(),s.getV0(),light,tint);
         vertex(v,m,X,y-1.04f,Z,s.getU1(),s.getV1(),light,tint);
         vertex(v,m,x,y-1.04f,z,s.getU0(),s.getV1(),light,tint);
     }
-    private static void vertex(VertexConsumer b,Matrix4f m,float x,float y,float z,
+    private void vertex(VertexConsumer b,Matrix4f m,float x,float y,float z,
                                float u,float v,int light,int tint) {
-        b.addVertex(m,x,y,z).setColor(tint,tint,tint,255).setUv(u,v)
-                .setLight(light).setNormal(0,1,0);
+        // The packed overload lets BLOCK buffers write a whole vertex in one pass.
+        var p=m.transformPosition(x,y,z,vertexPos);
+        b.addVertex(p.x,p.y,p.z,0xff000000 | tint*0x010101,u,v,0,light,0,1,0);
     }
 }

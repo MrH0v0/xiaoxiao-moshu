@@ -1,7 +1,10 @@
 package dev.cleavetime.client;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import dev.cleavetime.sword.SwordForm;
 import net.minecraft.world.phys.Vec3;
+import org.joml.FrustumIntersection;
+import org.joml.Matrix4f;
 
 /** All inputs are camera-relative world coordinates. Charge, flight and contact have independent clocks. */
 final class SwordLight {
@@ -104,6 +107,7 @@ final class SwordLight {
         double bank=1.46+1.6*g.size+g.bend;
         double radius=((1-approach)*g.radius*(1+.46*drive)+approach*bank)*(1-spiral);
         double height=g.height*(1-.80*approach)+.14+.13*Math.sin(2*angle+6*phase);
+        if(spiral==0)return feet.add(radius*Math.cos(angle),height,radius*Math.sin(angle));
         Vec3 centre=feet.add(0,height,0).lerp(guard,spiral);
         Vec3 swirl=centre.add(radius*Math.cos(angle),.35*Math.sin(Math.PI*spiral),radius*Math.sin(angle));
         Vec3 wind=polar(edge,side,angle+7.4*climb).scale(.27*spiral*(1-.93*climb));
@@ -115,11 +119,19 @@ final class SwordLight {
         // Near particles are sub-pixel glints with an occasional bright ember. Cap angular size
         // so a speck crossing the eye never turns into a screen-sized diamond.
         int count=GRAINS.length+(int)(414*drive);
+        var view=new FrustumIntersection(new Matrix4f(RenderSystem.getProjectionMatrix())
+                .mul(RenderSystem.getModelViewMatrix()).mul(m.transform()));
         for(int i=0;i<count;i+=dark?2:1) {
             Grain g=GRAINS[i%GRAINS.length];
             boolean extra=i>=GRAINS.length;
             double u=(time*g.speed+g.offset+(extra?.467:0))%1;
             Vec3 p=grain(g,feet,guard,axis,edge,side,u,drive);
+            boolean trail=g.hot || i%5==0;
+            Vec3 prior=trail?grain(g,feet,guard,axis,edge,side,
+                    Math.max(0,u-g.speed*(g.hot?1.16:.51)*(1+.70*drive)),drive):p;
+            // The biggest halo is .18 * 1.34 * 3.3 < .80 blocks. Keep a margin
+            // for the camera bias and include the full streak, even at the view edge.
+            if(!view.testSphere((float)p.x,(float)p.y,(float)p.z,1f+(float)p.distanceTo(prior)))continue;
             double d=p.length();
             if(d<.23)continue;
             double near=ease((u-.44)/.40), arrival=1-ease((u-.965)/.035);
@@ -129,8 +141,7 @@ final class SwordLight {
             double size=Math.min(d*(g.hot?.011:.006),g.size*(.18-.129*near)*(1+.34*drive))*(.82+.18*sparkle);
             int amber=dark?(i%7==0?0xff384b:0xff983a):0xffb326;
             int white=dark?(i%7==0?0xffa993:0xffe6ac):0xfffbc1;
-            if(g.hot || i%5==0){
-                Vec3 prior=grain(g,feet,guard,axis,edge,side,Math.max(0,u-g.speed*(g.hot?1.16:.51)*(1+.70*drive)),drive);
+            if(trail){
                 m.shaft(prior,p,.002,size*.87,amber,0,alpha(199*power));
                 m.spark(p,size*(g.hot?3.3:2.2),amber,alpha(101*power*sparkle));
             }

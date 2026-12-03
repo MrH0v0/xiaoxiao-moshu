@@ -2,6 +2,7 @@ package dev.cleavetime.sword;
 
 import dev.cleavetime.cleave.TerrainCut;
 import dev.cleavetime.world.LoadedBlockView;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Set;
@@ -122,6 +123,7 @@ final class SwordExcavation {
             }
             if(section.hasOnlyAir()) light.updateSectionStatus(SectionPos.of(chunk.getPos(),y0>>4),true);
         }
+        var supports = new ArrayList<BlockPos>();
         if (edited) {
             chunk.setUnsaved(true);
             // Each heightmap has a different predicate. Revisit its old surface only once.
@@ -140,18 +142,22 @@ final class SwordExcavation {
                 var cap = new BlockPos(x,highEdit[c],z);
                 light.checkBlock(cap);
                 if(highEdit[c]>lowEdit[c])light.checkBlock(new BlockPos(x,lowEdit[c],z));
-                if (!view.getBlockState(cap.above()).isAir())
-                    AIR.updateNeighbourShapes(level,cap,Block.UPDATE_CLIENTS);
+                if (!chunk.getBlockState(cap.above()).isAir()) supports.add(cap);
             }
             light.propagateLightSources(chunk.getPos());
         }
-        // Source water evaporates; a waterlogged solid releases its own fluid normally.
-        special.entrySet().removeIf(e -> {
-            if(!e.getValue().is(Blocks.WATER))return false;
-            level.setBlock(e.getKey(),AIR,Block.UPDATE_ALL);
-            return true;
+        SwordBreakEvents.during(level, () -> {
+            // Source water evaporates; a waterlogged solid releases its own fluid normally.
+            special.entrySet().removeIf(e -> {
+                if(!e.getValue().is(Blocks.WATER))return false;
+                level.setBlock(e.getKey(),AIR,Block.UPDATE_ALL);
+                return true;
+            });
+            TerrainCut.apply(level,special);
+            // Let the cut consume plants before support loss can scatter thousands of seeds.
+            // Plants just outside the cut still receive vanilla neighbour updates and drop.
+            for (var cap : supports) AIR.updateNeighbourShapes(level,cap,Block.UPDATE_CLIENTS);
         });
-        TerrainCut.apply(level,special);
         if (edited) {
             // The threaded engine has only queued the sky changes at this point. Sending
             // immediately would bake stale underground darkness into the client mesh.

@@ -227,10 +227,9 @@ final class RitualMesh {
     }
 
     private void lightFan(Vec3 center, Vec3 a, Vec3 b, Vec3 c, int color, int alpha) {
+        // QUADS already indexes (0,1,2), (2,3,0). Both halves share the lit diagonal.
         vertex(light,center,color,alpha); vertex(light,a,color,0);
-        vertex(light,b,color,0); vertex(light,b,color,0);
-        vertex(light,center,color,alpha); vertex(light,b,color,0);
-        vertex(light,c,color,0); vertex(light,c,color,0);
+        vertex(light,b,color,0); vertex(light,c,color,0);
     }
 
     void inscribe(String key, Vec3 center, Vec3 across, Vec3 upwards, double height, int rgb, int alpha) {
