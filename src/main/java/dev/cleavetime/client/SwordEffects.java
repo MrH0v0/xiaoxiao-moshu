@@ -398,8 +398,10 @@ public final class SwordEffects {
                 || !(event.getChunk() instanceof net.minecraft.world.level.chunk.LevelChunk chunk))return;
         int tick=Minecraft.getInstance().levelRenderer.getTicks();
         bed.invalidate(chunk.getPos());
-        for(var f:flights)
-            if(f.age(tick,1)>=f.beam.form().impactTick)bed.accept(chunk,f.beam,tick);
+        for(var f:flights) {
+            double elapsed=f.age(tick,1)-f.beam.form().impactTick;
+            if(elapsed>=0)bed.accept(chunk,f.beam,tick,elapsed);
+        }
     }
 
     @SubscribeEvent public static void world(RenderLevelStageEvent e) {
