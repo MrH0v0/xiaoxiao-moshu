@@ -37,6 +37,7 @@
     "ClockBufferAccessor",
     "ClockSoundEngineMixin",
     "ClientImpactMixin",
+    "SkyMixin",
     "MouseHandlerMixin"
   ],
   "injectors": {

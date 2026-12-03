@@ -101,7 +101,7 @@ final class SlashInscription {
     private static void disc(CleaveEffects.Disc d,Vec3 camera,long age,Sink sink) {
         Vec3 c=WorldSlash.discCenter(d,camera,age);
         double r=d.radius(), fade=Math.clamp((age-80)/270.0,0,1);
-        int color=((int)(255*(1-fade*fade))<<24)|0xf2dcff;
+        int color=((int)(255*(1-fade*fade))<<24)|(d.sky()?0xffe8a1:0xf2dcff);
         stamp(sink,"FOLLOW",c,d.right(),d.inward().reverse(),.46*r,color);
         // Repeat the original TRACE PATH / THEN CUT inscription around the rim.
         for (int i=0;i<16;i++) {

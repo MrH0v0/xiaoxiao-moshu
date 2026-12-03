@@ -136,7 +136,7 @@ public final class PalmCasting {
             scale=.238*(.46+.54*s.alpha+.18*s.drive);
             x=across.scale(scale);y=up.scale(scale);
             color=switch(s.type){case TIME -> 0xffbe46; case RHO_AIAS -> 0xff4bbb;
-                case CLEAVE, UNBOUND -> 0xb199ff; default -> 0x62cfff;};
+                case SKY -> 0xffbd56; case CLEAVE, UNBOUND -> 0xb199ff; default -> 0x62cfff;};
         }
         Vec3 point(double angle,double radius){return center.add(x.scale(Math.cos(angle)*radius)).add(y.scale(Math.sin(angle)*radius));}
         void line(Vec3 a,Vec3 b,double w){lines.stroke(a,b,w*scale,w*scale,color,s.alpha);}

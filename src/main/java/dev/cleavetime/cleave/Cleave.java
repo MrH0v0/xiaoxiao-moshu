@@ -68,7 +68,13 @@ public final class Cleave {
     }
 
     public static Component castPath(ServerLevel level, Vec3 eye, List<Vec3> rays, @Nullable ServerPlayer caster, boolean unbound) {
-        int range = range(unbound);
+        return castPath(level,eye,rays,caster,unbound,false);
+    }
+
+    public static Component castPath(ServerLevel level, Vec3 eye, List<Vec3> rays, @Nullable ServerPlayer caster,
+                                     boolean unbound, boolean sky) {
+        unbound |= sky;
+        int range = sky ? 256 : range(unbound);
         List<Segment> segments = new ArrayList<>();
         List<TerrainCut.Wound> planned = new ArrayList<>();
         for (int i = 1; i < rays.size(); i++) {
@@ -76,7 +82,13 @@ public final class Cleave {
             if (!(start.cross(end).lengthSqr() >= 1e-8)) continue;
             Segment segment = new Segment(level, eye, start, end, range);
             segments.add(segment);
-            segment.terrain.trace(start, end, segment.samples);
+        }
+        if (sky) {
+            Component celestial=SkyCut.tryCut(level,eye,segments,caster);
+            if (celestial!=null) return celestial;
+        }
+        for (Segment segment : segments) {
+            segment.terrain.trace(segment.start, segment.end, segment.samples);
             if (!unbound) segment.terrain.planOpenings(segment.samples.keySet(), segment.swipe, segment.forward, segment.wounds);
             planned.addAll(segment.wounds);
         }
@@ -124,7 +136,7 @@ public final class Cleave {
                 }
             }
             CleaveEffects.strike(level, eye, segment.start, segment.swipe, segment.impact, local, caster, firstHit,
-                unbound ? CleaveEffects.Disc.of(eye,segment) : null);
+                unbound ? CleaveEffects.Disc.of(eye,segment,sky) : null);
             firstHit = false;
         }
         if (killed == 0) return Component.translatable("message.cleavetime.gash", opening.size());

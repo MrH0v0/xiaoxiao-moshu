@@ -332,7 +332,7 @@ public final class StaffControls {
     public static void cutFeedback(ClientChatReceivedEvent.System event) {
         if (!event.isOverlay() || !(event.getMessage().getContents() instanceof TranslatableContents text)) return;
         switch (text.getKey()) {
-            case "message.cleavetime.gash", "message.cleavetime.mob_cut", "message.cleavetime.mob_gash" -> {
+            case "message.cleavetime.sun", "message.cleavetime.moon", "message.cleavetime.gash", "message.cleavetime.mob_cut", "message.cleavetime.mob_gash" -> {
                 if (!holding(Minecraft.getInstance())) return;
                 event.setCanceled(true);
                 if (mode.cleave()) {
@@ -395,7 +395,7 @@ public final class StaffControls {
             else status = Component.translatable("hud.cleavetime.sword_ready", name,
                     String.format(java.util.Locale.ROOT, "%.2f", mode.sword.power(ticks)));
             if (ticks >= 0) SwordRelic.covenant(gui,cx,y-11,ticks >= mode.sword.chargeTicks ? 2 : mode == Mode.MORGAN ? 1 : 0);
-        } else if (mode.cleave()) status = resultTicks > 0 ? cutResult : Component.translatable(mode == Mode.UNBOUND ? "hud.cleavetime.unbound" : "hud.cleavetime.cut");
+        } else if (mode.cleave()) status = resultTicks > 0 ? cutResult : Component.translatable(mode == Mode.SKY ? "hud.cleavetime.sky" : mode == Mode.UNBOUND ? "hud.cleavetime.unbound" : "hud.cleavetime.cut");
         else if (MindMenu.clientHour()!=12) {
             int h=MindMenu.clientHour();
             status=Component.translatable("mind.cleavetime.equipped",SpellWheelScreen.hourName(h),

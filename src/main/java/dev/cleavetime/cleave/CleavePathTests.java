@@ -77,19 +77,36 @@ public final class CleavePathTests {
         Vec3 a=eye.add(s.start.scale(12)).add(s.normal), b=eye.add(s.end.scale(14));
         var hit=new CleaveEffects.Contact(b,Blocks.STONE.defaultBlockState());
         s.impact=new CleaveEffects.Impact(new CleaveEffects.Stroke(a,b,List.of(hit)),hit);
-        var disc=CleaveEffects.Disc.of(eye,s);
+        var disc=CleaveEffects.Disc.of(eye,s,true);
         h.assertTrue(Math.abs(disc.center().subtract(eye).dot(s.normal))<1e-6
             && Math.abs(disc.right().cross(disc.inward()).dot(s.normal))>0.99999,
             "Disc left the stroke plane");
         var buf=new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
         try {
-            for (boolean unbound:new boolean[]{false,true}) {
-                var blade=new CleaveEffects.Blade(a,b,b,true,List.of(),true,unbound?disc:null);
+            for (var variant:new CleaveEffects.Disc[]{null,CleaveEffects.Disc.of(eye,s,false),disc}) {
+                var blade=new CleaveEffects.Blade(a,b,b,true,List.of(),true,variant);
                 CleaveEffects.Blade.CODEC.encode(buf,blade);
                 h.assertTrue(blade.equals(CleaveEffects.Blade.CODEC.decode(buf)) && !buf.isReadable(),
                     "Blade packet lost mode or geometry");
             }
         } finally { buf.release(); }
+        h.succeed();
+    }
+
+    @GameTest(template="arena",batch="cleavetime_paths")
+    public static void celestialStrokeMustCrossVisibleCore(GameTestHelper h) {
+        for(boolean moon:new boolean[]{false,true}) {
+            double angle=(moon?Math.PI:0)+.61;
+            Vec3 center=new Vec3(-Math.sin(.61),Math.cos(.61),0);
+            Vec3 across=new Vec3(0,0,.3);
+            Vec3 a=center.subtract(across),b=center.add(across);
+            var hit=SkyCut.intersect(a,b,angle,moon);
+            h.assertTrue(hit!=null && Math.abs(hit.line().y)>.999 && Math.abs(hit.line().z)<1e-6,
+                "Rotated sky stroke missed the body");
+            h.assertTrue(SkyCut.intersect(a,center.subtract(across.scale(.4)),angle,moon)==null,
+                "Stroke stopping in the halo cut the body");
+            h.assertTrue(SkyCut.intersect(a,b,angle,!moon)==null,"Cut the opposite body");
+        }
         h.succeed();
     }
 
