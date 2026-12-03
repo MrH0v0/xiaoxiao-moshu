@@ -1,4 +1,4 @@
-# 劈斩与回溯 · Cleave & Rewind
+# 小小魔术
 
 为 Minecraft Java 版 1.21.1 单人创造模式制作的 NeoForge 模组。将模组 JAR 放进使用 NeoForge 21.1.268 的游戏实例的 `mods` 目录。在创造栏的「工具与实用物品」里取出法杖，也可以用 `/give @s cleavetime:staff` 获取。
 
