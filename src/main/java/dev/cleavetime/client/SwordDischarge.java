@@ -157,8 +157,11 @@ final class SwordDischarge {
                         double reached=Math.clamp((front-previous.distance)/(g.distance-previous.distance),0,1);
                         double ageB=Math.max(0,age-g.distance/length*pathLength/beam.form().blocksPerBeat);
                         Vec3 end=previous.surface.lerp(g.surface,reached);
+                        double depthA=previous.point.y-previous.surface.y;
+                        double depthB=depthA+(g.point.y-g.surface.y-depthA)*reached;
                         SwordLight.channel(mesh,previous.surface.subtract(camera),end.subtract(camera),right.scale(beam.power()),length,
-                                ageA,ageB,dark,previous.seed,previous.distance,previous.distance+(g.distance-previous.distance)*reached,previous.water);
+                                ageA,ageB,dark,previous.seed,previous.distance,previous.distance+(g.distance-previous.distance)*reached,
+                                previous.water,depthA,depthB);
                     }
                 }
                 previous=g;
@@ -181,7 +184,7 @@ final class SwordDischarge {
                     if(length-last.distance<=1.66) {
                         double ahead=(1-last.distance/length)*pathLength/beam.form().blocksPerBeat;
                         SwordLight.channel(mesh,last.surface.subtract(camera),bed,right.scale(beam.power()),length,
-                                after+ahead,after,dark,last.seed,last.distance,length,last.water);
+                                after+ahead,after,dark,last.seed,last.distance,length,last.water,last.point.y-last.surface.y,floorDrop);
                     }
                 }
                 landfallFlow(mesh,foot,bed,camera,after,dark);
