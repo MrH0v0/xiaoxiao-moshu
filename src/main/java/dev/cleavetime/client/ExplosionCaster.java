@@ -39,7 +39,7 @@ public final class ExplosionCaster {
         }
         if (cast!=null && lookedAway<0 && (framed.forward().dot(player.getLookAngle())<.9945
                 || !StaffControls.holding(game)
-                || SpellNet.clientState().mode()!=SpellNet.Mode.EXPLOSION)) {
+                || StaffControls.activeMode(game)!=SpellNet.Mode.EXPLOSION)) {
             lookedAway=player.level().getGameTime();
         }
         long start=cast!=null && cast.stage()==ExplosionCast.Stage.CHANT && game.level.getGameTime()>=cast.opened() ? cast.opened() : -1;
@@ -52,11 +52,16 @@ public final class ExplosionCaster {
     }
     static ExplosionView.Arms pose(LivingEntity actor,float partial) {
         var game=Minecraft.getInstance();
-        if (!actor.isAlive() || !actor.getMainHandItem().isEmpty()
-                || actor==game.player && (!StaffControls.holding(game)
-                    || SpellNet.clientState().mode()!=SpellNet.Mode.EXPLOSION)) return null;
-        var p=ExplosionView.arms(current(actor),actor.getEyePosition(partial),actor.level().getGameTime()+partial);
-        return p.material()>0 || p.brace()>0 ? p : null;
+        if (!actor.isAlive()) return null;
+        boolean solid=actor.getMainHandItem().is(CleaveTime.EXPLOSION_STAFF.get());
+        if (!solid && (!actor.getMainHandItem().isEmpty() || actor==game.player
+                && (!StaffControls.holding(game) || StaffControls.activeMode(game)!=SpellNet.Mode.EXPLOSION))) return null;
+        var cast=current(actor);
+        if (!solid && (cast==null || cast.stage()==ExplosionCast.Stage.RELEASE
+                || cast.stage()==ExplosionCast.Stage.CANCEL && cast.changed()>=cast.opened())) return null;
+        var p=ExplosionView.arms(cast,actor.getEyePosition(partial),actor.level().getGameTime()+partial);
+        if (solid) return new ExplosionView.Arms(p.lift(),p.drive(),p.brace(),1);
+        return p.material()>0 ? p : null;
     }
     static SwordRelic.Pose inHand(ExplosionView.Arms p,int sign) {
         Vec3 axis=new Vec3(.52*sign,.83-.35*p.drive(),-.18-.47*p.drive()).normalize();

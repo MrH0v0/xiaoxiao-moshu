@@ -86,7 +86,7 @@ public final class SwordChargeAudio {
         voices.values().forEach(v->v.seen=false);
         var state=SpellNet.clientState();
         var p=game.player;
-        if (SpellNet.canCast(p)
+        if (SpellNet.canChannel(p) && SpellNet.relic(p.getMainHandItem()) == state.mode()
                 && state.swordTicks()>=0 && state.mode().sword!=null)
             hear(p,state.mode().sword,state.swordTicks(),-1);
         SwordSignal.bind(level);

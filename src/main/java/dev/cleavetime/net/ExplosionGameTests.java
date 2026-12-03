@@ -24,7 +24,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class ExplosionGameTests {
     @GameTest(template="arena",batch="cleavetime_explosion")
-    public static void explosionProjectionPrecedesArrayAndDoesNotReappearOnRecoil(GameTestHelper test) {
+    public static void explosionProjectionPrecedesArrayAndRemainsSolidOnRecoil(GameTestHelper test) {
         var gaze=new Vec3(0,0,-1);
         var eye=new Vec3(0,0,82);
         var owner=UUID.randomUUID();
@@ -45,8 +45,8 @@ public final class ExplosionGameTests {
                 "A cancelled projection must not flash the array at the scheduled chant");
         var release=new ExplosionCast(owner,eye,gaze,Vec3.ZERO,open,ExplosionCast.Stage.RELEASE,open+ExplosionCast.CHARGE);
         var wave=ExplosionView.arms(release,eye,release.changed()+ExplosionCast.IMPACT+25.5);
-        test.assertTrue(wave.brace()>.9 && wave.material()==0 && wave.lift()==0 && wave.drive()==0,
-                "The wave must brace the main hand without re-summoning the staff or lifting the other hand");
+        test.assertTrue(wave.brace()>.9 && wave.material()==1 && wave.lift()==0 && wave.drive()==0,
+                "The wave must brace the still-solid staff without lifting the other hand");
         test.succeed();
     }
     @GameTest(template="arena",batch="cleavetime_explosion")
@@ -104,8 +104,11 @@ public final class ExplosionGameTests {
         test.runAfterDelay((ExplosionCast.PROJECTION+ExplosionCast.CHARGE)+2,()->{
             test.assertTrue(!level.getBlockState(target).isAir() && pig.isAlive(),"Holding a ready spell struck early");
             SpellNet.handle(player,SpellNet.Action.EXPLOSION_RELEASE);
+            var staff=player.getMainHandItem();
+            test.assertTrue(staff.is(CleaveTime.EXPLOSION_STAFF.get()),"First release consumed the projected staff");
+            player.getInventory().selected=1;
             SpellNet.handle(player,SpellNet.Action.SELECT_CLEAVE);
-            SpellNet.handle(player,SpellNet.Action.SELECT_EXPLOSION);
+            player.getInventory().selected=0;
             player.moveTo(second.getX()+.5,second.getY()+.5-player.getEyeHeight(),second.getZ()+20.5,180,0);
             SpellNet.handle(player,SpellNet.Action.EXPLOSION_PRESS);
             test.runAfterDelay(ExplosionCast.IMPACT-1,()-> test.assertTrue(!level.getBlockState(target).isAir(),"White point or gold ring struck early"));
@@ -114,13 +117,15 @@ public final class ExplosionGameTests {
                         && !pig.isAlive() && outer.getHealth()<outer.getMaxHealth(),"Released blast missed its locked surface or extended reach");
                 test.assertTrue(!level.getBlockState(inside).isAir(),"Outside of the bowl excavated before the wave arrived");
             });
-            test.runAfterDelay((ExplosionCast.PROJECTION+ExplosionCast.CHARGE)+2,()->{
+            test.runAfterDelay(ExplosionCast.CHARGE+2,()->{
                 test.assertTrue(level.getBlockState(inside).isAir(),"Bowl did not reach the 47th column");
                 test.assertTrue(level.getBlockState(deep).is(Blocks.STONE) && level.getBlockState(rim).is(Blocks.STONE)
                         && level.getBlockState(protectedRock).is(Blocks.BEDROCK) && level.getBlockState(chest).is(Blocks.CHEST),"Crater escaped its bounds");
                 test.assertTrue(!level.getBlockState(second).isAir(),"Second cast was released while held");
                 SpellNet.handle(player,SpellNet.Action.EXPLOSION_RELEASE);
                 SpellNet.handle(player,SpellNet.Action.EXPLOSION_RELEASE);
+                test.assertTrue(player.getMainHandItem()==staff && player.getInventory().countItem(staff.getItem())==1,
+                        "Repeated chant replaced or duplicated the staff");
                 test.runAfterDelay(ExplosionCast.IMPACT+2,()->{
                     test.assertTrue(level.getBlockState(second).isAir(),"Next cast could not begin on the first release tick");
                     level.setBlockAndUpdate(second,Blocks.STONE.defaultBlockState());
@@ -139,6 +144,14 @@ public final class ExplosionGameTests {
         level.setBlockAndUpdate(target,Blocks.GRASS_BLOCK.defaultBlockState());
         var player=aim(test,target);
         SpellNet.handle(player,SpellNet.Action.EXPLOSION_PRESS);
+        SpellNet.handle(player,SpellNet.Action.EXPLOSION_RELEASE);
+        test.assertTrue(player.getMainHandItem().isEmpty(),"Incomplete projection made a staff");
+        SpellNet.handle(player,SpellNet.Action.EXPLOSION_PRESS);
+        test.runAfterDelay(ExplosionCast.PROJECTION+1,()->{
+            SpellNet.afterTick(player);
+            test.assertTrue(player.getMainHandItem().is(CleaveTime.EXPLOSION_STAFF.get()),
+                    "Staff was not placed before the end of the chant");
+        });
         test.runAfterDelay((ExplosionCast.PROJECTION+ExplosionCast.CHARGE)-2,()->{
             SpellNet.handle(player,SpellNet.Action.EXPLOSION_RELEASE);
             SpellNet.handle(player,SpellNet.Action.EXPLOSION_PRESS);
@@ -147,6 +160,8 @@ public final class ExplosionGameTests {
         });
         test.runAfterDelay((ExplosionCast.PROJECTION+ExplosionCast.CHARGE)*2+2,()->{
             SpellNet.handle(player,SpellNet.Action.EXPLOSION_RELEASE);
+            test.assertTrue(player.getInventory().countItem(CleaveTime.EXPLOSION_STAFF.get())==1,
+                    "Cancelling the chant or changing slots consumed the staff");
             test.assertTrue(level.getBlockState(target).is(Blocks.GRASS_BLOCK),
                     "Interrupted cast survived slot change");
             level.removeBlock(target,false); player.discard(); test.succeed();

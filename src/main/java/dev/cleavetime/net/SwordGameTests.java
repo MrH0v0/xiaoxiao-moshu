@@ -129,14 +129,19 @@ public final class SwordGameTests {
                 a.act(form == SwordForm.MORGAN ? Action.SELECT_MORGAN : Action.SELECT_EXCALIBUR);
                 Mob target=a.pig(5,0);
                 for (int stop : new int[]{form.projectionTicks()-1, form.projectionTicks(), form.introTicks()-1}) {
+                    a.player.getInventory().selected = stop < form.projectionTicks() ? 0 : stop == form.projectionTicks() ? 1 : 2;
                     a.act(Action.SWORD_PRESS);
                     a.ticks(stop);
                     a.act(Action.SWORD_PRESS);
                     var state=SpellNet.state(a.player);
                     test.assertTrue(state.introTicks()==stop && state.swordTicks()==-1,
                             "Charge started or repeated press restarted projection");
+                    var stack=a.player.getMainHandItem();
+                    test.assertTrue(stop<form.projectionTicks()?stack.isEmpty():SpellNet.relic(stack)==state.mode(),
+                            "Sword must become an item precisely at the end of projection");
                     a.act(Action.SWORD_RELEASE);
                     a.ticks(form.impactTick+3);
+                    test.assertTrue(a.player.getMainHandItem()==stack,"Cancelling grip removed or replaced the sword");
                     test.assertTrue(SpellNet.state(a.player).introTicks()==-1 && target.getHealth()==100,
                             "Preparation survived release or dealt damage");
                 }
@@ -144,13 +149,57 @@ public final class SwordGameTests {
                 test.assertTrue(SpellNet.state(a.player).swordTicks()==0,"Two-hand contact must start at zero");
                 a.ticks(1);
                 test.assertTrue(SpellNet.state(a.player).swordTicks()==1,"First charge tick missing");
-                a.player.getInventory().setItem(0,new ItemStack(CleaveTime.STAFF.get()));
+                a.player.getInventory().setItem(a.player.getInventory().selected,new ItemStack(CleaveTime.STAFF.get()));
                 a.ticks(1);
                 a.act(Action.SWORD_PRESS);
                 MindMenu.input(a.player,MindMenu.OPEN);
                 test.assertTrue(!SpellNet.canCast(a.player) && SpellNet.state(a.player).swordTicks()==-1
                         && SpellNet.state(a.player).introTicks()==-1,"A held legacy item allowed casting");
             }
+        }
+        test.succeed();
+    }
+
+    @GameTest(template="arena", batch="cleavetime_swords")
+    public static void projectedSwordCanBeStoredDroppedAndReused(GameTestHelper test) {
+        for(var form:SwordForm.values()) try(var a=new Arena(test,96)) {
+            var inv=a.player.getInventory();
+            var item=form==SwordForm.MORGAN?CleaveTime.MORGAN.get():CleaveTime.EXCALIBUR.get();
+            a.act(form==SwordForm.MORGAN?Action.SELECT_MORGAN:Action.SELECT_EXCALIBUR);
+            a.act(Action.SWORD_PRESS);
+            a.ticks(form.projectionTicks()-1);
+            var occupied=new ItemStack(net.minecraft.world.item.Items.STONE);
+            inv.setItem(0,occupied);
+            a.ticks(1);
+            test.assertTrue(inv.getItem(0)==occupied && SpellNet.state(a.player).introTicks()<0,
+                    "Projection replaced an occupied slot");
+            inv.selected=1;
+            a.startCharge();
+            a.ticks(form.chargeTicks);
+            var stack=inv.getItem(1);
+            a.act(Action.SWORD_RELEASE);
+            a.ticks(100);
+            test.assertTrue(stack.is(item) && inv.getItem(1)==stack && inv.countItem(item)==1,
+                    "Release must leave the same sword in the hand");
+            inv.selected=2;
+            a.act(Action.SELECT_CLEAVE);
+            inv.setItem(4,inv.removeItem(1,1));
+            inv.load(inv.save(new net.minecraft.nbt.ListTag()));
+            inv.selected=4;
+            a.act(Action.SWORD_PRESS);
+            a.ticks(form.gripTicks()-1);
+            test.assertTrue(SpellNet.state(a.player).swordTicks()==-1,"Reused sword skipped grip");
+            a.ticks(1);
+            test.assertTrue(SpellNet.state(a.player).swordTicks()==0 && inv.countItem(item)==1,
+                    "Saved sword could not charge without projecting again");
+            var dropped=a.player.drop(inv.removeItem(4,1),false);
+            a.ticks(1);
+            test.assertTrue(SpellNet.state(a.player).swordTicks()==-1 && inv.countItem(item)==0
+                    && SpellNet.state(a.player).mode()==SpellNet.Mode.CLEAVE,
+                    "Dropping a sword must stop charging and restore the empty-hand spell");
+            dropped.setNoPickUpDelay();
+            dropped.playerTouch(a.player);
+            test.assertTrue(inv.countItem(item)==1,"Dropped sword could not be picked up");
         }
         test.succeed();
     }
@@ -194,7 +243,8 @@ public final class SwordGameTests {
 
         void startCharge() {
             act(Action.SWORD_PRESS);
-            ticks(SpellNet.state(player).mode().sword.introTicks());
+            var form = SpellNet.state(player).mode().sword;
+            ticks(player.getMainHandItem().isEmpty() ? form.introTicks() : form.gripTicks());
         }
 
         void act(Action action) { SpellNet.handle(player, action); }
@@ -316,6 +366,7 @@ public final class SwordGameTests {
                         SwordBeam.CODEC.encode(wire,beam);
                         test.assertTrue(beam.equals(SwordBeam.CODEC.decode(wire)), "Release lost its power on the wire");
                         a.act(Action.SWORD_RELEASE);
+                        a.player.getInventory().selected = 1;
                         a.act(Action.SELECT_CLEAVE);
                         a.ticks(form.impactTick + (dark ? 2 : 1));
                         float expected = (dark ? 240 : 160) * (extra == 20 ? 2.5f : 15f);
@@ -378,7 +429,8 @@ public final class SwordGameTests {
                     test.assertTrue(splash.getHealth()<fringe.getHealth() && fringe.getHealth()<500,
                             "Missing radial falloff: " + splash.getHealth() + ", " + fringe.getHealth());
                     a.act(Action.SWORD_PRESS);
-                    test.assertTrue(SpellNet.state(a.player).introTicks()==0, "A fading crater locked the next projection");
+                    test.assertTrue(SpellNet.state(a.player).introTicks()==form.projectionTicks()
+                            && SpellNet.state(a.player).swordTicks()==-1, "A fading crater blocked the next two-hand grip");
                     a.act(Action.CANCEL);
                     a.ticks(30);
                     test.assertTrue(direct.getHealth()==health, "Contact and eruption struck the same target twice");
@@ -443,7 +495,11 @@ public final class SwordGameTests {
                 switch (run) {
                     case 0 -> a.act(Action.CANCEL);
                     case 1 -> a.player.getInventory().selected = slots[1];
-                    case 2 -> a.act(Action.SELECT_EXCALIBUR);
+                    case 2 -> {
+                        a.player.getInventory().selected = slots[1];
+                        a.ticks(1);
+                        a.act(Action.SELECT_EXCALIBUR);
+                    }
                     case 3 -> a.player.hurtTime = 5;
                 }
                 a.act(Action.SWORD_RELEASE);
@@ -451,6 +507,7 @@ public final class SwordGameTests {
                         "Interrupted ready sword hit in scenario " + run);
             }
             a.player.hurtTime = 0;
+            a.player.getInventory().selected = slots[1];
             a.act(Action.SELECT_CLEAVE);
             a.act(Action.SWORD_PRESS);
             a.ticks(61);

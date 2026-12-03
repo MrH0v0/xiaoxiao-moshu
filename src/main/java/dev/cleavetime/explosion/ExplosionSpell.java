@@ -38,9 +38,11 @@ public final class ExplosionSpell {
     public ExplosionSpell(ServerPlayer player, Vec3 target) {
         level = player.serverLevel();
         long now = level.getGameTime();
-        cast = new ExplosionCast(player.getUUID(), player.position(), player.getLookAngle(), target, now + ExplosionCast.PROJECTION, Stage.CHANT, now);
+        long opening = player.getMainHandItem().is(CleaveTime.EXPLOSION_STAFF.get()) ? now : now + ExplosionCast.PROJECTION;
+        cast = new ExplosionCast(player.getUUID(), player.position(), player.getLookAngle(), target, opening, Stage.CHANT, now);
         broadcast();
     }
+    public boolean formed() { return level.getGameTime() >= cast.opened(); }
     public void holding(ServerPlayer player) {
         if (level.getGameTime() - cast.changed() >= 20) change(Stage.CHANT, player.position(), player.getLookAngle());
     }
