@@ -10,24 +10,25 @@
 
 ## 本地命令
 
-Python 3.10+、Pillow 9.1+ 和 PATH 中的 ffmpeg、ffprobe（支持 `-fps_mode`）。从 Skill 根目录运行，输入可信、可用的本地单片文件。只选第一条非封面视频流。先用短段试磁盘开销。输出目录必须不存在。没有权限或工具时可用支持原生显示帧步进的播放器按同一协议手记，不能冒报自动校验。
+Python 3.10+、Pillow 9.1+ 和 PATH 中的 ffmpeg、ffprobe（支持 `-fps_mode`）。**在用户工作区或独立临时目录运行**，按本 Skill 所在路径（下文记为 `$SKILL_DIR`）调用脚本，**严禁将导出目录写入 Skill 或插件缓存目录**。输入可信、可用的本地单片文件。只选第一条非封面视频流。先用短段试磁盘开销。输出目录必须不存在。没有权限或工具时可用支持原生显示帧步进的播放器按同一协议手记，不能冒报自动校验。
 
 ```sh
-python scripts/frames.py inspect source.mp4
-python scripts/frames.py export source.mp4 part1 --frames 2136 2145 --native
-python scripts/frames.py export source.mp4 part2 --frames 2145 2163 --native
-python scripts/frames.py check source.mp4 part1 part2 --frames 2136 2163 --native --export-only
+python "$SKILL_DIR/scripts/frames.py" inspect source.mp4
+python "$SKILL_DIR/scripts/frames.py" export source.mp4 ./work/part1 --frames 2136 2145 --native
+python "$SKILL_DIR/scripts/frames.py" export source.mp4 ./work/part2 --frames 2145 2163 --native
+python "$SKILL_DIR/scripts/frames.py" check source.mp4 ./work/part1 ./work/part2 --frames 2136 2163 --native --export-only
 ```
 
-例子来自 [黑呆解放反转圣剑摩根时的远景闪光](../cases/frame-study.md)。也可用 `--time 71.2 72.1` 替换 `--frames …`，这是流原始 PTS 秒数。起点在两帧之间时纳入仍在显示的前一帧。尾帧时长未知时改用序号。长视频每次探测会扫描全流，优先一次导出、按页分工。原尺寸 PNG 占空间，可先只导出所有缩略页，再单独导出细节范围的原尺寸帧。
+例子来自 [黑呆解放反转圣剑摩根时的远景闪光](../cases/frame-study.md)。也可用 `--time 71.2 72.1` 替换 `--frames …`，这是流原始 PTS 秒数。起点在两帧之间时纳入仍在显示的前一帧。尾帧时长未知时改用序号。由于 `probe` 每次调用都会扫描并解码全流以校验时间戳完整性，超过数分钟的高清动画整集或长录屏建议先切出无损/有记录的工作片段（留母片哈希、裁切方式和区间）再逐帧分析，且优先一次导出、按页分工。
 
-- `frames.json` 含文件哈希、原始整数 PTS、时间基、生成图哈希。`pNNNNNN.png` 是每页最多九格的全序列，`--native` 加 `fNNNNNN.png` 原尺寸 RGB。RGB 转换不保证 HDR 色准。旋转、非方形像素、无法对齐的 PTS 或解码错误直接报错。若做校正副本，保留母片、校正方法和逐帧映射。
-- `review.csv` 中 first、last **都含在内**。看完各页才把对应 state 写为 `seen` 并填 observation，如 `#2144 大 X 仅一格，次页 #2145 核中出现细环`。单独记复看的原尺寸帧号。有重叠时，各批次相关页都需有记录。
-- 正式检查去掉 `--export-only`。`--native` 校验每张原尺寸文件存在和哈希，不能证明逐张放大过。分批交界重复对照末格和首格。失败后保留失败记录，在新目录重导同一区间。
+- `frames.json` 含文件哈希、原始整数 PTS、时间基、生成图哈希。`pNNNNNN.png` 是每页最多九格、带格间分隔缝的全序列，`--native` 加 `fNNNNNN.png` 原尺寸 RGB。RGB 转换不保证 HDR 色准。旋转、镜像/非单位显示矩阵、隔行扫描、非方形像素、无法对齐的 PTS 或解码错误直接报错。若做校正副本，保留母片、校正方法和逐帧映射。
+- `review.csv` 中 first、last **都含在内**。看完各页才把对应 state 写为 `seen` 并填 observation，如 `#2144 大 X 仅一格，次页 #2145 核中出现细环`。观察文本若含英文逗号 `,`，须按 CSV 规范用双引号包裹，脚本会拒绝多余列。单独记复看的原尺寸帧号。有重叠时，各批次相关页都需有记录。
+- 原尺寸 PNG 占空间，可先导出全段缩略页（`./work/all`），再对关键细节单独导出原尺寸帧（`./work/detail --native`）。校验时分两条命令执行：全段用普通 `check`，细节段单独用 `--native`（`--native` 要求传入的每个目录都含原尺寸 PNG）。
+- 正式检查去掉 `--export-only`。`--native` 校验每张原尺寸文件存在和哈希，不能证明逐张放大过。分批交界重复对照末格和首格。导出失败时会在输出目录写入 `INCOMPLETE.txt` 保留失败记录，请在全新目录重导同一区间。
 
 ```sh
-python scripts/frames.py check source.mp4 part1 part2 --frames 2136 2163 --native
-python scripts/test_frames.py
+python "$SKILL_DIR/scripts/frames.py" check source.mp4 ./work/part1 ./work/part2 --frames 2136 2163 --native
+python "$SKILL_DIR/scripts/test_frames.py"
 ```
 
 ## 转成可玩的时间线
