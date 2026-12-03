@@ -294,18 +294,22 @@ void plumeCrests(vec3 eye,vec3 dir,float nearT,float farT,float t,
     }
 }
 
-// The jet emerges inside the incandescent core and consumes it from below.
+// For a landing, Params.z is the confinement ratio. Only the pressurised
+// field uses it; the jet, excavation light and outer waves keep their size.
+float fieldRadius(float fill,float pressure){
+    return Params.z*(3.3+10.3*pressure)*fill;
+}
 float coreRadius(float fill,float pressure,float t){
-    return (1.+5.05*pressure)*fill*(1.-.24*smoothstep(11.0,12.28,t));
+    return Params.z*(1.+5.05*pressure)*fill*(1.-.35*smoothstep(10.85,12.28,t));
 }
 float coreHeight(float fill,float pressure){
-    return (.70+4.25*pressure)*fill;
+    return Params.z*(.70+4.25*pressure)*fill;
 }
 vec4 binding(vec3 eye,vec3 dir,float nearT,float farT,float t,out float at){
     at=-1.;
     float fill=smoothstep(-.08,3.4,t),pressure=smoothstep(1.1,10.2,t);
     if(fill<.03 || t>13.)return vec4(0.);
-    float radius=(3.3+10.3*pressure)*fill;
+    float radius=fieldRadius(fill,pressure);
     vec3 centre=vec3(0.,0.,.46*radius);
     vec3 size=radius*vec3(1.,1.,.94);
     vec3 o=(eye-centre)/size,d=dir/size;
@@ -340,8 +344,10 @@ vec4 binding(vec3 eye,vec3 dir,float nearT,float farT,float t,out float at){
     float life=smoothstep(.04,.56,fill)*smoothstep(-.45,-.15,latitude);
     float opacity=mix(.045,.97,window)*life;
     // The crown burns away first. The edges follow through the impact frame.
-    float burn=smoothstep(11.18,12.29,t+.80*latitude+.42*drift);
-    field+=vec3(.84,.044,.17)*burn*(.48+cloud);
+    float breach=t+1.25*latitude+.42*drift;
+    float burn=smoothstep(11.45,12.28,breach);
+    field+=vec3(1.,.048,.19)*burn*(.62+cloud);
+    field+=vec3(1.,.36,.62)*exp(-sq((breach-11.69)/.12))*(.25+.75*fine.b);
     opacity*=1.-burn;
     return vec4(field,opacity);
 }
@@ -368,7 +374,7 @@ vec4 blackLanding(vec3 p,vec3 ray,float t){
     // only the jet contributes (allow five band widths beyond its widest rim).
     float local=t-max(0.,y)*.046;
     if(y+Style.y<=-.82 || y>=115. || local>=42.)return vec4(0.);
-    float flare=max(.12,(3.3+10.3*press)*fill*1.72);
+    float flare=max(.12,fieldRadius(fill,press)*1.72);
     float jetLimit=1.84*1.24*(4.95+.026*max(0.,y));
     if(r>max(t<12.12?flare:0.,local>10.18?jetLimit:0.))return vec4(0.);
     float a=atan(p.y,p.x);
@@ -392,9 +398,9 @@ vec4 blackLanding(vec3 p,vec3 ray,float t){
         raw+=.22*corona;
         // A trench can already be open while the golden core is still confined.
         // Its lower stream feeds the sphere from the bed and hands off to the crimson jet.
-        float neck=(1.+1.65*press)*fill*(.78+.43*n.g+.11*boil);
+        float neck=Params.z*(1.+1.65*press)*fill*(.78+.43*n.g+.11*boil);
         raw+=fade(.21,.99,r/max(.08,neck))*fill*burn*fade(-.05,.88,y);
-        molten=mix(molten,vec3(1.38,1.32,1.24),smoothstep(9.3,10.38,t));
+        molten=mix(molten,ivory,.78*smoothstep(10.45,11.8,t-.45*corePoint.z));
     }
     float jet=0.;
     vec3 erupt=vec3(0.);
@@ -418,7 +424,7 @@ vec4 blackLanding(vec3 p,vec3 ray,float t){
         erupt=mix(erupt,vec3(.085,.005,.098),negativeSpace*.95);
     }
     vec4 wings=vec4(0.);
-    if(t>1. && t<12.12)wings=vents(p,ray,n,a,t,(3.3+10.3*press)*fill);
+    if(t>1. && t<12.12)wings=vents(p,ray,n,a,t,fieldRadius(fill,press));
     float density=raw+jet+wings.a;
     return vec4((molten*raw+erupt*jet+wings.rgb*wings.a)/max(.0001,density),
                 density*smoothstep(-.82,-.28,base)*fade(105.,115.,y)*fade(46.,53.,t));
@@ -651,13 +657,21 @@ vec4 moltenFace(vec3 eye,vec3 direction,float nearT,float farT,float t,out float
     float facing=sat(halfChord*sqrt(dd)), latitude=asin(clamp(normal.z,-1.,1.));
     float azimuth=atan(normal.y,normal.x);
     vec3 n=flow(normal*8.4+vec3(0.,0.,-t*2.),t*.48);
-    float swirl=sin(3.*latitude-2.*azimuth+3.4*n.g+t*.42);
-    float seam=exp(-9.*abs(swirl+.27*sin(4.*azimuth-t*.31)));
-    vec3 rim=mix(vec3(1.,.37,.033),vec3(1.,.74,.13),smoothstep(.32,.70,n.r));
-    vec3 goldLight=mix(vec3(1.,.81,.14),vec3(1.,1.,.78),sat(.66*facing+.60*seam+.24*n.g));
-    vec3 colour=mix(rim,goldLight,smoothstep(.16,.66,facing))*(1.+.64*sqrt(facing));
-    colour=mix(colour,vec3(1.48,1.37,1.29),smoothstep(9.3,10.38,t));
-    colour+=vec3(.96,.73,1.04)*fade(.22,.46,facing);
+    // Advect incandescent streaks to the crown. Keep an orange penumbra
+    // inside the white corona, even at peak pressure.
+    vec3 eddy=flow(normal*18.6+n*3.2+vec3(0.,0.,-t*3.9),t*.53);
+    float boil=3.2*(n.g-.48)+1.7*(eddy.r-.49);
+    float ripple=sin(4.*latitude-2.*azimuth+boil-t*.72);
+    float seam=fade(.025,.19,abs(ripple+.30*eddy.b));
+    float heat=sat((facing-.52)*1.82+.22*boil+.12*ripple);
+    vec3 colour=mix(vec3(1.,.25,.024),vec3(1.14,1.,.09),smoothstep(.04,.63,heat));
+    colour=mix(colour,ivory,.61*smoothstep(.51,.94,heat)+.38*seam);
+    float rim=fade(.35,.56,facing+.053*boil);
+    colour=mix(colour,vec3(1.24,.94,1.19),rim);
+    // Heat runs up a narrow central channel before engulfing the flanks.
+    float lateral=abs(dot(normal.xy,vec2(-direction.y,direction.x)))/max(.15,length(direction.xy));
+    float leading=t-.71*normal.z-1.58*lateral+.13*boil;
+    colour=mix(colour,vec3(1.28,1.11,1.07),smoothstep(9.96,10.69,leading));
     float opacity=(1.-exp(-2.4*thickness))*(.84+.16*sqrt(facing))*fade(11.06,12.18,t-.18*normal.z);
     return vec4(colour,opacity);
 }

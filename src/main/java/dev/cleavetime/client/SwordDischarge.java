@@ -100,7 +100,7 @@ final class SwordDischarge {
             emit(age,tick);
         }
         if(length<.04 || pathLength<.04) {
-            if(beam.landfall()!=null) SwordAftermath.draw(mesh,beam.landfall().subtract(camera),age,beam.form()==SwordForm.MORGAN,beam.heightScale(),rootDepth());
+            if(beam.landfall()!=null) SwordAftermath.draw(mesh,beam.landfall().subtract(camera),age,beam.form()==SwordForm.MORGAN,beam.heightScale(),rootDepth(),pathLength);
             return;
         }
         Vec3 start=origin.subtract(camera);
@@ -192,7 +192,7 @@ final class SwordDischarge {
                     }
                 }
                 landfallFlow(mesh,foot,bed,camera,after,dark);
-                SwordAftermath.draw(mesh,foot,after,dark,beam.heightScale(),floorDrop);
+                SwordAftermath.draw(mesh,foot,after,dark,beam.heightScale(),floorDrop,pathLength);
             }
             else if(after>=0 && after<18) {
                 double fadeAir=1-smooth(after/18);

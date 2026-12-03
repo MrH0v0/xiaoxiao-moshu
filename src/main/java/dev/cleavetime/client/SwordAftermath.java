@@ -16,13 +16,20 @@ final class SwordAftermath {
         double h=Math.max(0,height), lip=ramp(.20,1,h/57.);
         return 2.55+.019*h+(.68+2.45*freedom)*Math.pow(lip,1.35);
     }
-    static void draw(RitualMesh m,Vec3 ground,double age,boolean dark,double scale,double floorDrop){
+    // On short casts the field packs the charge into a smaller volume. Base it on
+    // the shot, never the moving camera. All witnesses thus see the same rupture.
+    private static double confinement(double scale,double reach) {
+        double span=Math.max(1.1,reach/30.);
+        return scale<=span?1:(span+.12*(scale-span))/scale;
+    }
+    static void draw(RitualMesh m,Vec3 ground,double age,boolean dark,double scale,double floorDrop,double reach){
         if(age<0 || age>=53)return;
         double below=floorDrop/scale;
         Vec3 bed=ground.add(0,-below,0);
-        SwordAtmosphere.add(SwordAtmosphere.LANDING,dark,ground,UP,EAST,112,age,age,1,below,scale);
+        double focus=dark?confinement(scale,reach):1.;
+        SwordAtmosphere.add(SwordAtmosphere.LANDING,dark,ground,UP,EAST,112,age,focus,1,below,scale);
         if(scale>1)m.place(ground,ground,0,0,1,0,scale,scale);
-        if(dark)breach(m,ground,age,scale,below);else spill(m,ground,age,below);
+        if(dark)breach(m,ground,age,scale,below,focus);else spill(m,ground,age,below);
         SwordPressure.landing(m,ground,age,dark,scale);
         ejecta(m,ground,age,dark);
         cooling(m,bed,age,dark);
@@ -80,16 +87,16 @@ final class SwordAftermath {
         }
     }
 
-    private static void breach(RitualMesh m,Vec3 ground,double t,double scale,double below){
+    private static void breach(RitualMesh m,Vec3 ground,double t,double scale,double below,double focus){
         double fill=ramp(0,3.4,t), press=ramp(1.1,10.2,t), tear=ramp(11.22,14.2,t);
-        double radius=(3.3+10.3*press)*fill;
-        Vec3 core=ground.add(0,(.70+4.25*press)*fill,0);
+        double radius=(3.3+10.3*press)*fill*focus;
+        Vec3 core=ground.add(0,(.70+4.25*press)*fill*focus,0);
         SwordAtmosphere.impact(ground.lerp(core,scale),(t-SwordForm.MORGAN_BURST)*SwordForm.ENERGY_STRETCH,true,true);
         if(t<12.6 && fill>.01){
             double raw=fill*(1-ramp(11,12.15,t));
             if(!SwordAtmosphere.available()) {
                 double rise=ramp(10.55,11.74,t);
-                double heart=(1+5.05*press)*fill*(1-.24*ramp(11,12.28,t));
+                double heart=(1+5.05*press)*fill*focus*(1-.35*ramp(10.85,12.28,t));
                 if(below>0)m.shaft(ground.add(0,-below-.4,0),core,heart*.38,heart*.56,0xffb645,alpha(180*raw),alpha(240*raw));
                 m.spark(core,heart*2.15,0xffab30,alpha(248*raw));
                 m.spark(core,heart,0xffffcf,alpha(253*raw));
@@ -99,7 +106,7 @@ final class SwordAftermath {
                 double a=TURN*k/7+.15*Math.sin(.41*t+k);
                 Vec3 foot=ground.add(radial(a).scale(radius*.96)).add(0,.3,0);
                 Vec3 cap=ground.add(radial(a+.66).scale(radius*.65)).add(0,radius*1.17,0);
-                double jitter=1.1+2.3*press;
+                double jitter=(1.1+2.3*press)*focus;
                 bolt(m,foot,cap,radial(a+1.2),UP,jitter,0xda91ff,raw*(.35+.65*seed((int)(t/1.5)+k)),37*k+(int)(t/1.5));
             }
             // At ground level jets of raw light escape under the edge of the storm.
@@ -107,10 +114,10 @@ final class SwordAftermath {
                 double a=2.39996*k+.04*t;
                 double heat=raw*(.50+.48*Math.sin(t*1.27+k));
                 Vec3 start=ground.add(radial(a).scale(.72*radius)).add(0,.26,0);
-                Vec3 shoulder=ground.add(radial(a+.12).scale(radius*(1.14+.23*seed(k)))).add(0,heat*3.3,0);
-                Vec3 hook=ground.add(radial(a+.32).scale(radius*(1.22+.42*seed(k)))).add(0,heat*(4.0+4.*seed(k+22)),0);
-                m.shaft(start,shoulder,.59,.98,0xffad28,alpha(188*heat),alpha(243*heat));
-                m.shaft(shoulder,hook,.87,.014,0xffeb89,alpha(240*heat),alpha(46*heat));
+                Vec3 shoulder=ground.add(radial(a+.12).scale(radius*(1.14+.23*seed(k)))).add(0,focus*heat*3.3,0);
+                Vec3 hook=ground.add(radial(a+.32).scale(radius*(1.22+.42*seed(k)))).add(0,focus*heat*(4.0+4.*seed(k+22)),0);
+                m.shaft(start,shoulder,.59*focus,.98*focus,0xffad28,alpha(188*heat),alpha(243*heat));
+                m.shaft(shoulder,hook,.87*focus,.014,0xffeb89,alpha(240*heat),alpha(46*heat));
             }
         }
         // The pressure fronts outlive the dark field and climb the rising jet.
@@ -118,7 +125,7 @@ final class SwordAftermath {
             double age=Math.max(0,t-(11.25+.40*k));
             double life=fill*(1-ramp(20+k,34+2*k,t));
             if(life<.001)continue;
-            double r=radius*(1.10+.10*k)+age*(.51+.08*k);
+            double r=radius*(1.10+.10*k)+age*(.51+.08*k)+13.6*(1-focus)*ramp(0.,5.,age);
             double h=radius*(.21+.39*k)+age*(.28+.99*k);
             for(int l=0;l<3;l++) {
                 double a=l*TURN/3+k*.38+t*(.034+k*.005);
