@@ -18,6 +18,14 @@ abstract class HolySwordItemLayerMixin {
     @Inject(method="renderArmWithItem",at=@At("HEAD"),cancellable=true)
     private void cleavetime$heldSword(LivingEntity actor,ItemStack stack,ItemDisplayContext display,HumanoidArm arm,
             PoseStack poses,MultiBufferSource buffers,int light,CallbackInfo ci) {
-        if (SwordEffects.heldLayer(actor,stack,arm,poses,buffers,light)) ci.cancel();
+        if (SwordEffects.hideOffhand(actor,arm)) ci.cancel();
+    }
+
+    // Vanilla skips renderArmWithItem entirely when both stacks are empty.
+    @Inject(method="render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/LivingEntity;FFFFFF)V",at=@At("TAIL"))
+    private void cleavetime$project(PoseStack poses,MultiBufferSource buffers,int light,LivingEntity actor,
+            float walk,float speed,float partial,float age,float yaw,float pitch,CallbackInfo ci) {
+        if (((ItemInHandLayer<?,?>)(Object)this).getParentModel() instanceof net.minecraft.client.model.PlayerModel<?> model)
+            SwordEffects.projectionLayer(actor,model,poses,buffers,light,partial);
     }
 }

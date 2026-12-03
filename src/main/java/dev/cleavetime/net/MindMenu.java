@@ -62,7 +62,7 @@ public final class MindMenu {
         finally { settingRate.remove(); }
     }
     private static boolean eligible(ServerPlayer p) {
-        return p.isAlive() && p.isCreative() && p.getMainHandItem().is(CleaveTime.STAFF.get()) && p.containerMenu == p.inventoryMenu;
+        return SpellNet.canCast(p);
     }
     static void input(ServerPlayer p, int choice) {
         if (choice == SYNC) { SpellNet.syncSelection(p); return; }

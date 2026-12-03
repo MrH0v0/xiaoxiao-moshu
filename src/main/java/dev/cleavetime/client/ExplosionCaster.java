@@ -1,10 +1,6 @@
 package dev.cleavetime.client;
 
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.item.ItemDisplayContext;
-import net.neoforged.neoforge.client.event.RenderHandEvent;
-import com.mojang.math.Axis;
+import net.minecraft.world.phys.Vec3;
 import dev.cleavetime.CleaveTime;
 import dev.cleavetime.explosion.ExplosionCast;
 import dev.cleavetime.explosion.ExplosionScene;
@@ -42,11 +38,11 @@ public final class ExplosionCaster {
             lookedAway=-1;
         }
         if (cast!=null && lookedAway<0 && (framed.forward().dot(player.getLookAngle())<.9945
-                || !player.getMainHandItem().is(CleaveTime.STAFF.get())
+                || !StaffControls.holding(game)
                 || SpellNet.clientState().mode()!=SpellNet.Mode.EXPLOSION)) {
             lookedAway=player.level().getGameTime();
         }
-        long start=cast!=null && cast.stage()==ExplosionCast.Stage.CHANT ? cast.opened() : -1;
+        long start=cast!=null && cast.stage()==ExplosionCast.Stage.CHANT && game.level.getGameTime()>=cast.opened() ? cast.opened() : -1;
         if (voiced==player && started==start) return;
         if (arraySound!=null) game.getSoundManager().stop(arraySound);
         voiced=player; started=start; arraySound=null;
@@ -54,45 +50,25 @@ public final class ExplosionCaster {
         arraySound=new EntityBoundSoundInstance(CleaveTime.EXPLOSION_ARRAY.get(),SoundSource.PLAYERS,.85f,1,player,player.getRandom().nextLong());
         game.getSoundManager().play(arraySound);
     }
-    private static ExplosionView.Arms pose(LivingEntity actor,float partial) {
-        return ExplosionView.arms(current(actor),actor.getEyePosition(partial),actor.level().getGameTime()+partial);
-    }
-    @SubscribeEvent public static void hand(RenderHandEvent e) {
+    static ExplosionView.Arms pose(LivingEntity actor,float partial) {
         var game=Minecraft.getInstance();
-        var player=game.player;
-        if (e.getHand()!=InteractionHand.MAIN_HAND || player==null || game.getCameraEntity()!=player
-                || SpellNet.clientState().mode()!=SpellNet.Mode.EXPLOSION
-                || !e.getItemStack().is(CleaveTime.STAFF.get())) return;
-        e.setCanceled(true);
-        var p=pose(player,e.getPartialTick());
-        var arm=player.getMainArm();
-        int side=arm==HumanoidArm.RIGHT ? 1 : -1;
-        var grip=p.grip(side);
-        var mat=e.getPoseStack();
-        var buffers=e.getMultiBufferSource();
-        int light=SwordRelic.lit(e.getPackedLight(),.78*Math.max(p.lift()+p.drive(),p.brace()));
-        mat.pushPose();
-        double swing=Math.sin(Math.PI*e.getSwingProgress())*(1-p.lift())*(1-p.drive());
-        mat.translate(-side*.18*swing,-.52*e.getEquipProgress()+.12*swing,-.12*swing);
-        if (!player.isInvisible()) {
-            SwordRelic.arm(mat,buffers,light,player,arm,p.elbow(side),grip);
-        }
-        mat.translate(grip.x,grip.y,grip.z);
-        mat.mulPose(Axis.XP.rotationDegrees((float)(p.tilt()-26*swing)));
-        mat.mulPose(Axis.ZP.rotationDegrees((float)(side*p.sweep())));
-        if (side<0) mat.mulPose(Axis.YP.rotationDegrees(180));
-        mat.scale(.78f,.78f,.78f);
-        mat.translate(.27,.27,0);
-        game.getItemRenderer().renderStatic(e.getItemStack(), ItemDisplayContext.NONE,light,
-                OverlayTexture.NO_OVERLAY,mat,buffers,player.level(),player.getId());
-        mat.popPose();
+        if (!actor.isAlive() || !actor.getMainHandItem().isEmpty()
+                || actor==game.player && (!StaffControls.holding(game)
+                    || SpellNet.clientState().mode()!=SpellNet.Mode.EXPLOSION)) return null;
+        var p=ExplosionView.arms(current(actor),actor.getEyePosition(partial),actor.level().getGameTime()+partial);
+        return p.material()>0 || p.brace()>0 ? p : null;
+    }
+    static SwordRelic.Pose inHand(ExplosionView.Arms p,int sign) {
+        Vec3 axis=new Vec3(.52*sign,.83-.35*p.drive(),-.18-.47*p.drive()).normalize();
+        Vec3 edge=axis.cross(new Vec3(.78*sign,-.36,-.60)).scale(sign);
+        return new SwordRelic.Pose(p.grip(sign),axis,edge);
     }
     public static void poseBody(PlayerModel<?> m,LivingEntity actor,float partial) {
-        if (!actor.getMainHandItem().is(CleaveTime.STAFF.get())) return;
         var p=pose(actor,partial);
+        if (p==null) return;
         boolean left=actor.getMainArm()==HumanoidArm.LEFT;
         var hand=left?m.leftArm:m.rightArm; var other=left?m.rightArm:m.leftArm;
-        double hold=p.lift()+p.drive();
+        double hold=Math.max(p.lift(),p.drive());
         if (hold+p.brace()<.001) return;
         hand.xRot+=(float)((-1.95+m.head.xRot-hand.xRot)*hold+.63*p.drive()-.79*p.brace());
         hand.zRot+=(float)((left?1:-1)*(.31*p.lift()+.12*p.drive()-.48*p.brace()));

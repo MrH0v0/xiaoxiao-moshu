@@ -35,6 +35,8 @@ public final class ExplosionScene {
         return collect(cast,feet,eye,gaze,hand,now,null);
     }
     public static List<Plane> collect(ExplosionCast cast, Vec3 feet, Vec3 eye, Vec3 gaze, int hand, double now, Vec3 glow) {
+        if (now<cast.opened() || cast.stage()==ExplosionCast.Stage.CANCEL && cast.changed()<cast.opened())
+            return List.of();
         var scene = new ExplosionScene(cast, feet, eye, gaze, hand,glow,now);
         double age = Math.max(0,now-cast.opened());
         double change = Math.max(0,now-cast.changed());
@@ -262,6 +264,7 @@ public final class ExplosionScene {
 
     /** Let the world fall into shadow so the ritual and the hot plume light the scene. */
     public static double exposure(ExplosionCast c, Vec3 feet, Vec3 eye, double now) {
+        if (c.stage()==ExplosionCast.Stage.CANCEL && c.changed()<c.opened()) return 0;
         double local=1-ease((Math.min(eye.distanceTo(feet),eye.distanceTo(c.target()))-138)/42);
         double night=.96*local*ease((now-c.opened())/43);
         double t=now-c.changed();

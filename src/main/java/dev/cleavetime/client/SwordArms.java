@@ -40,12 +40,14 @@ final class SwordArms {
         grip=grip.add(sign*.070,0,0);
         Vec3 shoulder=new Vec3(sign*.46,-.66,-.035);
         Vec3 dir=grip.subtract(shoulder).normalize();
-        Vec3 pivot=grip.subtract(dir.scale(.55));
+        float reach=(float)(1+RitualFrame.smooth((-grip.z-.9)/.61)*.93);
+        Vec3 pivot=grip.subtract(dir.scale(.55*reach));
         var model=renderer.getModel();
         var skin=buffers.getBuffer(RenderType.entityCutoutNoCull(player.getSkin().texture()));
         pose.pushPose();
         pose.translate(pivot.x,pivot.y,pivot.z);
         pose.mulPose(new Quaternionf().rotationTo(0,1,0,(float)dir.x,(float)dir.y,(float)dir.z));
+        pose.scale(1,reach,1);
         pose.translate(right?.055:-.055,0,0);
         renderPart(right?model.rightArm:model.leftArm,pose,skin,light);
         if(player.isModelPartShown(right?PlayerModelPart.RIGHT_SLEEVE:PlayerModelPart.LEFT_SLEEVE))

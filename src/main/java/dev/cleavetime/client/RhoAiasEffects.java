@@ -16,7 +16,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.renderer.ShaderInstance;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
@@ -24,7 +23,6 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
-import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import org.joml.Matrix4f;
@@ -79,7 +77,7 @@ public final class RhoAiasEffects {
             }
             var game=Minecraft.getInstance();
             boolean first=player!=null && player==game.getCameraEntity() && game.options.getCameraType().isFirstPerson();
-            WardSurface.collect(surfaces,field,base,n,player!=null && player.getMainArm()==HumanoidArm.LEFT ? -1 : 1,
+            WardSurface.collect(surfaces,field,base,n,player!=null && player.getMainArm()==HumanoidArm.LEFT ? 1 : -1,
                     eye,world.getGameTime()+partial,first);
         }
         if (surfaces.isEmpty()) return;
@@ -123,7 +121,7 @@ public final class RhoAiasEffects {
         WardPose stance=stance(actor,partial);
         if(stance==null) return;
         float b=(float)stance.brace(), press=(float)stance.pressure();
-        boolean left=actor.getMainArm()==HumanoidArm.RIGHT;
+        boolean left=actor.getMainArm()==HumanoidArm.LEFT;
         var arm=left ? model.leftArm : model.rightArm;
         arm.xRot+=(-1.62f+model.head.xRot-arm.xRot)*b+.20f*press;
         arm.yRot+=(model.head.yRot+(left ? -.15f : .15f)-arm.yRot)*b;
@@ -135,15 +133,6 @@ public final class RhoAiasEffects {
         model.leftPants.copyFrom(model.leftLeg);
         model.rightPants.copyFrom(model.rightLeg);
         (left ? model.leftSleeve : model.rightSleeve).copyFrom(arm);
-    }
-    @SubscribeEvent public static void hand(RenderHandEvent e) {
-        var player=Minecraft.getInstance().player;
-        if (e.getHand()!=InteractionHand.MAIN_HAND || player==null || !player.getOffhandItem().isEmpty()) return;
-        WardPose pose=stance(player,e.getPartialTick());
-        if(pose==null) return;
-        int hand=player.getMainArm()==HumanoidArm.RIGHT ? 1 : -1;
-        SwordRelic.arm(e.getPoseStack(),e.getMultiBufferSource(),SwordRelic.lit(e.getPackedLight(),.85*pose.brace()),
-                player,player.getMainArm().getOpposite(),pose.elbow(hand),pose.palm(hand));
     }
     @SubscribeEvent public static void fov(ViewportEvent.ComputeFov e) {
         var game=Minecraft.getInstance();

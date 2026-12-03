@@ -17,6 +17,7 @@ import net.minecraft.world.phys.Vec3;
 public record ExplosionCast(UUID owner, Vec3 feet, Vec3 forward, Vec3 target, long opened, Stage stage, long changed)
         implements CustomPacketPayload {
     public enum Stage { CHANT, RELEASE, CANCEL }
+    public static final int PROJECTION = 56; // 2.8 seconds before the original chant
     public static final int CHARGE = 160;
     public static final int POINT = 67;            // F2326 to F2426 at the source cadence
     public static final int IMPACT = POINT + 9;    // F2439, the first fire after the negative
@@ -39,7 +40,7 @@ public record ExplosionCast(UUID owner, Vec3 feet, Vec3 forward, Vec3 target, lo
     private static final Map<Level, List<ExplosionCast>> views = new WeakHashMap<>();
     public void receive(Level level) {
         var live = views.computeIfAbsent(level, ignored -> new ArrayList<>());
-        // One held spell per staff. Earlier releases continue in world space even during another chant.
+        // One held spell per caster. Earlier releases continue in world space even during another chant.
         live.removeIf(c -> c.expired(level.getGameTime()) ||
                 c.owner.equals(owner) && (c.opened == opened || c.stage != Stage.RELEASE));
         live.add(this);

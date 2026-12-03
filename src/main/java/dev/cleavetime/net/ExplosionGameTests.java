@@ -24,6 +24,32 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class ExplosionGameTests {
     @GameTest(template="arena",batch="cleavetime_explosion")
+    public static void explosionProjectionPrecedesArrayAndDoesNotReappearOnRecoil(GameTestHelper test) {
+        var gaze=new Vec3(0,0,-1);
+        var eye=new Vec3(0,0,82);
+        var owner=UUID.randomUUID();
+        int open=ExplosionCast.PROJECTION;
+        var cast=new ExplosionCast(owner,eye,gaze,Vec3.ZERO,open,ExplosionCast.Stage.CHANT,0);
+        var half=ExplosionView.arms(cast,eye,open/2.);
+        test.assertTrue(half.material()>.4 && half.material()<.6
+                && ExplosionScene.collect(cast,eye,eye,gaze,1,open-1).isEmpty()
+                && ExplosionView.sample(cast,eye,gaze,open-1).zoom()==1,
+                "Projection must build the staff before the chant and framing");
+        test.assertTrue(ExplosionView.arms(cast,eye,open).material()==1
+                && !ExplosionScene.collect(cast,eye,eye,gaze,1,open+20).isEmpty(),
+                "Completed projection did not open the array");
+        var cancel=new ExplosionCast(owner,eye,gaze,Vec3.ZERO,open,ExplosionCast.Stage.CANCEL,open-1);
+        test.assertTrue(ExplosionScene.collect(cancel,eye,eye,gaze,1,open+2).isEmpty()
+                && ExplosionScene.exposure(cancel,eye,eye,open+2)==0
+                && ExplosionView.arms(cancel,eye,open+ExplosionCast.CANCEL_TAIL).material()==0,
+                "A cancelled projection must not flash the array at the scheduled chant");
+        var release=new ExplosionCast(owner,eye,gaze,Vec3.ZERO,open,ExplosionCast.Stage.RELEASE,open+ExplosionCast.CHARGE);
+        var wave=ExplosionView.arms(release,eye,release.changed()+ExplosionCast.IMPACT+25.5);
+        test.assertTrue(wave.brace()>.9 && wave.material()==0 && wave.lift()==0 && wave.drive()==0,
+                "The wave must brace the main hand without re-summoning the staff or lifting the other hand");
+        test.succeed();
+    }
+    @GameTest(template="arena",batch="cleavetime_explosion")
     public static void explosionFramesOnlyTheTargetAndBracesAsTheWaveArrives(GameTestHelper test) {
         var gaze=new Vec3(0,0,-1);
         var near=new Vec3(0,0,34);
@@ -51,13 +77,13 @@ public final class ExplosionGameTests {
     private static ServerPlayer aim(GameTestHelper test, BlockPos target) {
         var p=test.makeMockServerPlayerInLevel();
         p.setGameMode(GameType.CREATIVE);
-        p.getInventory().setItem(0,new ItemStack(CleaveTime.STAFF.get()));
+        p.getInventory().setItem(0,ItemStack.EMPTY);
         p.getInventory().selected=0; p.setNoGravity(true); p.getAbilities().flying=true;
         p.moveTo(target.getX()+.5,target.getY()+.5-p.getEyeHeight(),target.getZ()+20.5,180,0);
         SpellNet.handle(p,SpellNet.Action.SELECT_EXPLOSION);
         return p;
     }
-    @GameTest(template="arena",batch="cleavetime_explosion",timeoutTicks=530)
+    @GameTest(template="arena",batch="cleavetime_explosion",timeoutTicks=642)
     public static void explosionCommitsAimedCraterAtFirstFlame(GameTestHelper test) {
         var level=test.getLevel();
         var target=test.absolutePos(new BlockPos(2,170,2));
@@ -75,7 +101,7 @@ public final class ExplosionGameTests {
         test.runAfterDelay(70,()->{
             player.setYRot(90); SpellNet.handle(player,SpellNet.Action.EXPLOSION_PRESS);
         });
-        test.runAfterDelay(ExplosionCast.CHARGE+2,()->{
+        test.runAfterDelay((ExplosionCast.PROJECTION+ExplosionCast.CHARGE)+2,()->{
             test.assertTrue(!level.getBlockState(target).isAir() && pig.isAlive(),"Holding a ready spell struck early");
             SpellNet.handle(player,SpellNet.Action.EXPLOSION_RELEASE);
             SpellNet.handle(player,SpellNet.Action.SELECT_CLEAVE);
@@ -88,7 +114,7 @@ public final class ExplosionGameTests {
                         && !pig.isAlive() && outer.getHealth()<outer.getMaxHealth(),"Released blast missed its locked surface or extended reach");
                 test.assertTrue(!level.getBlockState(inside).isAir(),"Outside of the bowl excavated before the wave arrived");
             });
-            test.runAfterDelay(ExplosionCast.CHARGE+2,()->{
+            test.runAfterDelay((ExplosionCast.PROJECTION+ExplosionCast.CHARGE)+2,()->{
                 test.assertTrue(level.getBlockState(inside).isAir(),"Bowl did not reach the 47th column");
                 test.assertTrue(level.getBlockState(deep).is(Blocks.STONE) && level.getBlockState(rim).is(Blocks.STONE)
                         && level.getBlockState(protectedRock).is(Blocks.BEDROCK) && level.getBlockState(chest).is(Blocks.CHEST),"Crater escaped its bounds");
@@ -100,26 +126,26 @@ public final class ExplosionGameTests {
                     level.setBlockAndUpdate(second,Blocks.STONE.defaultBlockState());
                 });
             });
-            test.runAfterDelay(ExplosionCast.CHARGE+ExplosionCast.IMPACT+89,()->{
+            test.runAfterDelay((ExplosionCast.PROJECTION+ExplosionCast.CHARGE)+ExplosionCast.IMPACT+89,()->{
                 test.assertTrue(level.getBlockState(second).is(Blocks.STONE),"Repeated release struck twice");
                 for (var p:List.of(second,deep,rim,protectedRock,chest)) level.removeBlock(p,false);
                 outer.discard(); pig.discard(); player.discard(); test.succeed();
             });
         });
     }
-    @GameTest(template="arena",batch="cleavetime_explosion",timeoutTicks=350)
+    @GameTest(template="arena",batch="cleavetime_explosion",timeoutTicks=462)
     public static void explosionEarlyReleaseAndSlotChangeDispel(GameTestHelper test) {
         var level=test.getLevel(); var target=test.absolutePos(new BlockPos(2,70,2));
         level.setBlockAndUpdate(target,Blocks.GRASS_BLOCK.defaultBlockState());
         var player=aim(test,target);
         SpellNet.handle(player,SpellNet.Action.EXPLOSION_PRESS);
-        test.runAfterDelay(ExplosionCast.CHARGE-2,()->{
+        test.runAfterDelay((ExplosionCast.PROJECTION+ExplosionCast.CHARGE)-2,()->{
             SpellNet.handle(player,SpellNet.Action.EXPLOSION_RELEASE);
             SpellNet.handle(player,SpellNet.Action.EXPLOSION_PRESS);
             player.getInventory().selected=1; SpellNet.afterTick(player);
             player.getInventory().selected=0;
         });
-        test.runAfterDelay(ExplosionCast.CHARGE*2+2,()->{
+        test.runAfterDelay((ExplosionCast.PROJECTION+ExplosionCast.CHARGE)*2+2,()->{
             SpellNet.handle(player,SpellNet.Action.EXPLOSION_RELEASE);
             test.assertTrue(level.getBlockState(target).is(Blocks.GRASS_BLOCK),
                     "Interrupted cast survived slot change");

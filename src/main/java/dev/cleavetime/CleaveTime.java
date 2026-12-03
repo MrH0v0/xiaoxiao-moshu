@@ -11,14 +11,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
-import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
@@ -62,6 +60,7 @@ public final class CleaveTime {
         return SOUNDS.register(path, () -> SoundEvent.createVariableRangeEvent(id(path)));
     }
 
+    // Registry entry only, so existing saves containing the retired item still load.
     public static final DeferredItem<Item> STAFF = ITEMS.registerSimpleItem("staff", new Item.Properties().stacksTo(1));
     public static final DeferredHolder<EntityType<?>, EntityType<FlyingStructure>> ASSEMBLY =
         ENTITIES.register("flying_structure", () -> EntityType.Builder.<FlyingStructure>of(FlyingStructure::new, MobCategory.MISC)
@@ -73,7 +72,6 @@ public final class CleaveTime {
         ENTITIES.register(modBus);
         SOUNDS.register(modBus);
         modBus.addListener(SpellNet::register);
-        modBus.addListener(CleaveTime::creativeTab);
         NeoForge.EVENT_BUS.addListener(CleaveTime::beforeTick);
         NeoForge.EVENT_BUS.addListener(CleaveTime::afterTick);
         NeoForge.EVENT_BUS.addListener(CleaveTime::onUnload);
@@ -86,10 +84,6 @@ public final class CleaveTime {
 
     private static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) SpellNet.leave(player);
-    }
-
-    private static void creativeTab(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) event.accept(STAFF);
     }
 
     private static void beforeTick(LevelTickEvent.Pre event) {

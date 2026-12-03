@@ -86,12 +86,12 @@ public final class SwordChargeAudio {
         voices.values().forEach(v->v.seen=false);
         var state=SpellNet.clientState();
         var p=game.player;
-        if (p.isAlive() && p.getMainHandItem().is(CleaveTime.STAFF.get())
+        if (SpellNet.canCast(p)
                 && state.swordTicks()>=0 && state.mode().sword!=null)
             hear(p,state.mode().sword,state.swordTicks(),-1);
         SwordSignal.bind(level);
         for(var signal:SwordSignal.observers(level.getGameTime()))
-            if(signal.started()>=0 && signal.form()!=null && level.getEntity(signal.actor()) instanceof Player actor
+            if(signal.started()>=0 && level.getGameTime()>=signal.started() && signal.form()!=null && level.getEntity(signal.actor()) instanceof Player actor
                     && actor!=p && actor.isAlive() && actor.distanceToSqr(p)<80*80)
                 hear(actor,signal.form(),(int)Math.clamp(level.getGameTime()-signal.started(),0L,250L),signal.started());
         voices.values().removeIf(v -> {

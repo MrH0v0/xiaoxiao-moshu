@@ -10,7 +10,6 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.cleavetime.CleaveTime;
 import dev.cleavetime.explosion.ExplosionCast;
 import dev.cleavetime.explosion.ExplosionScene;
-import dev.cleavetime.explosion.ExplosionView;
 import java.io.IOException;
 import java.util.ArrayList;
 import net.minecraft.client.Minecraft;
@@ -127,9 +126,13 @@ public final class ExplosionEffects {
             Vec3 gaze=cast.stage()==ExplosionCast.Stage.CHANT && actor!=null ? actor.getViewVector(partial) : cast.forward();
             int hand=actor!=null && actor.getMainArm()==HumanoidArm.LEFT ? -1 : 1;
             Vec3 glow=null;
-            if (cast==held && (cast.stage()!=ExplosionCast.Stage.RELEASE || now-cast.changed()<18)) {
-                double aspect=(double)game.getWindow().getWidth()/game.getWindow().getHeight();
-                glow=ExplosionView.arms(cast,eye,now).glow(hand,eye,clipToWorld,aspect);
+            if (cast==held && actor!=null && (cast.stage()!=ExplosionCast.Stage.RELEASE || now-cast.changed()<18)) {
+                var pose=ExplosionCaster.pose(actor,partial);
+                if (pose!=null && pose.material()>0) {
+                    Vec3 tip=ProjectedRelic.relative(ExplosionCaster.inHand(pose,hand),ProjectedRelic.ORB);
+                    double aspect=(double)game.getWindow().getWidth()/game.getWindow().getHeight();
+                    glow=pose.glow(tip,eye,clipToWorld,aspect);
+                }
             }
             planes.addAll(ExplosionScene.collect(cast,feet,eye,gaze,hand,now,glow));
             double tint=ExplosionScene.exposure(cast,feet,eye,now);

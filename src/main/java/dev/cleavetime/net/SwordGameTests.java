@@ -59,7 +59,7 @@ public final class SwordGameTests {
             a.player.serverLevel().setBlockAndUpdate(cover,Blocks.STONE.defaultBlockState());
             try {
                 a.act(form==SwordForm.MORGAN ? Action.SELECT_MORGAN:Action.SELECT_EXCALIBUR);
-                a.act(Action.SWORD_PRESS);
+                a.startCharge();
                 a.ticks((int)form.pulseBirth(0));
                 test.assertTrue(near.getHealth()==100,"Damage preceded the first visible wave");
                 a.ticks(3);
@@ -122,6 +122,39 @@ public final class SwordGameTests {
         test.succeed();
     }
 
+    @GameTest(template="arena", batch="cleavetime_swords")
+    public static void assemblyAndGripContributeZeroCharge(GameTestHelper test) {
+        for (var form : SwordForm.values()) {
+            try (var a = new Arena(test, 95)) {
+                a.act(form == SwordForm.MORGAN ? Action.SELECT_MORGAN : Action.SELECT_EXCALIBUR);
+                Mob target=a.pig(5,0);
+                for (int stop : new int[]{form.projectionTicks()-1, form.projectionTicks(), form.introTicks()-1}) {
+                    a.act(Action.SWORD_PRESS);
+                    a.ticks(stop);
+                    a.act(Action.SWORD_PRESS);
+                    var state=SpellNet.state(a.player);
+                    test.assertTrue(state.introTicks()==stop && state.swordTicks()==-1,
+                            "Charge started or repeated press restarted projection");
+                    a.act(Action.SWORD_RELEASE);
+                    a.ticks(form.impactTick+3);
+                    test.assertTrue(SpellNet.state(a.player).introTicks()==-1 && target.getHealth()==100,
+                            "Preparation survived release or dealt damage");
+                }
+                a.startCharge();
+                test.assertTrue(SpellNet.state(a.player).swordTicks()==0,"Two-hand contact must start at zero");
+                a.ticks(1);
+                test.assertTrue(SpellNet.state(a.player).swordTicks()==1,"First charge tick missing");
+                a.player.getInventory().setItem(0,new ItemStack(CleaveTime.STAFF.get()));
+                a.ticks(1);
+                a.act(Action.SWORD_PRESS);
+                MindMenu.input(a.player,MindMenu.OPEN);
+                test.assertTrue(!SpellNet.canCast(a.player) && SpellNet.state(a.player).swordTicks()==-1
+                        && SpellNet.state(a.player).introTicks()==-1,"A held legacy item allowed casting");
+            }
+        }
+        test.succeed();
+    }
+
     private static final class Arena implements AutoCloseable {
         final ServerPlayer player;
         final Vec3 feet;
@@ -134,7 +167,7 @@ public final class SwordGameTests {
         Arena(GameTestHelper test, BlockPos start) {
             player = test.makeMockServerPlayerInLevel();
             player.setGameMode(GameType.CREATIVE);
-            player.getInventory().setItem(0, new ItemStack(CleaveTime.STAFF.get()));
+            player.getInventory().setItem(0, ItemStack.EMPTY);
             player.getInventory().selected = 0;
             feet = Vec3.atBottomCenterOf(test.absolutePos(start));
             player.moveTo(feet.x, feet.y, feet.z, -90, 0);
@@ -157,6 +190,11 @@ public final class SwordGameTests {
 
         void ticks(int count) {
             for (int i=0; i<count; i++) SpellNet.afterTick(player);
+        }
+
+        void startCharge() {
+            act(Action.SWORD_PRESS);
+            ticks(SpellNet.state(player).mode().sword.introTicks());
         }
 
         void act(Action action) { SpellNet.handle(player, action); }
@@ -212,12 +250,12 @@ public final class SwordGameTests {
             test.getLevel().setBlockAndUpdate(wall, Blocks.STONE.defaultBlockState());
             try {
                 a.act(Action.SELECT_EXCALIBUR);
-                a.act(Action.SWORD_PRESS);
+                a.startCharge();
                 a.ticks(39);
                 a.act(Action.SWORD_RELEASE);
                 test.assertTrue(near.getHealth()==100 && SpellNet.state(a.player).swordTicks()==-1, "Early release fired gold");
                 a.player.moveTo(a.feet.x, a.feet.y, a.feet.z-5, 0, 0);
-                a.act(Action.SWORD_PRESS);
+                a.startCharge();
                 a.ticks(17);
                 a.act(Action.SWORD_PRESS);
                 a.ticks(23);
@@ -267,7 +305,7 @@ public final class SwordGameTests {
                     FriendlyByteBuf wire = new FriendlyByteBuf(Unpooled.buffer());
                     try {
                         a.act(dark ? Action.SELECT_MORGAN : Action.SELECT_EXCALIBUR);
-                        a.act(Action.SWORD_PRESS);
+                        a.startCharge();
                         a.ticks(form.chargeTicks + extra);
                         var state = SpellNet.state(a.player);
                         SpellNet.State.CODEC.encode(wire,state);
@@ -321,7 +359,7 @@ public final class SwordGameTests {
                 level.setBlockAndUpdate(bedrock,Blocks.BEDROCK.defaultBlockState());
                 try {
                     a.act(dark ? Action.SELECT_MORGAN : Action.SELECT_EXCALIBUR);
-                    a.act(Action.SWORD_PRESS);
+                    a.startCharge();
                     a.ticks(form.chargeTicks);
                     a.act(Action.SWORD_RELEASE);
                     int arrival = form.impactTick + (dark ? 2 : 1);
@@ -340,7 +378,7 @@ public final class SwordGameTests {
                     test.assertTrue(splash.getHealth()<fringe.getHealth() && fringe.getHealth()<500,
                             "Missing radial falloff: " + splash.getHealth() + ", " + fringe.getHealth());
                     a.act(Action.SWORD_PRESS);
-                    test.assertTrue(SpellNet.state(a.player).swordTicks()==0, "A fading crater locked the next charge");
+                    test.assertTrue(SpellNet.state(a.player).introTicks()==0, "A fading crater locked the next projection");
                     a.act(Action.CANCEL);
                     a.ticks(30);
                     test.assertTrue(direct.getHealth()==health, "Contact and eruption struck the same target twice");
@@ -371,11 +409,11 @@ public final class SwordGameTests {
             test.getLevel().setBlockAndUpdate(wall, Blocks.BRICKS.defaultBlockState());
             try {
                 a.act(Action.SELECT_MORGAN);
-                a.act(Action.SWORD_PRESS);
+                a.startCharge();
                 a.ticks(59);
                 a.act(Action.SWORD_RELEASE);
                 test.assertTrue(exposed.getHealth()==100, "Morgan fired before its full hold");
-                a.act(Action.SWORD_PRESS);
+                a.startCharge();
                 a.ticks(60);
                 test.assertTrue(exposed.getHealth()==100, "Morgan damaged a target at readiness");
                 a.act(Action.SWORD_RELEASE);
@@ -396,11 +434,11 @@ public final class SwordGameTests {
         try (var a = new Arena(test, 58)) {
             var target = a.pig(3, 0);
             int[] slots = {0, 1};
-            a.player.getInventory().setItem(1, new ItemStack(CleaveTime.STAFF.get()));
+            a.player.getInventory().setItem(1, ItemStack.EMPTY);
             for (int run=0; run<4; run++) {
                 a.player.getInventory().selected = slots[0];
                 a.act(Action.SELECT_MORGAN);
-                a.act(Action.SWORD_PRESS);
+                a.startCharge();
                 a.ticks(60);
                 switch (run) {
                     case 0 -> a.act(Action.CANCEL);
@@ -430,7 +468,7 @@ public final class SwordGameTests {
                 var near = a.pig(0, 5, 0);
                 var far = a.pig(0, 52, 0);
                 a.act(form == SwordForm.EXCALIBUR ? Action.SELECT_EXCALIBUR : Action.SELECT_MORGAN);
-                a.act(Action.SWORD_PRESS);
+                a.startCharge();
                 a.ticks(form.chargeTicks);
                 a.act(Action.SWORD_RELEASE);
                 // The front first intersects these vertical hitboxes at 4.6 and 51.6 blocks.
@@ -514,7 +552,7 @@ public final class SwordGameTests {
                     test.assertTrue(hit.equals(decoded) && decoded.hitFace()==Direction.WEST
                             && Math.abs(decoded.end().x-wall.getX())<1e-6, "Client endpoint disagrees with collider face");
                     a.act(Action.SELECT_MORGAN);
-                    a.act(Action.SWORD_PRESS);
+                    a.startCharge();
                     a.ticks(31);
                     var state = SpellNet.state(a.player);
                     SpellNet.State.CODEC.encode(wire, state);

@@ -70,11 +70,23 @@ final class SwordRelic {
         var matrix = poses.last();
         double gild=form==SwordForm.EXCALIBUR ? RitualFrame.smooth((charge-.35)/.58) : 0;
         int bladeTint=0xffff0000 | ((255-(int)(40*gild))<<8) | (255-(int)(181*gild));
+        shape((blade,x1,y1,z1,x2,y2,z2,x3,y3,z3,x4,y4,z4) ->
+            quad(ink,matrix,light,pose,blade,blade?bladeTint:-1,x1,y1,z1,x2,y2,z2,x3,y3,z3,x4,y4,z4));
+        if(charge>.25) aura(poses,buffers,pose,form,RitualFrame.smooth((charge-.25)/.75),time);
+    }
+
+    @FunctionalInterface interface Faces {
+        void quad(boolean blade,double ax,double ay,double az,double bx,double by,double bz,
+                  double cx,double cy,double cz,double dx,double dy,double dz);
+    }
+
+    // The assembling and solid states share the same bevels, UVs and grip dimensions.
+    static void shape(Faces faces) {
         for (int side : new int[]{1,-1}) {
             for (int i=1; i<BLADE.length; i++) {
                 int[] a=BLADE[i-1], b=BLADE[i];
                 for (int edge : new int[]{-1,1}) {
-                    quad(ink,matrix,light,pose,true,bladeTint,128,a[0],side*a[2],128+edge*a[1],a[0],0,
+                    faces.quad(true,128,a[0],side*a[2],128+edge*a[1],a[0],0,
                         128+edge*b[1],b[0],0,128,b[0],side*b[2]);
                 }
             }
@@ -82,19 +94,18 @@ final class SwordRelic {
                 int[] a=HILT[i-1], b=HILT[i];
                 for (int j=0;j<6;j++) {
                     double p=Math.PI*j/6, q=Math.PI*(j+1)/6;
-                    quad(ink,matrix,light,pose,false,-1,128+a[1]*Math.cos(p),a[0],side*a[2]*Math.sin(p),
+                    faces.quad(false,128+a[1]*Math.cos(p),a[0],side*a[2]*Math.sin(p),
                         128+a[1]*Math.cos(q),a[0],side*a[2]*Math.sin(q),128+b[1]*Math.cos(q),b[0],side*b[2]*Math.sin(q),
                         128+b[1]*Math.cos(p),b[0],side*b[2]*Math.sin(p));
                 }
             }
             for (int i=1;i<GUARD.length;i++) {
                 int[] a=GUARD[i-1], b=GUARD[i];
-                quad(ink,matrix,light,pose,false,-1,a[0],a[1],side*11,b[0],b[1],side*11,b[0],b[2],side*11,a[0],a[2],side*11);
+                faces.quad(false,a[0],a[1],side*11,b[0],b[1],side*11,b[0],b[2],side*11,a[0],a[2],side*11);
                 int k=side==1 ? 1 : 2;
-                quad(ink,matrix,light,pose,false,-1,a[0],a[k],-11,b[0],b[k],-11,b[0],b[k],11,a[0],a[k],11);
+                faces.quad(false,a[0],a[k],-11,b[0],b[k],-11,b[0],b[k],11,a[0],a[k],11);
             }
         }
-        if(charge>.25) aura(poses,buffers,pose,form,RitualFrame.smooth((charge-.25)/.75),time);
     }
 
     // The bloom hugs the bevels so the metal and guard stay visible at full charge.
