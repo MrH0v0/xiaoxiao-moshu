@@ -481,6 +481,37 @@ public final class SwordGameTests {
     }
 
     @GameTest(template="arena", batch="cleavetime_swords")
+    public static void diagonalOverchargeKeepsItsLaunchBank(GameTestHelper test) {
+        for(var form:SwordForm.values()) try(var a=new Arena(test,180)) {
+            var level=a.player.serverLevel();
+            a.player.setYRot(-45);
+            var bank=BlockPos.containing(a.feet).below();
+            var back=bank.offset(-8,0,2);
+            var step=bank.offset(1,0,1);
+            var wall=bank.offset(15,2,15);
+            var front=bank.offset(77,0,77);
+            var side=bank.offset(76,0,-46);
+            var blocks=List.of(bank,back,step,wall,front,side);
+            for(var pos:blocks)level.setBlockAndUpdate(pos,Blocks.STONE.defaultBlockState());
+            try {
+                var ray=SwordBeam.prepare(a.player,form,form.fullChargeTicks());
+                test.assertTrue(ray.hitFace()!=null && ray.end().distanceTo(a.feet)>19,
+                        "Level diagonal failed to reach the wall");
+                var shot=new SwordBeam.Flight(ray);
+                a.player.setPos(a.feet.add(-16,0,-16));
+                int i=0;
+                while(!shot.advance(a.player) && ++i<1200) {}
+                test.assertTrue(i<1200 && level.getBlockState(bank).is(Blocks.STONE)
+                        && level.getBlockState(back).is(Blocks.STONE) && level.getBlockState(step).is(Blocks.STONE),
+                        "Excavation cut back through the original stance");
+                test.assertTrue(level.getBlockState(wall).isAir() && level.getBlockState(front).isAir()
+                        && level.getBlockState(side).isAir(),"Launch protection shrank the forward or lateral crater");
+            } finally { for(var pos:blocks)level.removeBlock(pos,false); }
+        }
+        test.succeed();
+    }
+
+    @GameTest(template="arena", batch="cleavetime_swords")
     public static void sustainedChargeAmplifiesAndCapsCommittedPower(GameTestHelper test) {
         for (var form : SwordForm.values()) {
             boolean dark = form == SwordForm.MORGAN;
