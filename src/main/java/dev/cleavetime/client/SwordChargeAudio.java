@@ -90,10 +90,17 @@ public final class SwordChargeAudio {
                 && state.swordTicks()>=0 && state.mode().sword!=null)
             hear(p,state.mode().sword,state.swordTicks(),-1);
         SwordSignal.bind(level);
-        for(var signal:SwordSignal.observers(level.getGameTime()))
-            if(signal.started()>=0 && level.getGameTime()>=signal.started() && signal.form()!=null && level.getEntity(signal.actor()) instanceof Player actor
-                    && actor!=p && actor.isAlive() && actor.distanceToSqr(p)<80*80)
-                hear(actor,signal.form(),(int)Math.clamp(level.getGameTime()-signal.started(),0L,250L),signal.started());
+        long now=level.getGameTime();
+        for(var signal:SwordSignal.observers(now)) {
+            if(signal.started()<0 || signal.form()==null || !(level.getEntity(signal.actor()) instanceof Player actor)
+                    || actor==p || !actor.isAlive() || actor.distanceToSqr(p)>=80*80) continue;
+            long elapsed=now-signal.started();
+            // A clock correction can cross the projected start after we already heard the attack.
+            var current=voices.get(signal.actor());
+            if(current!=null && current.actor==actor && current.form==signal.form() && current.start==signal.started())
+                elapsed=Math.max(elapsed,current.ticks);
+            if(elapsed>=0) hear(actor,signal.form(),(int)Math.min(elapsed,250L),signal.started());
+        }
         voices.values().removeIf(v -> {
             if(v.seen)return false;
             v.end();

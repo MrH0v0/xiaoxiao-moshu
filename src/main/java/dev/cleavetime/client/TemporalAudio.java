@@ -123,7 +123,9 @@ public final class TemporalAudio {
         var cancelled = SpellNet.consumeCancellation();
         if (cancelled == null && changed && state.phase() == SpellNet.Phase.CANCELLED) cancelled = state;
         boolean release = cadence.result(released), cancel = cadence.result(cancelled);
-        boolean charging = state.phase() == SpellNet.Phase.CHARGING, ready = state.phase() == SpellNet.Phase.READY;
+        boolean holding = state.castId() != endedLocally;
+        boolean charging = holding && state.phase() == SpellNet.Phase.CHARGING;
+        boolean ready = holding && state.phase() == SpellNet.Phase.READY;
         if (preparation != null && (preparation.phase != state.phase() || preparation.cast != state.castId() ||
                 cancel && preparation.cast == cancelled.castId() || release && preparation.cast == released.castId()))
             stopPreparation();
@@ -165,7 +167,7 @@ public final class TemporalAudio {
                 cue(game,released,CleaveTime.REWIND_RELEASE.get(),24,.82f,false,age/20f);
         }
         if (cancel) cue(game,cancelled,CleaveTime.REWIND_CANCEL.get(),1,.60f,false);
-        if (state.anchor() == null || state.castId() == endedLocally) return;
+        if (state.anchor() == null || !holding) return;
         if (changed && charging && state.ticks() < 128)
             preparation = cue(game,state,CleaveTime.REWIND_WIND.get(),1,release || cancel ? .48f : .73f,false,
                     state.ticks() <= 2 ? 0 : state.ticks()/20f);
@@ -225,9 +227,21 @@ public final class TemporalAudio {
     }
     static void endHold() {
         var state = SpellNet.clientState();
-        if (state.phase() == SpellNet.Phase.CHARGING || state.phase() == SpellNet.Phase.READY)
-            endedLocally = state.castId();
         stopPreparation();
+        if (state.phase() != SpellNet.Phase.CHARGING && state.phase() != SpellNet.Phase.READY) return;
+        int id = state.castId();
+        endedLocally = id;
+        if (access == null) return;
+        // End the pitch change on mouse-up, even if the server or next render frame is late.
+        // Keep this cast's tape until the server confirms release or cancellation.
+        access.executeOnChannels(channels -> {
+            if (scene == null || scene.cast != id) return;
+            var voices = channels.map(TemporalAudio::voice).toList();
+            voices.forEach(ClockVoice::stopped);
+            previous = new Closed(scene, frame());
+            scene = null;
+            voices.forEach(ClockVoice::refresh);
+        });
     }
     private static void stopPreparation() {
         if (preparation == null) return;
