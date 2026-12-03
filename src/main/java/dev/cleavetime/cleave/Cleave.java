@@ -20,6 +20,10 @@ import java.util.Map;
 public final class Cleave {
     private Cleave() {}
 
+    public static int range(boolean unbound) {
+        return unbound ? 100 : CleaveConfig.rangeBlocks();
+    }
+
     public static Component cast(ServerLevel level, Vec3 eye, Vec3 startRay, Vec3 endRay) {
         return cast(level, eye, startRay, endRay, null);
     }
@@ -60,7 +64,11 @@ public final class Cleave {
     }
 
     public static Component castPath(ServerLevel level, Vec3 eye, List<Vec3> rays, @Nullable ServerPlayer caster) {
-        int range = CleaveConfig.rangeBlocks();
+        return castPath(level,eye,rays,caster,false);
+    }
+
+    public static Component castPath(ServerLevel level, Vec3 eye, List<Vec3> rays, @Nullable ServerPlayer caster, boolean unbound) {
+        int range = range(unbound);
         List<Segment> segments = new ArrayList<>();
         List<TerrainCut.Wound> planned = new ArrayList<>();
         for (int i = 1; i < rays.size(); i++) {
@@ -69,13 +77,17 @@ public final class Cleave {
             Segment segment = new Segment(level, eye, start, end, range);
             segments.add(segment);
             segment.terrain.trace(start, end, segment.samples);
-            segment.terrain.planOpenings(segment.samples.keySet(), segment.swipe, segment.forward, segment.wounds);
+            if (!unbound) segment.terrain.planOpenings(segment.samples.keySet(), segment.swipe, segment.forward, segment.wounds);
             planned.addAll(segment.wounds);
         }
         if (segments.isEmpty()) return Component.translatable("message.cleavetime.short_swipe");
 
         Map<BlockPos,BlockState> opening = new LinkedHashMap<>();
-        for (var wound : TerrainCut.allocate(level, eye, range, planned)) opening.putAll(wound);
+        if (unbound) {
+            // trace already enforces reach, loaded chunks and block protection.
+            for (Segment segment : segments)
+                for (BlockPos p : segment.samples.keySet()) opening.computeIfAbsent(p,level::getBlockState);
+        } else for (var wound : TerrainCut.allocate(level, eye, range, planned)) opening.putAll(wound);
         if (!opening.isEmpty()) {
             AABB bounds = new AABB(opening.keySet().iterator().next());
             for (BlockPos pos : opening.keySet()) bounds = bounds.minmax(new AABB(pos));
@@ -100,7 +112,19 @@ public final class Cleave {
             if (segment.impact == null) continue;
             Map<BlockPos,BlockState> local = new LinkedHashMap<>();
             for (var wound : segment.wounds) local.putAll(wound.opened);
-            CleaveEffects.strike(level, eye, segment.start, segment.swipe, segment.impact, local, caster, firstHit);
+            if (unbound) {
+                // Only surface contacts need lip effects, even for a mountain-sized opening.
+                for (var hit : segment.impact.stroke().hits()) {
+                    BlockPos p=BlockPos.containing(hit.point().add(segment.forward.scale(0.01)));
+                    if (opening.containsKey(p)) local.put(p,opening.get(p));
+                }
+                if (local.isEmpty() && !segment.samples.isEmpty()) {
+                    BlockPos p=segment.samples.keySet().iterator().next();
+                    local.put(p,opening.get(p));
+                }
+            }
+            CleaveEffects.strike(level, eye, segment.start, segment.swipe, segment.impact, local, caster, firstHit,
+                unbound ? CleaveEffects.Disc.of(eye,segment) : null);
             firstHit = false;
         }
         if (killed == 0) return Component.translatable("message.cleavetime.gash", opening.size());

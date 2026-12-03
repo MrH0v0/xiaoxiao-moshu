@@ -88,7 +88,7 @@ public final class PalmCasting {
         if(s==null)return;
         e.setCanceled(true);
         mat.pushPose();
-        if(s.type==Mode.CLEAVE)StaffControls.transformGesture(mat,p.getMainArm());
+        if(s.type.cleave())StaffControls.transformGesture(mat,p.getMainArm());
         double a=s.alpha;
         Vec3 palm=new Vec3(sign*(.55-.05*a-.10*s.drive),-.58+.29*a+.046*s.drive,-.68-.19*a-.10*s.drive);
         SwordArms.drawViewArm(mat,out,SwordRelic.lit(e.getPackedLight(),a*.68),p,p.getMainArm(),palm);
@@ -136,7 +136,7 @@ public final class PalmCasting {
             scale=.238*(.46+.54*s.alpha+.18*s.drive);
             x=across.scale(scale);y=up.scale(scale);
             color=switch(s.type){case TIME -> 0xffbe46; case RHO_AIAS -> 0xff4bbb;
-                case CLEAVE -> 0xb199ff; default -> 0x62cfff;};
+                case CLEAVE, UNBOUND -> 0xb199ff; default -> 0x62cfff;};
         }
         Vec3 point(double angle,double radius){return center.add(x.scale(Math.cos(angle)*radius)).add(y.scale(Math.sin(angle)*radius));}
         void line(Vec3 a,Vec3 b,double w){lines.stroke(a,b,w*scale,w*scale,color,s.alpha);}
@@ -153,7 +153,7 @@ public final class PalmCasting {
             for(int j=0;j<4;j++)line(p[j],p[(j+1)%4],.012);
         }
         void draw(){
-            if(s.type==Mode.CLEAVE){
+            if(s.type.cleave()){
                 double a=StaffControls.strokeAngle();
                 for(int half=0;half<2;half++){
                     double t=a+half*Math.PI;

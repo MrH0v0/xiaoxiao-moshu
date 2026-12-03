@@ -122,11 +122,12 @@ final class SpellWheelScreen extends StaffControls.StaffScreen {
         commit();
         return true;
     }
+    private boolean unbound() { return seal==Seal.CLEAVE && hasShiftDown(); }
     private void commit() {
         if (usable()) {
             if (clock && hour!=0) StaffControls.loadHour(hour);
             if (!clock && seal==Seal.TIME) { enterClock(); return; }
-            if (!clock && seal!=null) StaffControls.select(seal.mode);
+            if (!clock && seal!=null) StaffControls.select(unbound() ? dev.cleavetime.net.SpellNet.Mode.UNBOUND : seal.mode);
         }
         onClose();
     }
@@ -187,9 +188,9 @@ final class SpellWheelScreen extends StaffControls.StaffScreen {
         }
         g.setColor(1,1,1,1); p.popPose();
         Component label=clock ? (hour==0?Component.translatable("wheel.cleavetime.time"):hourName(hour))
-                : seal==null?title:Component.translatable("mind.cleavetime."+seal.art);
+                : seal==null?title:Component.translatable("mind.cleavetime."+(unbound()?"unbound":seal.art));
         Component hint=clock?(hour==0?Component.translatable("mind.cleavetime.clock_hint"):Component.translatable("mind.cleavetime.h"+hour+".hint"))
-                : Component.translatable(seal==null?"mind.cleavetime.brain_hint":"mind.cleavetime."+seal.art+".hint");
+                : Component.translatable(seal==null?"mind.cleavetime.brain_hint":"mind.cleavetime."+(unbound()?"unbound":seal.art)+".hint");
         int cy=Math.round(top()+219*scale());
         caption(g,label,cy,clock?0xffe29b:seal!=null?seal.color:0xc1f9fa);
         caption(g,hint,cy+12,0xd9d4db);

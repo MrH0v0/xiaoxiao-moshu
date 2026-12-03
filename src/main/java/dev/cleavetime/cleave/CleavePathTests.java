@@ -50,6 +50,49 @@ public final class CleavePathTests {
         h.succeed();
     }
 
+    @GameTest(template="cleave_range",batch="cleavetime_unbound")
+    public static void unboundCutsBothSidesThroughDepthButStopsAtReach(GameTestHelper h) {
+        Vec3 eye=Vec3.atCenterOf(h.absolutePos(new BlockPos(20,8,3)));
+        for (BlockPos p:BlockPos.betweenClosed(14,6,30,26,10,55)) h.setBlock(p,Blocks.STONE);
+        h.setBlock(new BlockPos(20,8,103),Blocks.STONE);
+        h.setBlock(new BlockPos(20,8,104),Blocks.STONE);
+        h.setBlock(new BlockPos(20,8,40),Blocks.BEDROCK);
+        var rays=List.of(new Vec3(-.18,0,1),new Vec3(.18,0,1));
+        Cleave.castPath(h.getLevel(),eye,rays,null,true);
+        for(int z=30;z<=55;z++) for(int x=16;x<=24;x++) for(int y=8;y<=9;y++) {
+            if(x==20 && y==8 && z==40) continue;
+            h.assertBlockPresent(Blocks.AIR,new BlockPos(x,y,z));
+        }
+        h.assertBlockPresent(Blocks.BEDROCK,new BlockPos(20,8,40));
+        h.assertBlockPresent(Blocks.AIR,new BlockPos(20,8,103));
+        h.assertBlockPresent(Blocks.STONE,new BlockPos(20,8,104));
+        h.succeed();
+    }
+
+    @GameTest(template="arena",batch="cleavetime_paths")
+    public static void bladePacketsPreserveTheObliqueCutPlane(GameTestHelper h) {
+        Vec3 eye=eye(h);
+        var s=new Cleave.Segment(h.getLevel(),eye,new Vec3(-4,-2,12).normalize(),
+            new Vec3(4,2,12).normalize(),100);
+        Vec3 a=eye.add(s.start.scale(12)).add(s.normal), b=eye.add(s.end.scale(14));
+        var hit=new CleaveEffects.Contact(b,Blocks.STONE.defaultBlockState());
+        s.impact=new CleaveEffects.Impact(new CleaveEffects.Stroke(a,b,List.of(hit)),hit);
+        var disc=CleaveEffects.Disc.of(eye,s);
+        h.assertTrue(Math.abs(disc.center().subtract(eye).dot(s.normal))<1e-6
+            && Math.abs(disc.right().cross(disc.inward()).dot(s.normal))>0.99999,
+            "Disc left the stroke plane");
+        var buf=new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        try {
+            for (boolean unbound:new boolean[]{false,true}) {
+                var blade=new CleaveEffects.Blade(a,b,b,true,List.of(),true,unbound?disc:null);
+                CleaveEffects.Blade.CODEC.encode(buf,blade);
+                h.assertTrue(blade.equals(CleaveEffects.Blade.CODEC.decode(buf)) && !buf.isReadable(),
+                    "Blade packet lost mode or geometry");
+            }
+        } finally { buf.release(); }
+        h.succeed();
+    }
+
     private static void wall(GameTestHelper h,int front,int back) {
         for (BlockPos p:BlockPos.betweenClosed(2,2,front,22,14,back)) h.setBlock(p,Blocks.STONE);
     }

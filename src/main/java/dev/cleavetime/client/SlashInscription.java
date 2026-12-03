@@ -98,8 +98,37 @@ final class SlashInscription {
         }
     }
 
+    private static void disc(CleaveEffects.Disc d,Vec3 camera,long age,Sink sink) {
+        Vec3 c=WorldSlash.discCenter(d,camera,age);
+        double r=d.radius(), fade=Math.clamp((age-80)/270.0,0,1);
+        int color=((int)(255*(1-fade*fade))<<24)|0xf2dcff;
+        stamp(sink,"FOLLOW",c,d.right(),d.inward().reverse(),.46*r,color);
+        // Repeat the original TRACE PATH / THEN CUT inscription around the rim.
+        for (int i=0;i<16;i++) {
+            double angle=(i+.5)*Math.PI/8;
+            Vec3 radial=WorldSlash.radial(d,angle), tangent=WorldSlash.radial(d,angle+Math.PI/2);
+            stamp(sink,i%2==0?"E_FIRST":"E_SECOND",c.add(radial.scale(.822*r)),
+                tangent,radial,.14*r,color);
+        }
+        for (int i=0;i<8;i++) {
+            double angle=i*Math.PI/4;
+            Vec3 radial=WorldSlash.radial(d,angle), tangent=WorldSlash.radial(d,angle+Math.PI/2);
+            Vec3 at=c.add(radial.scale(.50*r));
+            if(i%2==1) stamp(sink,"FLOW",at,tangent,radial,.29*r,color);
+            else {
+                Vec3 gap=tangent.scale(r*(.008+.038*fade));
+                stamp(sink,"WEDGE_A",at.subtract(gap),tangent,radial,.29*r,color);
+                stamp(sink,"WEDGE_B",at.add(gap),tangent,radial,.29*r,color);
+            }
+        }
+    }
+
     static void world(CleaveEffects.Blade blade, Vec3 camera, long age, boolean fullMarks, Sink sink) {
         if(age<0 || age>=WorldSlash.DURATION)return;
+        if (blade.disc()!=null) {
+            disc(blade.disc(),camera,age,sink);
+            return;
+        }
         Vec3 hit=blade.contact().subtract(camera);
         Vec3 view=hit.normalize();
         if(view.lengthSqr()<.5)return;
