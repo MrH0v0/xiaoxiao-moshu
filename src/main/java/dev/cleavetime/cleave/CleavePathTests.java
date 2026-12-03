@@ -13,6 +13,43 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder("cleavetime")
 @PrefixGameTestTemplate(false)
 public final class CleavePathTests {
+    @GameTest(template="arena",batch="cleavetime_paths")
+    public static void shallowStrokeStillHitsExposedLedgeFront(GameTestHelper h) {
+        for (int x=5;x<=19;x++) h.setBlock(new BlockPos(x,7,14),Blocks.STONE);
+        Cleave.cast(h.getLevel(),eye(h),new Vec3(-4,-1,12),new Vec3(4,-1,12));
+        for (int x=8;x<=16;x++) h.assertBlockPresent(Blocks.AIR,new BlockPos(x,7,14));
+        h.assertBlockPresent(Blocks.STONE,new BlockPos(19,7,14));
+        h.succeed();
+    }
+
+    @GameTest(template="arena",batch="cleavetime_paths")
+    public static void shallowDiagonalFollowsGroundContacts(GameTestHelper h) {
+        for (BlockPos p:BlockPos.betweenClosed(2,5,4,22,5,22)) h.setBlock(p,Blocks.STONE);
+        Cleave.cast(h.getLevel(),eye(h),new Vec3(-5,-2.5,9),new Vec3(5,-2.5,15));
+        for (int x=7;x<=17;x++) {
+            int z=11+Math.round((x-7)*0.6f);
+            h.assertBlockPresent(Blocks.AIR,new BlockPos(x,5,z));
+            h.assertBlockPresent(Blocks.STONE,new BlockPos(x,5,z+4));
+            h.assertBlockPresent(Blocks.STONE,new BlockPos(x,5,z-4));
+        }
+        h.succeed();
+    }
+
+    @GameTest(template="arena",batch="cleavetime_paths")
+    public static void cutsSourcesFlowAndWaterloggedBlocks(GameTestHelper h) {
+        h.setBlock(new BlockPos(8,8,14),Blocks.WATER);
+        h.setBlock(new BlockPos(10,8,14),Blocks.WATER.defaultBlockState()
+            .setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL,3));
+        h.setBlock(new BlockPos(12,8,14),Blocks.OAK_SLAB.defaultBlockState()
+            .setValue(net.minecraft.world.level.block.SlabBlock.WATERLOGGED,true));
+        h.setBlock(new BlockPos(16,8,14),Blocks.LAVA);
+        h.setBlock(new BlockPos(20,8,14),Blocks.WATER);
+        Cleave.cast(h.getLevel(),eye(h),new Vec3(-4,0,12),new Vec3(4,0,12));
+        for (int x:new int[]{8,10,12,16}) h.assertBlockPresent(Blocks.AIR,new BlockPos(x,8,14));
+        h.assertBlockPresent(Blocks.WATER,new BlockPos(20,8,14));
+        h.succeed();
+    }
+
     private static void wall(GameTestHelper h,int front,int back) {
         for (BlockPos p:BlockPos.betweenClosed(2,2,front,22,14,back)) h.setBlock(p,Blocks.STONE);
     }

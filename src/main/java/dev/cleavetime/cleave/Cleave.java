@@ -94,7 +94,7 @@ public final class Cleave {
 
         // Raycast against the original surfaces before the blocks are removed.
         for (Segment segment : segments) segment.locate(level, eye, range, opening);
-        TerrainCut.apply(level, opening);
+        TerrainCut.apply(level, opening, true);
         boolean firstHit = true;
         for (Segment segment : segments) {
             if (segment.impact == null) continue;

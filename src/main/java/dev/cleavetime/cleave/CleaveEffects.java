@@ -143,7 +143,12 @@ public final class CleaveEffects {
                                        Map<BlockPos,BlockState> opening,List<Contact> faces) {
         BlockHitResult surface = BlockGetter.traverseBlocks(eye,end,level,(world,pos) -> {
             if (!world.hasChunkAt(pos)) return BlockHitResult.miss(end,Direction.UP,pos.immutable());
-            return world.getBlockState(pos).getCollisionShape(world,pos).clip(eye,end,pos);
+            var state=world.getBlockState(pos);
+            var hit=state.getCollisionShape(world,pos).clip(eye,end,pos);
+            if (state.getFluidState().isEmpty()) return hit;
+            var fluid=state.getFluidState().getShape(world,pos).clip(eye,end,pos);
+            return fluid!=null && (hit==null || eye.distanceToSqr(fluid.getLocation())<eye.distanceToSqr(hit.getLocation()))
+                ? fluid : hit;
         },world -> null);
         if (surface==null || surface.getType()!=HitResult.Type.BLOCK) return;
         BlockPos pos=surface.getBlockPos();

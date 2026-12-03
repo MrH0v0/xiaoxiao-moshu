@@ -5,7 +5,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
@@ -83,6 +83,7 @@ public final class TerrainCut {
                     double signed=offset.dot(normal);
                     double half=width(offset,distanceSquared)*0.5;
                     if (signed<=-half+EPS || signed>half+EPS) return null;
+                    if (outsideSurfaceStroke(p,offset,ray,half)) return null;
                     double entry=entryDistance(p,origin,ray,range);
                     if (Double.isFinite(entry)) {
                         BlockPos cell=p.immutable();
@@ -102,8 +103,36 @@ public final class TerrainCut {
 
     private static final int[] TRACE_LAYERS={0,-1,1,-2,2,-3,3,-4,4};
 
+    // On a grazing face the parallel trace layers spread out by 1/sin(incidence).
+    // Measure the footprint there from the actual pen ray, including at endpoints.
+    private boolean outsideSurfaceStroke(BlockPos p,Vec3 offset,Vec3 ray,double half) {
+        Direction.Axis axis=Direction.getNearest(normal.x,normal.y,normal.z).getAxis();
+        double travel=ray.get(axis);
+        if (Math.abs(normal.get(axis))<Math.sqrt(0.5) || Math.abs(travel)<EPS) return false;
+        int side=travel>0 ? -1 : 1;
+        double t=(offset.get(axis)+side*0.5)/travel;
+        if (t<=0) return false;
+        // The centre is half a block behind the face.
+        if (offset.distanceToSqr(ray.scale(t))<=half*half+0.25+EPS) return false;
+        BlockPos outside=p.relative(axis,side);
+        if (!level.hasChunkAt(outside) || !level.getBlockState(outside).isAir()) return false;
+        // A ledge can expose both its top and its front. Keep a direct hit on
+        // the front even when the ray crossed the top plane far short of it.
+        double entry=entryDistance(p,eye,ray,range);
+        if (Double.isFinite(entry)) {
+            for (Direction.Axis other:AXES) {
+                if (other==axis || Math.abs(ray.get(other))<EPS) continue;
+                int facing=ray.get(other)>0 ? -1 : 1;
+                if (Math.abs(offset.get(other)+facing*0.5-entry*ray.get(other))>EPS) continue;
+                BlockPos neighbor=p.relative(other,facing);
+                if (level.hasChunkAt(neighbor) && level.getBlockState(neighbor).isAir()) return false;
+            }
+        }
+        return true;
+    }
+
     private static boolean carvable(ServerLevel level,BlockPos p,BlockState state) {
-        return !state.isAir() && !state.hasBlockEntity() && !(state.getBlock() instanceof LiquidBlock)
+        return !state.isAir() && !state.hasBlockEntity()
             && state.getDestroySpeed(level,p)>=0;
     }
 
@@ -151,8 +180,8 @@ public final class TerrainCut {
                     faceByAngle.computeIfAbsent(index,key -> new LinkedHashSet<>()).add(cells);
         }
         double middle=(min+max)*0.5;
-        strips.sort(Comparator.comparingDouble((Strip strip) -> Math.abs(strip.angle-middle))
-            .thenComparingDouble(Strip::distance).thenComparing(strip -> strip.cells.getFirst()));
+        strips.sort(Comparator.comparingDouble((Strip strip) -> strip.distance*Math.cos(strip.angle))
+            .thenComparingDouble(strip -> Math.abs(strip.angle-middle)).thenComparing(strip -> strip.cells.getFirst()));
         Set<List<BlockPos>> face=balancedFace(new ArrayList<>(faceByAngle.values()));
         List<Strip> spine=new ArrayList<>();
         List<List<BlockPos>> other=new ArrayList<>();
@@ -238,10 +267,15 @@ public final class TerrainCut {
     }
 
     public static void apply(ServerLevel level,Map<BlockPos,BlockState> opening) {
+        apply(level,opening,false);
+    }
+
+    static void apply(ServerLevel level,Map<BlockPos,BlockState> opening,boolean cutFluid) {
         int staged=Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
-        opening.forEach((p,state) -> level.setBlock(p,state.getFluidState().createLegacyBlock(),staged));
+        opening.forEach((p,state) -> level.setBlock(p,cutFluid ? Blocks.AIR.defaultBlockState()
+            : state.getFluidState().createLegacyBlock(),staged));
         // Let vanilla schedule falling blocks/flow and update attached blocks after the complete
-        // slit exists. Waterlogged material releases its contained fluid into the opening.
+        // slit exists. Other spells still release the fluid in waterlogged blocks.
         opening.forEach((p,old) -> {
             BlockState now=level.getBlockState(p);
             level.updateNeighborsAt(p,old.getBlock());
