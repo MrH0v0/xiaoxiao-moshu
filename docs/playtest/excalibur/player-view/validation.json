@@ -1,0 +1,39 @@
+{
+  "gold-hand": {
+    "captured_frames": 223,
+    "seconds": 7.463,
+    "median_frame_interval_ms": 34.0,
+    "max_gap_ms": 40,
+    "first_frame_with_hurt": "00117",
+    "wave_front_blocks_at_first_visible_hurt": 27.6,
+    "target_nearest_face_depth_blocks": 11.3,
+    "first_observed_front_to_first_hurt_ms": 32.5
+  },
+  "morgan-hand": {
+    "captured_frames": 254,
+    "seconds": 8.442,
+    "median_frame_interval_ms": 34.0,
+    "max_gap_ms": 39,
+    "first_frame_with_hurt": "00372",
+    "wave_front_blocks_at_first_visible_hurt": 21.8,
+    "target_nearest_face_depth_blocks": 11.3,
+    "first_observed_front_to_first_hurt_ms": 35.9
+  },
+  "native_views": [
+    "pass gold-hand health=68.0 view=FIRST_PERSON checkedFrames=442 maxAngleError=0.0 maxEyeError=1.1920928955078125E-7",
+    "pass morgan-hand health=56.0 view=FIRST_PERSON checkedFrames=503 maxAngleError=0.0 maxEyeError=1.1920928955078125E-7",
+    "pass gold-back health=68.0 view=THIRD_PERSON_BACK checkedFrames=442 maxAngleError=0.0 maxEyeError=0.0",
+    "pass morgan-front health=56.0 view=THIRD_PERSON_FRONT checkedFrames=498 maxAngleError=7.62939453125E-6 maxEyeError=0.0"
+  ],
+  "headless": "65 required tests passed :)",
+  "jar_sha256": "8dbb66a6b3338fd04df7df27d46c0e25a5d9bb719d4536a0696af29b51518d70",
+  "movie_sha256": "4c661ad581246f276694d6d02f3450300a3eb00a9221c9f1f061208e00ce1601",
+  "reviewed_sha256": "4f314382cd0523a404ef7473b8f2686600eb01868719ffb561bd0b3d9fccfac2",
+  "sfx_waveform_match": {
+    "excalibur_charge": 0.928,
+    "excalibur_release": 0.924,
+    "morgan_charge": 0.963,
+    "morgan_release": 0.915
+  },
+  "old_jar_fails_distance_regression": true
+}

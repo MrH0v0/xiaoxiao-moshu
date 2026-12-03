@@ -1,0 +1,154 @@
+{
+  "cleavetime-0.1.0.jar": {
+    "version": "0.1.0",
+    "sha256": "4984ed7ab56c6415c53480065551d1e6b39b674b498c9c269355f7129bd4a222"
+  },
+  "cleavetime-0.2.0.jar": {
+    "version": "0.2.0",
+    "sha256": "ccf49f565aaa6a1434b7cf8ec50fba3d62846cc207ed948dd0cc13da3ae044b9"
+  },
+  "cleavetime-0.3.0.jar": {
+    "version": "0.3.0",
+    "sha256": "faefdf40cdcb1cd8bc2d9b3858667ef8c172a4eab5f56c6c72eabbab4ee76b7e"
+  },
+  "cleavetime-0.3.1.jar": {
+    "version": "0.3.1",
+    "sha256": "9a903b9cd1b430b143b74b3ec109963cd1a228569cc2251d2100146550bb692c"
+  },
+  "cleavetime-0.4.0-cleave-fix.jar": {
+    "version": "0.4.0",
+    "sha256": "01a88f11d5cc073798fd852b295a1cd8cad74ca90d3a9a12abce0a525b863ccf"
+  },
+  "cleavetime-0.4.0.jar": {
+    "version": "0.4.0",
+    "sha256": "17f3f483cbe00992eae67eda5f76becc5316fdce695fa8933f21b00d90b0927c"
+  },
+  "cleavetime-0.5.0-abyss-fold-flow.jar": {
+    "version": "0.5.0",
+    "sha256": "2b8a3a631d653b8b44b35b0e4bc60a532606c4b23c025608c12306a2a3c2dcba"
+  },
+  "cleavetime-0.5.0-abyss-fold-guard.jar": {
+    "version": "0.5.0",
+    "sha256": "093b2a1f2cb67db6a32d1a1d23b0620b7e2662fd5099ac5e763968dfdf0eed5d"
+  },
+  "cleavetime-0.5.0-abyss-fold-planted.jar": {
+    "version": "0.5.0",
+    "sha256": "893c8b947e7afe571f241b51b28d2c8832fa8e2ac2876e058d499c6ab4bb8457"
+  },
+  "cleavetime-0.5.0-abyss-fold.jar": {
+    "version": "0.5.0",
+    "sha256": "3b2bdfde7d330e3e102c3c9b80d297e4c38230ad21c8bf1c4b6ee8e6e85cf519"
+  },
+  "cleavetime-0.5.0-excalibur-film.jar": {
+    "version": "0.5.0",
+    "sha256": "4f314382cd0523a404ef7473b8f2686600eb01868719ffb561bd0b3d9fccfac2"
+  },
+  "cleavetime-0.5.0-excalibur-grip.jar": {
+    "version": "0.5.0",
+    "sha256": "8fa33c8fb84db19ac4bd377bd1890ce6a77009838725e31ca3fe2ed0eddab169"
+  },
+  "cleavetime-0.5.0-excalibur-player-view.jar": {
+    "version": "0.5.0",
+    "sha256": "8dbb66a6b3338fd04df7df27d46c0e25a5d9bb719d4536a0696af29b51518d70"
+  },
+  "cleavetime-0.5.0-excalibur-reforged.jar": {
+    "version": "0.5.0",
+    "sha256": "f4bb9e85eddf2e2fd70cfdb108f365af695ee3fcb094d41a35e4463c59735a94"
+  },
+  "cleavetime-0.5.0-explosion-cloud.jar": {
+    "version": "0.5.0",
+    "sha256": "2077abf5cdaee78a98912d1182b6dec70eae59ff84582b1530b851c9c5f34682"
+  },
+  "cleavetime-0.5.0-explosion.jar": {
+    "version": "0.5.0",
+    "sha256": "124cdfb2eb96f1cc5787f00e638ba98e87ed2703cf680d264a52c7284f493ba0"
+  },
+  "cleavetime-0.5.0-holy-swords-breakfront.jar": {
+    "version": "0.5.0",
+    "sha256": "f00409c7fbd05520e126fcc45bee6a5d183141c7e6e980b06d261c63c8467a5c"
+  },
+  "cleavetime-0.5.0-holy-swords-crescendo.jar": {
+    "version": "0.5.0",
+    "sha256": "c93138539dcaa7b707356f0b0f174c317c559d2056497dde09adc2963c904a34"
+  },
+  "cleavetime-0.5.0-holy-swords-grounded.jar": {
+    "version": "0.5.0",
+    "sha256": "c813338675842bb25a76e01554f6a2f6c46adea7fb8dbe2192c735db332759b8"
+  },
+  "cleavetime-0.5.0-holy-swords-motion.jar": {
+    "version": "0.5.0",
+    "sha256": "f13f210a969a8d1afad9020dc36e908f646795622aac9c3529ff73a768fe5d7e"
+  },
+  "cleavetime-0.5.0-holy-swords-pulse.jar": {
+    "version": "0.5.0",
+    "sha256": "2be728a44ce3439656def25dc45b69652049b28017f4050957cf587a5a3bbebe"
+  },
+  "cleavetime-0.5.0-holy-swords-radiance.jar": {
+    "version": "0.5.0",
+    "sha256": "9728d3d2fbdf43e68fee01e8cdbe2f8ee336e82e456dbf46177bd8024d72c5af"
+  },
+  "cleavetime-0.5.0-holy-swords-resonance.jar": {
+    "version": "0.5.0",
+    "sha256": "7af5b0d446c0d817d30945f259f21e276829369fddd091e064fd129cf9643d82"
+  },
+  "cleavetime-0.5.0-holy-swords-rupture.jar": {
+    "version": "0.5.0",
+    "sha256": "1e8c30f921e20add7fa2162dbd4922f5a91429061dee2b26c43118c66de4d8a2"
+  },
+  "cleavetime-0.5.0-holy-swords-surge.jar": {
+    "version": "0.5.0",
+    "sha256": "11a44f37d9b1e152cfce035c0c9a4b20c763d2ca5242c3ed9c96635d420f243f"
+  },
+  "cleavetime-0.5.0-holy-swords-unleashed.jar": {
+    "version": "0.5.0",
+    "sha256": "b9f14340133982b80c721f304503040b3d1a9c0d857338a84fa4a15465003a4e"
+  },
+  "cleavetime-0.5.0-mind-sea.jar": {
+    "version": "0.5.0",
+    "sha256": "c21e0a1fcdc9372c4474f29ff4f1cdcbcd1b266472550693c8f52a745f11b5f5"
+  },
+  "cleavetime-0.5.0-phase-slices.jar": {
+    "version": "0.5.0",
+    "sha256": "b833551abe8f26cfdb38eb151dd339a988fcbc2332ac9289d5bf6bc1312d6831"
+  },
+  "cleavetime-0.5.0-rewind-audio.jar": {
+    "version": "0.5.0",
+    "sha256": "719167b324c40afdefb7f48963706f283952681305ee054551f11305706f2232"
+  },
+  "cleavetime-0.5.0-rewind-coda.jar": {
+    "version": "0.5.0",
+    "sha256": "9dec195ad73c5da801b8724d5bfea8784b3b6773132680d0fd90a8b545ff6b0b"
+  },
+  "cleavetime-0.5.0-rewind-fantasy.jar": {
+    "version": "0.5.0",
+    "sha256": "88ba7daa386224df96dd2fb979525dd2e6cd5c9b4299b1550ea895d01fae732d"
+  },
+  "cleavetime-0.5.0-rewind-impact.jar": {
+    "version": "0.5.0",
+    "sha256": "4e6cd8eb6c807861e4c70b1a740d17493757a8a527426228b62f700a4e9c2a8f"
+  },
+  "cleavetime-0.5.0-rewind-recovery.jar": {
+    "version": "0.5.0",
+    "sha256": "274352d58acb36be7295c01d597d58bfefbf5d7eefc88cdf9cbc8fb95c630ee5"
+  },
+  "cleavetime-0.5.0-rewind-signal.jar": {
+    "version": "0.5.0",
+    "sha256": "9a33ad750bf5886e74580dc7dd0263bcd80456e11a98641be6ba2a8f5cbbf36e"
+  },
+  "cleavetime-0.5.0-rho-aias-bloom.jar": {
+    "version": "0.5.0",
+    "sha256": "e3435495548a2d19df9c2674292330b39cb75ea0d3bc1ed2dfb06c5ab48c7623"
+  },
+  "cleavetime-0.5.0-rho-aias-petals.jar": {
+    "version": "0.5.0",
+    "sha256": "8aacc965d69e7c905779bdc7f085e5cbfbb843daafa7549f2a7b19c0edb906fb"
+  },
+  "cleavetime-0.5.0-rho-aias.jar": {
+    "version": "0.5.0",
+    "sha256": "dfc2523090b90d723537458d4bca5bf592484ea9cf56eede07fa6906946bd690"
+  },
+  "cleavetime-0.5.0.jar": {
+    "version": "0.5.0",
+    "sha256": "df33bcd5ffd7924e2e7b6181fa54e52c1b92282b02f3feefa925f87a67edaa54"
+  }
+}

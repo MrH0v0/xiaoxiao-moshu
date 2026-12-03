@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light"><title>契文·折刻体 · 阵文图谱</title>
+<style>
+:root { --ink:#20362f; --green:#173d34; --sage:#55685b; --fine:#c3c0aa; --paper:#f4f0df; --light:#faf7e9; --rust:#8d452d; --gold:#f0d697; --serif:"Songti SC","STSong","SimSun",Georgia,serif; --sans:"Microsoft YaHei","PingFang SC",system-ui,sans-serif; --mono:"Cascadia Code","Consolas",monospace }
+* { box-sizing:border-box }
+html { scroll-behavior:smooth }
+body { margin:0; background:#e3dfce; color:var(--ink); font:16px/1.65 var(--sans) }
+a { color:inherit; text-underline-offset:4px }
+a:focus-visible { outline:3px solid #c77928; outline-offset:4px }
+h1,h2,h3,p,figure { margin:0 }
+h1,h2,h3,.specimen .caption,.numeral { font-family:var(--serif) }
+main { max-width:1180px; margin:30px auto 40px; background:var(--paper); border:1px solid #a8a58f; box-shadow:0 12px 38px #353d2f15 }
+.inside,.section { padding-inline:clamp(20px,5vw,72px) }
+.mast { position:relative; background:var(--green); color:#fbf7e7; border-top:7px solid #ab8551; padding-top:24px; padding-bottom:35px }
+.running,.contents,.eyebrow,.registration,.section-head,.sample-row,.sample-cell,.line,.number-strip,.root-entry { display:flex; align-items:center }
+.running { font-size:13px; letter-spacing:.14em; justify-content:space-between; gap:12px; border-bottom:1px solid #839b81; padding-bottom:13px; color:#dfdfc7 }
+.registration { font-family:var(--mono); font-weight:700; color:var(--gold); gap:9px }
+.registration:before { content:""; display:inline-block; width:9px; height:9px; transform:rotate(45deg); border:1px solid currentColor }
+.cover { display:grid; grid-template-columns:1fr minmax(260px,.82fr); gap:clamp(24px,5vw,72px); align-items:center; padding-top:36px }
+.cover h1 { font-size:clamp(40px,5.7vw,79px); letter-spacing:.05em; line-height:1.18; font-weight:700 }
+.cover .intro { margin-top:17px; color:#dce3d2; max-width:33em; font-size:16px }
+.specimen { padding:14px 18px 12px; border:1px solid #8c9a77; position:relative; background:repeating-linear-gradient(90deg,transparent 0 22px,#a0b19110 22px 23px) }
+.specimen:before,.specimen:after { content:""; position:absolute; width:8px; height:8px; border:1px solid var(--gold) }
+.specimen:before { left:-1px; top:-1px; border-width:2px 0 0 2px }
+.specimen:after { right:-1px; bottom:-1px; border-width:0 2px 2px 0 }
+.plate-head,.plate-foot { font-size:12px; letter-spacing:.07em; display:flex; justify-content:space-between; gap:6px; color:#d8d9c2 }
+.plate-head { padding-bottom:9px; border-bottom:1px solid #79907b }
+.plate-foot { border-top:1px solid #79907b; padding-top:8px }
+.sample-row { justify-content:space-around; gap:3px; margin:13px 0 12px }
+.sample-cell { flex-direction:column; gap:2px; color:#faf4dc; font-size:12px }
+.sample-cell .sign { width:clamp(32px,4.5vw,55px); height:auto; color:var(--gold) }
+.sample-row>.sealmark { align-self:flex-start; margin-top:8px; color:var(--gold) }
+.sign,.sealmark { display:block; flex:none; width:46px; height:46px; fill:none; stroke:currentColor; stroke-width:1.55; stroke-linejoin:round; stroke-linecap:round }
+.sealmark { width:24px; height:24px; stroke-width:1.8 }
+.sealmark circle { fill:currentColor; stroke:none }
+.contents { flex-wrap:wrap; gap:8px 26px; padding-block:13px; border-bottom:1px solid #a7ab94; font-size:14px }
+.contents a { text-decoration:none }
+.contents a:hover { text-decoration:underline }
+.contents .lead,.kicker,.sentence-id,.reading,.leaf { font-family:var(--mono) }
+.contents .lead { color:var(--rust); font-weight:bold; letter-spacing:.12em }
+.section { padding-top:38px; padding-bottom:9px; scroll-margin-top:10px }
+.section-head { gap:14px; margin-bottom:17px }
+.section-head h2 { font-size:clamp(26px,3vw,34px); line-height:1.28; letter-spacing:.03em }
+.section-head:after { content:""; height:1px; background:var(--fine); flex:1 }
+.kicker { font-size:15px; font-weight:600; color:var(--rust) }
+.instructions { display:grid; grid-template-columns:1fr 1fr; gap:16px 32px }
+.instructions p,.section-intro { color:#35483c }
+.instructions strong { color:var(--rust) }
+.inline-mark { display:inline-flex; vertical-align:middle; align-items:center; text-align:center; margin:0 2px; border:1px solid var(--fine); background:var(--light) }
+.section-intro { margin:-3px 0 18px }
+.seal-group { display:grid; grid-template-columns:minmax(104px,16%) 1fr; border-top:1px solid #7d8a74 }
+.seal-group>header { padding:15px 9px 12px 1px }
+.seal-group>header b { color:var(--sage); font:italic 28px Georgia,serif }
+.seal-group h3 { margin-top:3px; font-size:20px }
+.sentence { padding:15px 0 14px; display:grid; grid-template-columns:37px 1fr; gap:10px }
+.sentence+.sentence { border-top:1px dotted #aaa990 }
+.sentence-id { font-size:15px; line-height:1.2; color:var(--rust); font-weight:bold; padding-top:5px }
+.line { align-items:flex-start; gap:12px 6px; flex-wrap:wrap }
+.stamp { width:clamp(65px,7.3vw,86px); display:grid; justify-items:center; align-content:start; padding:2px 2px 5px; border-bottom:1px solid var(--fine) }
+.stamp strong { font-size:14px; text-align:center; line-height:1.4 }
+.reading { display:block; font-size:13px; line-height:1.35; color:var(--sage); overflow-wrap:anywhere }
+.stamp .reading { margin-top:2px; text-align:center }
+.translation { margin-top:9px; font-size:16px; line-height:1.55 }
+.translation small { font-size:13px; color:var(--rust); white-space:nowrap }
+.root-grid { display:grid; grid-template-columns:repeat(4,1fr); border-top:1px solid #7d8a74 }
+.root-entry { gap:12px; border-bottom:1px solid var(--fine); padding:12px 7px 12px 0 }
+.root-entry>div { min-width:0 }
+.root-entry strong { font-size:16px }
+.root-entry .reading { margin-top:2px }
+.digit-grid { display:grid; grid-template-columns:repeat(10,1fr); gap:0; border:solid #7d8a74; border-width:1px 0 }
+.digit { display:grid; justify-items:center; gap:3px; padding:11px 2px }
+.numeral { font-size:21px; line-height:1 }
+.number-examples { margin-top:16px; display:grid; grid-template-columns:1fr 1fr; gap:12px 22px }
+.numeric-eg { border-left:3px solid #a88950; padding:3px 10px 5px; display:grid; grid-template-columns:auto 1fr; grid-template-rows:auto auto; gap:2px 14px; align-items:center }
+.number-strip { grid-row:span 2; gap:0 }
+.number-strip .sign { width:34px; height:34px }
+.unit { border-left:1px dotted #aaa990; margin-left:3px; padding-left:5px }
+.numeric-eg strong { line-height:1.24 }
+.note { margin:14px 0 0; font-size:15px; color:var(--sage) }
+.portable { padding-bottom:35px }
+.portable .sentence { border-block:1px solid #7d8a74 }
+.footer { border-top:1px solid var(--fine); padding-block:14px; color:var(--sage); display:flex; justify-content:space-between; gap:16px; font-size:13px }
+@media(max-width:800px) {
+  main { margin:0 auto; border:0 }
+  .cover { grid-template-columns:1fr .8fr; gap:20px }
+  .instructions { gap:12px 20px }
+  .root-grid { grid-template-columns:repeat(3,1fr) }
+  .digit-grid { grid-template-columns:repeat(5,1fr) }
+  .digit:nth-child(-n+5) { border-bottom:1px dotted var(--fine) }
+  .number-examples { gap:12px }
+  .numeric-eg { grid-template-columns:1fr }
+  .number-strip { grid-row:auto }
+}
+@media(max-width:600px) {
+  .mast { padding-top:16px; padding-bottom:22px }
+  .running { font-size:11px }
+  .cover { grid-template-columns:1fr; padding-top:23px }
+  .cover h1 { font-size:44px }
+  .cover .intro { margin-top:10px }
+  .specimen { padding:9px 12px }
+  .sample-row { margin:8px 0 }
+  .sample-cell .sign { width:37px }
+  .contents { gap:4px 16px; font-size:13px }
+  .section { padding-top:28px }
+  .section-head { gap:9px }
+  .instructions { grid-template-columns:1fr }
+  .seal-group { display:block }
+  .seal-group>header { display:flex; align-items:baseline; gap:12px; padding:11px 0 2px }
+  .seal-group>header b { font-size:21px }
+  .seal-group h3 { font-size:19px; margin-top:0 }
+  .sentence { grid-template-columns:26px 1fr; gap:4px; padding:11px 0 }
+  .line { gap:9px 3px }
+  .stamp { width:62px }
+  .stamp strong { font-size:13px }
+  .stamp .sign { width:37px; height:37px }
+  .stamp .reading { font-size:12px }
+  .root-grid { grid-template-columns:repeat(2,1fr) }
+  .root-entry { gap:7px; padding-block:10px }
+  .root-entry .sign { width:40px; height:40px }
+  .digit .sign { width:37px; height:37px }
+  .footer { flex-wrap:wrap; gap:3px 12px }
+}
+@media(prefers-reduced-motion:reduce) {
+  html { scroll-behavior:auto }
+}
+@media print {
+  @page { size:A4; margin:14mm }
+  body,main { background:white }
+  .mast { background:#fff; color:var(--ink); border-color:var(--ink) }
+  .mast * { color:var(--ink)!important }
+  .inside,.section { padding-inline:0 }
+  main { margin:0; box-shadow:none; border:0 }
+  .contents { display:none }
+  .cover h1 { font-size:38px }
+  .cover { padding-top:15px }
+  .section { padding-top:20px }
+  .stamp,.sentence,.root-entry,.specimen,.numeric-eg { break-inside:avoid }
+  .section-head,.seal-group>header { break-after:avoid }
+  .footer { margin-top:8px }
+}
+.cue { display:block; margin-top:4px; color:var(--sage); font-size:13px; line-height:1.5 }
+.stamp { position:relative }
+.stamp:first-child { margin-left:14px }
+.stamp:last-child { margin-right:14px }
+.stamp>.sealmark { position:absolute; top:13px; width:20px; height:20px; color:var(--rust) }
+.stamp:first-child>.sealmark { left:-15px }
+.stamp:last-child>.sealmark { right:-15px }
+</style></head><body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><symbol id="g-ANCHOR" viewBox="0 0 24 24"><path d="M3 6 H9 L12 3 L15 6 H21"/><path d="M12 3 V15 L8 19 L12 21 L16 19 Z"/></symbol><symbol id="g-FOOT" viewBox="0 0 24 24"><path d="M7 3 L10 6 V12 L6 16 H16 L19 13"/><path d="M4 18 L7 21 H20"/></symbol><symbol id="g-AIM_BLOCK" viewBox="0 0 24 24"><path d="M3 21 L12 12"/><path d="M6 12 H12 V18"/><path d="M12 5 L16 3 L21 6 V11 L17 14 L12 11 Z"/></symbol><symbol id="g-BEGIN" viewBox="0 0 24 24"><path d="M4 19 H9 L16 12 V4 L20 7"/><path d="M4 12 L7 15"/><path d="M9 7 L12 10"/></symbol><symbol id="g-BOUND" viewBox="0 0 24 24"><path d="M3 12 V5 H10"/><path d="M14 19 H21 V12"/><path d="M7 15 L15 7 H18"/></symbol><symbol id="g-CUBE" viewBox="0 0 24 24"><path d="M3 8 L12 3 L21 8 V16 L12 21 L3 16 Z"/><path d="M3 8 L12 13 L21 8"/><path d="M12 13 V21"/></symbol><symbol id="g-SECTION" viewBox="0 0 24 24"><path d="M3 17 V10 L10 3 H17"/><path d="M7 21 H14 L21 14 V7"/><path d="M8 14 L14 8"/><path d="M10 16 L16 10"/></symbol><symbol id="g-HOLD" viewBox="0 0 24 24"><path d="M4 5 V12 L9 17 H15 L20 12 V5"/><path d="M9 8 V12 L12 15 L15 12 V8"/><path d="M12 17 V21"/></symbol><symbol id="g-SECOND" viewBox="0 0 24 24"><path d="M4 17 L17 4 H20"/><path d="M7 10 L10 13"/><path d="M12 5 L15 8"/><path d="M13 18 L16 21 L20 17"/></symbol><symbol id="g-THEN" viewBox="0 0 24 24"><path d="M3 16 H7 L13 10 V6"/><path d="M10 19 H14 L21 12 V8"/></symbol><symbol id="g-READY" viewBox="0 0 24 24"><path d="M4 6 L8 3 H16 L20 6 L12 14 Z"/><path d="M12 14 V19 L15 21 L20 16"/></symbol><symbol id="g-TARGET" viewBox="0 0 24 24"><path d="M3 11 L11 3 H17"/><path d="M21 13 L13 21 H7"/><path d="M9 12 L12 9 L15 12 L12 15 Z"/></symbol><symbol id="g-RELEASE" viewBox="0 0 24 24"><path d="M3 8 L6 5 V13 L10 17"/><path d="M21 8 L18 5 V13 L14 17"/><path d="M12 11 V5 L14 3"/></symbol><symbol id="g-BEFORE" viewBox="0 0 24 24"><path d="M5 19 V13 L15 3"/><path d="M9 5 L12 8"/><path d="M14 16 L8 16 L12 21"/></symbol><symbol id="g-AND" viewBox="0 0 24 24"><path d="M3 6 H7 L12 11 L17 6 H21"/><path d="M5 19 H9 L14 14 H19"/><path d="M12 11 L14 14"/></symbol><symbol id="g-RESTORE" viewBox="0 0 24 24"><path d="M5 9 L11 3 L20 8 V15 L14 21 H7"/><path d="M11 9 L6 14 L3 10"/><path d="M6 14 H13 L16 11"/></symbol><symbol id="g-BREAK" viewBox="0 0 24 24"><path d="M3 19 H7 L11 15 L8 12"/><path d="M21 5 H17 L13 9 L16 12"/><path d="M6 5 L9 8"/><path d="M15 16 L18 19"/></symbol><symbol id="g-CANCEL" viewBox="0 0 24 24"><path d="M4 5 L12 13 L20 5"/><path d="M12 13 V18 L8 21 H4"/><path d="M15 17 L19 21"/></symbol><symbol id="g-TRACE" viewBox="0 0 24 24"><path d="M4 20 L7 14 L15 6 L19 10 L11 18 Z"/><path d="M16 5 L18 3 L21 6 L20 8"/></symbol><symbol id="g-PATH" viewBox="0 0 24 24"><path d="M3 18 H8 L12 14 V9 L16 5 H21"/><path d="M4 21 H10"/><path d="M17 8 H21"/></symbol><symbol id="g-CUT" viewBox="0 0 24 24"><path d="M3 20 L17 3 H21 L7 20 Z"/><path d="M3 10 H7"/><path d="M16 14 H21"/></symbol><symbol id="g-D0" viewBox="0 0 24 24"><path d="M3 14 L6 17 H21"/><path d="M8 9 L12 5 L16 9 L12 13 Z"/></symbol><symbol id="g-D1" viewBox="0 0 24 24"><path d="M3 14 L6 17 H21"/><path d="M7 17 L9 10"/></symbol><symbol id="g-D2" viewBox="0 0 24 24"><path d="M3 14 L6 17 H21"/><path d="M7 17 L9 10"/><path d="M11 17 L13 10"/></symbol><symbol id="g-D3" viewBox="0 0 24 24"><path d="M3 14 L6 17 H21"/><path d="M7 17 L9 10"/><path d="M11 17 L13 10"/><path d="M15 17 L17 10"/></symbol><symbol id="g-D4" viewBox="0 0 24 24"><path d="M3 14 L6 17 H21"/><path d="M7 17 L9 10"/><path d="M11 17 L13 10"/><path d="M15 17 L17 10"/><path d="M19 17 L21 10"/></symbol><symbol id="g-D5" viewBox="0 0 24 24"><path d="M3 14 L6 17 H21"/><path d="M4 10 V5 H9 L11 7"/></symbol><symbol id="g-D6" viewBox="0 0 24 24"><path d="M3 14 L6 17 H21"/><path d="M4 10 V5 H9 L11 7"/><path d="M7 17 L9 10"/></symbol><symbol id="g-D7" viewBox="0 0 24 24"><path d="M3 14 L6 17 H21"/><path d="M4 10 V5 H9 L11 7"/><path d="M7 17 L9 10"/><path d="M11 17 L13 10"/></symbol><symbol id="g-D8" viewBox="0 0 24 24"><path d="M3 14 L6 17 H21"/><path d="M4 10 V5 H9 L11 7"/><path d="M7 17 L9 10"/><path d="M11 17 L13 10"/><path d="M15 17 L17 10"/></symbol><symbol id="g-D9" viewBox="0 0 24 24"><path d="M3 14 L6 17 H21"/><path d="M4 10 V5 H9 L11 7"/><path d="M7 17 L9 10"/><path d="M11 17 L13 10"/><path d="M15 17 L17 10"/><path d="M19 17 L21 10"/></symbol></defs></svg>
+<main id="top">
+<header class="mast inside"><div class="running"><span>天穹沙漏　／　阵盘刻文</span><span class="registration">契文校样</span></div>
+<div class="cover"><div><h1>契文·折刻体<br>阵文图谱</h1><p class="intro">由谷底向天顶，四座阵盘共刻六句。找到环上的双点，从它旁边的第一个字开始读。</p></div>
+<figure class="specimen"><figcaption class="plate-head"><span>A1 · 方界尺第一句</span><span>刻带展开</span></figcaption>
+<div class="sample-row"><svg class="sealmark" viewBox="0 0 22 24" aria-hidden="true"><circle cx="5" cy="9" r="1.65"/><circle cx="5" cy="15" r="1.65"/><path d="M11 16l6-8"/></svg><span class="sample-cell"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-ANCHOR"/></svg><span>锚定</span></span><span class="sample-cell"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-AIM_BLOCK"/></svg><span>杖指的方块</span></span><span class="sample-cell"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-BEGIN"/></svg><span>起手</span></span><svg class="sealmark" viewBox="0 0 22 24" aria-hidden="true"><path d="M10 6v12"/></svg></div><div class="plate-foot"><span>双点与短斜刻　起读</span><span>单竖　收句</span></div></figure></div></header>
+<nav class="contents inside" aria-label="图谱索引"><span class="lead">索引</span><a href="#grammar">读环法</a><a href="#clauses">四阵六句</a><a href="#roots">字根表</a><a href="#digits">数刻</a><a href="#extension">另术用例</a></nav>
+<section id="grammar" class="section"><div class="section-head"><span class="kicker">01</span><h2>读环法</h2></div>
+<div class="instructions"><p><strong>从双点起读。</strong> <span class="inline-mark"><svg class="sealmark" viewBox="0 0 22 24" aria-hidden="true"><circle cx="5" cy="9" r="1.65"/><circle cx="5" cy="15" r="1.65"/><path d="M11 16l6-8"/></svg></span> 标句首。从双点端沿刻带逐字读，到 <span class="inline-mark"><svg class="sealmark" viewBox="0 0 22 24" aria-hidden="true"><path d="M10 6v12"/></svg></span> 收句。字头朝环外或侧面金边的上缘。即使阵盘倒悬，找到双点就知道从哪一端读。</p>
+<p><strong>先读动作，再找限定。</strong> “锚定”给出动作，“杖指的方块”给出位置，“起手”限定取位时刻。“逆数”从前一个字指定的时刻倒数，后面跟时长。</p>
+<p><strong>读出施法条件。</strong> “并且”（em）要求左右两项同时成立。“则”（ra）引出结果。“成阵，并且释手，则复原”要求法阵就绪且施法者松手，两项缺一便不能复原。</p>
+<p><strong>先合数，再读单位。</strong> 相邻数刻按位连读，随后接“秒”或“区段”。锁叶用 1–8 编号，逆刻盘用 5、10、15、20 标记四组刻度。独立数签都省去句首与句尾。</p></div></section>
+<section id="clauses" class="section"><div class="section-head"><span class="kicker">02</span><h2>四阵六句</h2></div>
+<p class="section-intro">每个符形下方列字义与读音。首两句规定空间，中间两句规定时间，末两句裁定术式能否生效。</p>
+<section class="seal-group"><header><b>A</b><h3>方界尺</h3><small class="cue">找四角量尺与三轴</small></header><div><article class="sentence"><div class="sentence-id">A1</div><div><div class="line"><div class="stamp"><svg class="sealmark" viewBox="0 0 22 24" aria-hidden="true"><circle cx="5" cy="9" r="1.65"/><circle cx="5" cy="15" r="1.65"/><path d="M11 16l6-8"/></svg><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-ANCHOR"/></svg><strong>锚定</strong><span class="reading">gan</span></div><div class="stamp"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-AIM_BLOCK"/></svg><strong>杖指的方块</strong><span class="reading">mir</span></div><div class="stamp"><svg class="sealmark" viewBox="0 0 22 24" aria-hidden="true"><path d="M10 6v12"/></svg><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-BEGIN"/></svg><strong>起手</strong><span class="reading">ki</span></div></div><p class="translation">以起手时杖指的方块为锚点。</p></div></article><article class="sentence"><div class="sentence-id">A2</div><div><div class="line"><div class="stamp"><svg class="sealmark" viewBox="0 0 22 24" aria-hidden="true"><circle cx="5" cy="9" r="1.65"/><circle cx="5" cy="15" r="1.65"/><path d="M11 16l6-8"/></svg><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-BOUND"/></svg><strong>界定范围</strong><span class="reading">vek</span></div><div class="stamp"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-CUBE"/></svg><strong>立方体</strong><span class="reading">oru</span></div><div class="stamp"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-D1"/></svg><strong>一</strong><span class="reading">ai</span></div><div class="stamp"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-D0"/></svg><strong>零</strong><span class="reading">nu</span></div><div class="stamp"><svg class="sealmark" viewBox="0 0 22 24" aria-hidden="true"><path d="M10 6v12"/></svg><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-SECTION"/></svg><strong>区段</strong><span class="reading">den</span></div></div><p class="translation">以锚点为中心划定立方体，每边十个区段（160 格）。 <small>〔10 区段〕</small></p></div></article></div></section><section class="seal-group"><header><b>B</b><h3>八叶时锁</h3><small class="cue">找八枚相扣锁叶</small></header><div><article class="sentence"><div class="sentence-id">B</div><div><div class="line"><div class="stamp"><svg class="sealmark" viewBox="0 0 22 24" aria-hidden="true"><circle cx="5" cy="9" r="1.65"/><circle cx="5" cy="15" r="1.65"/><path d="M11 16l6-8"/></svg><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-HOLD"/></svg><strong>守持</strong><span class="reading">hum</span></div><div class="stamp"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-D8"/></svg><strong>八</strong><span class="reading">vo</span></div><div class="stamp"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-SECOND"/></svg><strong>秒</strong><span class="reading">tik</span></div><div class="stamp"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-THEN"/></svg><strong>则</strong><span class="reading">ra</span></div><div class="stamp"><svg class="sealmark" viewBox="0 0 22 24" aria-hidden="true"><path d="M10 6v12"/></svg><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-READY"/></svg><strong>成阵</strong><span class="reading">sel</span></div></div><p class="translation">持续按住八秒，法阵就绪。 <small>〔8 秒〕</small></p></div></article></div></section><section class="seal-group"><header><b>C</b><h3>逆刻盘</h3><small class="cue">找开放螺线与游标</small></header><div><article class="sentence"><div class="sentence-id">C</div><div><div class="line"><div class="stamp"><svg class="sealmark" viewBox="0 0 22 24" aria-hidden="true"><circle cx="5" cy="9" r="1.65"/><circle cx="5" cy="15" r="1.65"/><path d="M11 16l6-8"/></svg><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-TARGET"/></svg><strong>取刻</strong><span class="reading">van</span></div><div class="stamp"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-RELEASE"/></svg><strong>释手</strong><span class="reading">ilu</span></div><div class="stamp"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-BEFORE"/></svg><strong>逆数</strong><span class="reading">nei</span></div><div class="stamp"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-D2"/></svg><strong>二</strong><span class="reading">bi</span></div><div class="stamp"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-D0"/></svg><strong>零</strong><span class="reading">nu</span></div><div class="stamp"><svg class="sealmark" viewBox="0 0 22 24" aria-hidden="true"><path d="M10 6v12"/></svg><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-SECOND"/></svg><strong>秒</strong><span class="reading">tik</span></div></div><p class="translation">以松手前二十秒为复原的目标时刻。 <small>〔20 秒〕</small></p></div></article></div></section><section class="seal-group"><header><b>D</b><h3>双扉冠</h3><small class="cue">找对开冠扉与中缝</small></header><div><article class="sentence"><div class="sentence-id">D1</div><div><div class="line"><div class="stamp"><svg class="sealmark" viewBox="0 0 22 24" aria-hidden="true"><circle cx="5" cy="9" r="1.65"/><circle cx="5" cy="15" r="1.65"/><path d="M11 16l6-8"/></svg><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-READY"/></svg><strong>成阵</strong><span class="reading">sel</span></div><div class="stamp"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-AND"/></svg><strong>并且</strong><span class="reading">em</span></div><div class="stamp"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-RELEASE"/></svg><strong>释手</strong><span class="reading">ilu</span></div><div class="stamp"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-THEN"/></svg><strong>则</strong><span class="reading">ra</span></div><div class="stamp"><svg class="sealmark" viewBox="0 0 22 24" aria-hidden="true"><path d="M10 6v12"/></svg><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-RESTORE"/></svg><strong>复原</strong><span class="reading">tor</span></div></div><p class="translation">法阵就绪后，松手时复原。</p></div></article><article class="sentence"><div class="sentence-id">D2</div><div><div class="line"><div class="stamp"><svg class="sealmark" viewBox="0 0 22 24" aria-hidden="true"><circle cx="5" cy="9" r="1.65"/><circle cx="5" cy="15" r="1.65"/><path d="M11 16l6-8"/></svg><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-BREAK"/></svg><strong>断契</strong><span class="reading">kesh</span></div><div class="stamp"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-THEN"/></svg><strong>则</strong><span class="reading">ra</span></div><div class="stamp"><svg class="sealmark" viewBox="0 0 22 24" aria-hidden="true"><path d="M10 6v12"/></svg><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-CANCEL"/></svg><strong>散阵</strong><span class="reading">mul</span></div></div><p class="translation">未满八秒松手就散阵。施法者主动打断或遭外力打断时，即使已经就绪，也只散阵。</p></div></article></div></section>
+<p class="note">以起手时杖指的方块为中心，长、宽、高各取 10 个区段，每段 16 格，每轴共 160 格。按住右键满 8 秒后阵盘就绪。实际松手时，区内复原至松手前 20 秒。提早松手只会散阵。</p></section>
+<section id="roots" class="section"><div class="section-head"><span class="kicker">03</span><h2>字根表</h2></div><div class="root-grid"><div class="root-entry"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-ANCHOR"/></svg><div><strong>锚定</strong><span class="reading">gan</span></div></div><div class="root-entry"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-FOOT"/></svg><div><strong>脚下</strong><span class="reading">tal</span></div></div><div class="root-entry"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-AIM_BLOCK"/></svg><div><strong>杖指的方块</strong><span class="reading">mir</span></div></div><div class="root-entry"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-BEGIN"/></svg><div><strong>起手</strong><span class="reading">ki</span></div></div><div class="root-entry"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-BOUND"/></svg><div><strong>界定范围</strong><span class="reading">vek</span></div></div><div class="root-entry"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-CUBE"/></svg><div><strong>立方体</strong><span class="reading">oru</span></div></div><div class="root-entry"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-SECTION"/></svg><div><strong>区段（边长单位，每段 16 格）</strong><span class="reading">den</span></div></div><div class="root-entry"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-HOLD"/></svg><div><strong>守持（持续维持施法）</strong><span class="reading">hum</span></div></div><div class="root-entry"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-SECOND"/></svg><div><strong>秒</strong><span class="reading">tik</span></div></div><div class="root-entry"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-THEN"/></svg><div><strong>则</strong><span class="reading">ra</span></div></div><div class="root-entry"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-READY"/></svg><div><strong>成阵（术式已经就绪）</strong><span class="reading">sel</span></div></div><div class="root-entry"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-TARGET"/></svg><div><strong>取刻（选定一个时刻）</strong><span class="reading">van</span></div></div><div class="root-entry"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-RELEASE"/></svg><div><strong>释手（施法者主动结束守持的瞬间）</strong><span class="reading">ilu</span></div></div><div class="root-entry"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-BEFORE"/></svg><div><strong>逆数（朝过去回数）</strong><span class="reading">nei</span></div></div><div class="root-entry"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-AND"/></svg><div><strong>并且</strong><span class="reading">em</span></div></div><div class="root-entry"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-RESTORE"/></svg><div><strong>复原</strong><span class="reading">tor</span></div></div><div class="root-entry"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-BREAK"/></svg><div><strong>断契（提前释手、主动或外力打断，含成阵后打断）</strong><span class="reading">kesh</span></div></div><div class="root-entry"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-CANCEL"/></svg><div><strong>散阵（撤销本次施法）</strong><span class="reading">mul</span></div></div><div class="root-entry"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-TRACE"/></svg><div><strong>描画</strong><span class="reading">sha</span></div></div><div class="root-entry"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-PATH"/></svg><div><strong>轨迹</strong><span class="reading">ren</span></div></div><div class="root-entry"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-CUT"/></svg><div><strong>切开</strong><span class="reading">zek</span></div></div></div></section>
+<section id="digits" class="section"><div class="section-head"><span class="kicker">04</span><h2>数刻与连写</h2></div>
+<p class="section-intro">每个数码都有一条左端上折的底线。零在底线上方刻空心菱。从一至四，底线每加一齿，数值加一。左上另刻折冠表示五，冠下再加零至四齿，依次为五至九。</p>
+<div class="digit-grid"><div class="digit"><b class="numeral">0</b><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-D0"/></svg><span class="reading">nu</span></div><div class="digit"><b class="numeral">1</b><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-D1"/></svg><span class="reading">ai</span></div><div class="digit"><b class="numeral">2</b><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-D2"/></svg><span class="reading">bi</span></div><div class="digit"><b class="numeral">3</b><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-D3"/></svg><span class="reading">ko</span></div><div class="digit"><b class="numeral">4</b><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-D4"/></svg><span class="reading">du</span></div><div class="digit"><b class="numeral">5</b><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-D5"/></svg><span class="reading">pa</span></div><div class="digit"><b class="numeral">6</b><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-D6"/></svg><span class="reading">si</span></div><div class="digit"><b class="numeral">7</b><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-D7"/></svg><span class="reading">me</span></div><div class="digit"><b class="numeral">8</b><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-D8"/></svg><span class="reading">vo</span></div><div class="digit"><b class="numeral">9</b><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-D9"/></svg><span class="reading">lu</span></div></div>
+<p class="note">数码从左到右按十进位连写，高位在前。每位占一字格并单独读音，零也要刻出、读出。量词紧随完整数串。</p>
+<div class="number-examples"><div class="numeric-eg"><div class="number-strip"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-D1"/></svg><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-D0"/></svg><span class="unit"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-SECTION"/></svg></span></div><strong>10 区段 · 每轴 160 方块</strong><span class="reading">ai · nu · den</span></div><div class="numeric-eg"><div class="number-strip"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-D2"/></svg><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-D0"/></svg><span class="unit"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-SECOND"/></svg></span></div><strong>20 秒 · 回推时长</strong><span class="reading">bi · nu · tik</span></div></div></section>
+<section id="extension" class="section portable"><div class="section-head"><span class="kicker">05</span><h2>另术用例</h2></div>
+<p class="section-intro">空间斩也能用这套字根。“则”仍然引出动作，换入“描画”“轨迹”“切开”，就能写出另一道术令。</p><article class="sentence"><div class="sentence-id">E</div><div><div class="line"><div class="stamp"><svg class="sealmark" viewBox="0 0 22 24" aria-hidden="true"><circle cx="5" cy="9" r="1.65"/><circle cx="5" cy="15" r="1.65"/><path d="M11 16l6-8"/></svg><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-TRACE"/></svg><strong>描画</strong><span class="reading">sha</span></div><div class="stamp"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-PATH"/></svg><strong>轨迹</strong><span class="reading">ren</span></div><div class="stamp"><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-THEN"/></svg><strong>则</strong><span class="reading">ra</span></div><div class="stamp"><svg class="sealmark" viewBox="0 0 22 24" aria-hidden="true"><path d="M10 6v12"/></svg><svg class="sign " viewBox="0 0 24 24" aria-hidden="true"><use href="#g-CUT"/></svg><strong>切开</strong><span class="reading">zek</span></div></div><p class="translation">描出轨迹，随即沿轨迹切开。</p></div></article></section>
+<footer class="inside footer"><span>天穹沙漏　／　阵文图谱</span><a href="#top">回到页首 ↑</a></footer></main></body></html>

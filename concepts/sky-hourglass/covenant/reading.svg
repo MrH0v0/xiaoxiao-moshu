@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="232" viewBox="0 0 920 232" role="img" aria-labelledby="title desc" lang="zh-CN" style="max-width:100%;height:auto">
+  <title id="title">逆刻盘 · 取刻铭</title>
+  <desc id="desc">从左侧双点斜刻逐字读至右侧竖刻。以松手前二十秒为复原的目标时刻。</desc>
+  <style>
+    text { font-family:"Microsoft YaHei","PingFang SC",sans-serif; fill:#f1dcad }
+    .engraving,.punct { color:#f3d292; stroke:currentColor; fill:none; stroke-width:1.55; stroke-linejoin:round; stroke-linecap:round }
+    .punct circle { fill:currentColor; stroke:none }
+    .word { text-anchor:middle }
+    .gloss { font-size:26px; fill:#f5ead3 }
+    .sound { font:24px Georgia,serif; fill:#ddd0ae }
+  </style>
+  <rect width="920" height="232" fill="#111f31"/>
+  <path d="M24 45H896M24 185H896" stroke="#52616e"/>
+  <path d="M24 45h39m794 0h39M24 185h39m794 0h39" stroke="#c9ac76" stroke-width="2"/>
+  <text x="25" y="33" font-size="30" font-weight="bold">逆刻盘 · 取刻铭</text>
+  <text x="894" y="32" text-anchor="end" font-size="21">契文·折刻体　／　C</text>
+  <g class="punct" data-boundary="start" transform="translate(37,65) scale(1.65)"><circle cx="5" cy="9" r="1.65"/><circle cx="5" cy="15" r="1.65"/><path d="M11 16l6-8"/></g>
+  <g class="word" data-token="TARGET" transform="translate(133,0)">
+    <svg x="-35" y="50" width="70" height="70" viewBox="0 0 24 24" class="engraving"><path d="M3 11 L11 3 H17"/><path d="M21 13 L13 21 H7"/><path d="M9 12 L12 9 L15 12 L12 15 Z"/></svg>
+    <text y="146" class="gloss">取刻</text>
+    <text y="173" class="sound">van</text>
+  </g>
+  <g class="word" data-token="RELEASE" transform="translate(263,0)">
+    <svg x="-35" y="50" width="70" height="70" viewBox="0 0 24 24" class="engraving"><path d="M3 8 L6 5 V13 L10 17"/><path d="M21 8 L18 5 V13 L14 17"/><path d="M12 11 V5 L14 3"/></svg>
+    <text y="146" class="gloss">释手</text>
+    <text y="173" class="sound">ilu</text>
+  </g>
+  <g class="word" data-token="BEFORE" transform="translate(393,0)">
+    <svg x="-35" y="50" width="70" height="70" viewBox="0 0 24 24" class="engraving"><path d="M5 19 V13 L15 3"/><path d="M9 5 L12 8"/><path d="M14 16 L8 16 L12 21"/></svg>
+    <text y="146" class="gloss">逆数</text>
+    <text y="173" class="sound">nei</text>
+  </g>
+  <g class="word" data-token="D2" transform="translate(523,0)">
+    <svg x="-35" y="50" width="70" height="70" viewBox="0 0 24 24" class="engraving"><path d="M3 14 L6 17 H21"/><path d="M7 17 L9 10"/><path d="M11 17 L13 10"/></svg>
+    <text y="146" class="gloss">二</text>
+    <text y="173" class="sound">bi</text>
+  </g>
+  <g class="word" data-token="D0" transform="translate(653,0)">
+    <svg x="-35" y="50" width="70" height="70" viewBox="0 0 24 24" class="engraving"><path d="M3 14 L6 17 H21"/><path d="M8 9 L12 5 L16 9 L12 13 Z"/></svg>
+    <text y="146" class="gloss">零</text>
+    <text y="173" class="sound">nu</text>
+  </g>
+  <g class="word" data-token="SECOND" transform="translate(783,0)">
+    <svg x="-35" y="50" width="70" height="70" viewBox="0 0 24 24" class="engraving"><path d="M4 17 L17 4 H20"/><path d="M7 10 L10 13"/><path d="M12 5 L15 8"/><path d="M13 18 L16 21 L20 17"/></svg>
+    <text y="146" class="gloss">秒</text>
+    <text y="173" class="sound">tik</text>
+  </g>
+  <g class="punct" data-boundary="end" transform="translate(851,65) scale(1.65)"><path d="M10 6v12"/></g>
+  <text x="26" y="219" font-size="25">以松手前二十秒为复原的目标时刻。</text>
+</svg>

@@ -1,0 +1,127 @@
+{
+  "package": "cleavetime-0.5.0-holy-swords-unleashed.jar",
+  "sha256": "b9f14340133982b80c721f304503040b3d1a9c0d857338a84fa4a15465003a4e",
+  "required_game_tests_passed": 83,
+  "platform": "Minecraft 1.21.1 / NeoForge 21.1.268",
+  "benchmark": "single player, thick flat stone and dirt, 21 chunk view distance on peak releases. Timing from first to last crater edit, excluding later client mesh rebuilds.",
+  "shots": {
+    "excalibur-land": {
+      "frames": 994,
+      "duration": 21.029,
+      "release": 12.193505,
+      "health": 0.0,
+      "median_ms": 17,
+      "max_gap_ms": 53,
+      "held_ticks": 227,
+      "multiplier": 15.0,
+      "first_contact_blocks": 44.30000001192093,
+      "direct_damage": 2400.0,
+      "audio_discontinuities": 0,
+      "clip_sha256": "6ffa3d4064ca5e96343bd4c2977e3b226235af6f02fa347f41bc81d781997def",
+      "crater": {
+        "chunks": 444,
+        "ticks": 41,
+        "seconds": 2.007,
+        "server_tick_p95_ms": 23.13,
+        "server_tick_max_ms": 28.31
+      },
+      "save": {
+        "removed_in_original_flat_layers": 1576978,
+        "area": 101720,
+        "x_span": 359,
+        "z_span": 360,
+        "depth": 23,
+        "heightmap_mismatches": 0,
+        "skylight_checked": 101720,
+        "skylight_below_15": 0
+      }
+    },
+    "morgan-land": {
+      "frames": 1154,
+      "duration": 26.424,
+      "release": 13.1429639,
+      "health": 0.0,
+      "median_ms": 18,
+      "max_gap_ms": 51,
+      "held_ticks": 247,
+      "multiplier": 15.0,
+      "first_contact_blocks": 44.30000001192093,
+      "direct_damage": 3600.0,
+      "audio_discontinuities": 0,
+      "clip_sha256": "f40ca5e9b47592cd825cbea65c41d10254ec1a9ab3418e8d74db1b7eec32e329",
+      "crater": {
+        "chunks": 952,
+        "ticks": 88,
+        "seconds": 4.356,
+        "server_tick_p95_ms": 21.82,
+        "server_tick_max_ms": 35.61
+      },
+      "save": {
+        "removed_in_original_flat_layers": 5913256,
+        "area": 228974,
+        "x_span": 539,
+        "z_span": 540,
+        "depth": 39,
+        "heightmap_mismatches": 0,
+        "skylight_checked": 228974,
+        "skylight_below_15": 0
+      }
+    },
+    "excalibur-river": {
+      "frames": 441,
+      "duration": 11.647,
+      "release": 2.8062601,
+      "health": 340.0,
+      "median_ms": 32.0,
+      "max_gap_ms": 46,
+      "held_ticks": 40,
+      "multiplier": 1.0,
+      "first_contact_blocks": 27.30000001192093,
+      "direct_damage": 160.0,
+      "audio_discontinuities": 0,
+      "clip_sha256": "c206eb4bd1aef701bca27fc1be97ba3317d71d274799b27f8924e0b868aaa60e"
+    },
+    "morgan-player": {
+      "frames": 469,
+      "duration": 12.601,
+      "release": 3.7908659,
+      "health": 260.0,
+      "median_ms": 33.0,
+      "max_gap_ms": 46,
+      "held_ticks": 60,
+      "multiplier": 1.0,
+      "first_contact_blocks": 44.30000001192093,
+      "direct_damage": 240.0,
+      "audio_discontinuities": 0,
+      "clip_sha256": "e7d3a71443a41708c24311cf98c57aa0ea6c6399cb74f54a1463502e681da20e"
+    },
+    "morgan-river": {
+      "frames": 470,
+      "duration": 12.595,
+      "release": 3.7929308,
+      "health": 260.0,
+      "median_ms": 33,
+      "max_gap_ms": 36,
+      "held_ticks": 60,
+      "multiplier": 1.0,
+      "first_contact_blocks": 44.30000001192093,
+      "direct_damage": 240.0,
+      "audio_discontinuities": 0,
+      "clip_sha256": "61ddafd7edf91948f2345ad2395fc367fd7836e9f09452a62dd7cf892f6a6f90"
+    },
+    "excalibur-player": {
+      "frames": 562,
+      "duration": 13.649,
+      "release": 4.7975278,
+      "health": 0.0,
+      "median_ms": 18,
+      "max_gap_ms": 36,
+      "held_ticks": 80,
+      "multiplier": 4.0,
+      "first_contact_blocks": 44.30000001192093,
+      "direct_damage": 640.0,
+      "audio_discontinuities": 0,
+      "clip_sha256": "703ce2cb316281b60fb3ec7f8e45a08682c727a43cb68ba35a01720d34a94f29"
+    }
+  }
+}

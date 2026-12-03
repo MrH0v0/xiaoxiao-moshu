@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>微方块投影 · 动作预演</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0f1017;color:#f4f0e9;font:15px "Microsoft Yahei",sans-serif; min-height:100svh;display:grid;place-items:center}
+main{width:min(96vw,1536px,calc((100svh - 180px)*16/9));min-width:min(94vw,620px);padding:18px 0}
+header,nav,.bar,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between;padding:0 0 15px}
+h1{font-size:19px;font-weight:600;margin:0;color:#fff}
+button,select{background:#1e212c;cursor:pointer;border:1px solid #3b4051;border-radius:5px;color:#d8dae6;font:inherit;padding:6px 15px}
+button:hover,select:hover{border-color:#d0d4ed}button[aria-pressed=true],#play{color:#161422;background:var(--accent);border-color:var(--accent)}
+#view{width:100%;display:block;background:#191c26;cursor:pointer;aspect-ratio:16/9}
+.bar{padding:14px 0}input{accent-color:var(--accent);cursor:pointer;flex:1;min-width:140px}
+output{font:14px Consolas,monospace}footer{padding:0;color:#a4abbe;font-size:13px}strong{color:var(--accent);font-weight:500}
+@media(max-width:700px){body{font-size:13px}nav{gap:4px}button,select{padding:6px 9px}}
+</style>
+<main style="--accent:#f8d389">
+<header><h1>微方块投影</h1><nav><button data-id="0">Excalibur</button><button data-id="1">Morgan</button><button data-id="2">Explosion</button></nav>
+<select id="angle" aria-label="观察视角"><option value="0">第一人称</option><option value="1">模型侧面</option></select></header>
+<canvas id="view" width="1440" height="810" aria-label="投影动作预演"></canvas>
+<div class="bar"><button id="play">播放</button><button id="again">重播</button><input type="range" id="seek" aria-label="播放进度" min="0" max="2000" step="1"><output id="read"></output>
+<select id="speed" aria-label="速度"><option value="1">原速</option><option value="0.5">½ 速</option><option value="0.25">¼ 速</option></select></div>
+<footer><strong id="phase">加载中</strong><span>空格暂停或播放　 ← → 逐帧　 ·　独立概念预演</span></footer>
+</main>
+<script>
+/* DATA */
+/* mesh */
+/* shaders */
+/* draw */
+</script></html>

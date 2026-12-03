@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Explosion · 原片逐帧分镜</title>
+  <link rel="stylesheet" href="study.css">
+  <script src="study-data.js" defer></script>
+  <script src="player.js" defer></script>
+</head>
+<body>
+  <header>
+    <p class="context">劈斩与回溯 / 法术参考</p>
+    <h1>Explosion <span>原片逐帧分镜</span></h1>
+    <nav aria-label="选择原片" id="scenes"></nav>
+  </header>
+  <main>
+    <div class="workspace">
+      <section aria-label="原片与帧定位">
+        <video id="picture" controls preload="auto" playsinline aria-label="带同期原声的连续画面"></video>
+        <div class="transport">
+          <button id="back" type="button" title="左方向键">← 上一帧</button>
+          <button id="forward" type="button" title="右方向键">下一帧 →</button>
+          <output id="position" aria-label="片源帧号及时间"></output>
+          <label>速度 <select id="speed"><option value="1">原速</option><option value=".5">0.5×</option><option value=".25">0.25×</option></select></label>
+        </div>
+        <div class="timeline">
+          <canvas id="wave" aria-hidden="true"></canvas>
+          <span id="cursor" aria-hidden="true"></span>
+          <input id="scrub" type="range" step="1" aria-label="在原混音波形上按帧定位">
+        </div>
+        <p class="timing"><span id="span"></span><span>波形为每帧同期声的均方根电平</span></p>
+        <div class="annotation"><h2 id="cut-title"></h2><p id="cut-detail"></p></div>
+      </section>
+      <aside><h2>分镜定位</h2><div id="markers" aria-label="按画面变化跳转"></div></aside>
+    </div>
+    <section class="sound">
+      <div class="section-head"><h2>同期原声</h2><p id="rate"></p></div>
+      <p>外传「远空闪点到火团」可试听分离配乐后的爆响。其余六段保留成片混音。每段附双声道 WAV 和单声道 Ogg。</p>
+      <p><a href="impact-fx-sync.mp4">看这四秒的去配乐版</a> · <a href="audio/first-impact-mix.wav">对听同段原混音</a></p>
+      <audio id="listen" controls preload="metadata" aria-label="试听所选原声截段"></audio>
+      <p id="media-status" role="status"></p>
+      <div id="cues"></div>
+    </section>
+    <footer><span id="credit"></span><span><a id="upload" target="_blank" rel="noreferrer">B 站片源</a> · <a id="official" target="_blank" rel="noreferrer">动画分集资料</a> · <a href="README.md">分镜笔记</a></span></footer>
+  </main>
+</body>
+</html>

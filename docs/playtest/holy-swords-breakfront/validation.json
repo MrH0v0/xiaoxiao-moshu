@@ -1,0 +1,638 @@
+{
+  "jar_sha256": "f00409c7fbd05520e126fcc45bee6a5d183141c7e6e980b06d261c63c8467a5c",
+  "game": "Minecraft 1.21.1 / NeoForge 21.1.268",
+  "skin": "skin=minecraft:textures/entity/player/wide/steve.png",
+  "camera": "Each clip retains a fixed point of view. Capture-only cameras are outside the delivered mod.",
+  "game_tests": "[11:55:48] [Server thread/INFO] [minecraft/GameTestServer]: All 80 required tests passed :)",
+  "timing": {
+    "energy_time_scale": 2.5,
+    "character_time_scale": 1.0,
+    "gold_charge_s": 2.0,
+    "morgan_charge_s": 3.0,
+    "gold_stroke_s": 0.4,
+    "morgan_stroke_s": 0.35,
+    "endpoint_s": 6.625
+  },
+  "process_audio": {
+    "excalibur-player": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "morgan-player": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "excalibur-side": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "morgan-side": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "excalibur-river": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "morgan-river": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "excalibur-distance": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "morgan-distance": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    }
+  },
+  "takes": {
+    "excalibur-player": {
+      "frames": 462,
+      "duration": 13.095,
+      "release": 4.2472264,
+      "health": 68.0,
+      "median_ms": 33,
+      "max_gap_ms": 54
+    },
+    "morgan-player": {
+      "frames": 492,
+      "duration": 14.053,
+      "release": 5.2557384,
+      "health": 56.0,
+      "median_ms": 33,
+      "max_gap_ms": 39
+    },
+    "excalibur-side": {
+      "frames": 464,
+      "duration": 13.101,
+      "release": 4.243357,
+      "health": 68.0,
+      "median_ms": 33,
+      "max_gap_ms": 40
+    },
+    "morgan-side": {
+      "frames": 488,
+      "duration": 14.066,
+      "release": 5.2412741,
+      "health": 56.0,
+      "median_ms": 33,
+      "max_gap_ms": 50
+    },
+    "excalibur-river": {
+      "frames": 463,
+      "duration": 13.106,
+      "release": 4.2533097,
+      "health": 68.0,
+      "median_ms": 33.0,
+      "max_gap_ms": 39
+    },
+    "morgan-river": {
+      "frames": 490,
+      "duration": 14.035,
+      "release": 5.243296,
+      "health": 56.0,
+      "median_ms": 33,
+      "max_gap_ms": 78
+    },
+    "excalibur-distance": {
+      "frames": 444,
+      "duration": 13.098,
+      "release": 4.2492898,
+      "health": 68.0,
+      "median_ms": 33,
+      "max_gap_ms": 126
+    },
+    "morgan-distance": {
+      "frames": 491,
+      "duration": 14.057,
+      "release": 5.2432621,
+      "health": 56.0,
+      "median_ms": 33.0,
+      "max_gap_ms": 47
+    }
+  },
+  "render_cadence_at_1280x720": {
+    "description": "Every rendered game frame from 30 ms before input release until 30 ms after the expected end of the stroke. GPU readback is included in each measured frame interval. Capture rate is reduced outside the stroke.",
+    "takes": {
+      "excalibur-player": {
+        "measured_render_intervals": 26,
+        "median_ms": 16.92,
+        "p95_ms": 19.38,
+        "longest_ms": 21.25,
+        "readback_in_preceding_frame_ms": 0.52,
+        "median_readback_ms": 0.53
+      },
+      "morgan-player": {
+        "measured_render_intervals": 23,
+        "median_ms": 16.73,
+        "p95_ms": 18.19,
+        "longest_ms": 18.46,
+        "readback_in_preceding_frame_ms": 0.48,
+        "median_readback_ms": 0.51
+      },
+      "excalibur-side": {
+        "measured_render_intervals": 26,
+        "median_ms": 16.75,
+        "p95_ms": 18.07,
+        "longest_ms": 18.49,
+        "readback_in_preceding_frame_ms": 0.52,
+        "median_readback_ms": 0.49
+      },
+      "morgan-side": {
+        "measured_render_intervals": 23,
+        "median_ms": 16.97,
+        "p95_ms": 18.49,
+        "longest_ms": 18.54,
+        "readback_in_preceding_frame_ms": 0.49,
+        "median_readback_ms": 0.57
+      },
+      "excalibur-river": {
+        "measured_render_intervals": 26,
+        "median_ms": 16.92,
+        "p95_ms": 17.63,
+        "longest_ms": 20.34,
+        "readback_in_preceding_frame_ms": 0.46,
+        "median_readback_ms": 0.52
+      },
+      "morgan-river": {
+        "measured_render_intervals": 23,
+        "median_ms": 16.86,
+        "p95_ms": 19.24,
+        "longest_ms": 23.36,
+        "readback_in_preceding_frame_ms": 0.58,
+        "median_readback_ms": 0.59
+      },
+      "excalibur-distance": {
+        "measured_render_intervals": 26,
+        "median_ms": 16.92,
+        "p95_ms": 18.34,
+        "longest_ms": 18.67,
+        "readback_in_preceding_frame_ms": 0.72,
+        "median_readback_ms": 0.68
+      },
+      "morgan-distance": {
+        "measured_render_intervals": 23,
+        "median_ms": 16.87,
+        "p95_ms": 18.14,
+        "longest_ms": 18.45,
+        "readback_in_preceding_frame_ms": 0.53,
+        "median_readback_ms": 0.5
+      }
+    }
+  },
+  "motion": {
+    "excalibur-player": {
+      "descent_frames": 23,
+      "median_capture_interval_ms": 16.77,
+      "longest_capture_interval_ms": 19.65,
+      "repeated_or_reversed_poses": 0,
+      "largest_observed_frame_step_deg": 5.91,
+      "max_step_game_ticks": 0.36
+    },
+    "morgan-player": {
+      "descent_frames": 20,
+      "median_capture_interval_ms": 16.73,
+      "longest_capture_interval_ms": 18.46,
+      "repeated_or_reversed_poses": 0,
+      "largest_observed_frame_step_deg": 5.52,
+      "max_step_game_ticks": 0.36
+    },
+    "excalibur-side": {
+      "descent_frames": 23,
+      "median_capture_interval_ms": 16.75,
+      "longest_capture_interval_ms": 18.49,
+      "repeated_or_reversed_poses": 0,
+      "largest_observed_frame_step_deg": 5.57,
+      "max_step_game_ticks": 0.36
+    },
+    "morgan-side": {
+      "descent_frames": 20,
+      "median_capture_interval_ms": 16.97,
+      "longest_capture_interval_ms": 18.54,
+      "repeated_or_reversed_poses": 0,
+      "largest_observed_frame_step_deg": 5.83,
+      "max_step_game_ticks": 0.36
+    }
+  },
+  "release_audio": {
+    "excalibur": {
+      "user_source": "BV1JTGdzuEzZ",
+      "playback_pitch": 1.0,
+      "matches_new_sample_sha256": "9322b537721cf0fbb080dc1f34f6920f217cde9bf40b73e8a5f369519f362133",
+      "landmarks_against_process_audio": [
+        {
+          "sample_s": 0.12,
+          "delay_ms": 116.64,
+          "correlation": 0.888
+        },
+        {
+          "sample_s": 0.86,
+          "delay_ms": 116.69,
+          "correlation": 0.917
+        },
+        {
+          "sample_s": 1.58,
+          "delay_ms": 116.73,
+          "correlation": 0.9
+        },
+        {
+          "sample_s": 2.22,
+          "delay_ms": 116.76,
+          "correlation": 0.89
+        }
+      ]
+    },
+    "morgan": {
+      "user_source": "BV14M1PzpE9a",
+      "playback_pitch": 1.0,
+      "matches_new_sample_sha256": "3b7772e02f701d2884d61a250a3f3c5601d4fc7a772a9d7dc4206edbf24d2f50",
+      "landmarks_against_process_audio": [
+        {
+          "sample_s": 0.12,
+          "delay_ms": 119.73,
+          "correlation": 0.967
+        },
+        {
+          "sample_s": 0.86,
+          "delay_ms": 119.77,
+          "correlation": 0.963
+        },
+        {
+          "sample_s": 1.58,
+          "delay_ms": 119.82,
+          "correlation": 0.964
+        },
+        {
+          "sample_s": 2.22,
+          "delay_ms": 119.84,
+          "correlation": 0.895
+        }
+      ]
+    }
+  },
+  "in_game_session": "sequence-e7366klw",
+  "visual_comparison": "Left: previous 55-point crescendo build. Right: the delivered breakfront build. Native gameplay at original speed, aligned on input release. Audio is from the new game.",
+  "capture": "Each individual clip is one uninterrupted in-game cast with its original video timestamps and its own process audio. Seven shots share one run. The Morgan river shot was recorded independently with the same byte-for-byte mod and camera.",
+  "client_only_jar_differences": [
+    "assets/cleavetime/shaders/core/sword_strike.fsh",
+    "assets/cleavetime/shaders/core/sword_strike.json",
+    "assets/cleavetime/shaders/core/sword_volume.fsh",
+    "dev/cleavetime/client/SwordAtmosphere$Flare.class",
+    "dev/cleavetime/client/SwordAtmosphere$Programs.class",
+    "dev/cleavetime/client/SwordAtmosphere$ScreenStroke.class",
+    "dev/cleavetime/client/SwordAtmosphere$Stroke.class",
+    "dev/cleavetime/client/SwordAtmosphere$Volume.class",
+    "dev/cleavetime/client/SwordAtmosphere.class",
+    "dev/cleavetime/client/SwordDischarge$Bank.class",
+    "dev/cleavetime/client/SwordDischarge.class",
+    "dev/cleavetime/client/SwordEffects$Body.class",
+    "dev/cleavetime/client/SwordEffects$Casting.class",
+    "dev/cleavetime/client/SwordEffects$Playback.class",
+    "dev/cleavetime/client/SwordEffects$Saved.class",
+    "dev/cleavetime/client/SwordEffects.class",
+    "dev/cleavetime/client/SwordLight$Grain.class",
+    "dev/cleavetime/client/SwordLight.class"
+  ],
+  "blade_length_regression": {
+    "previous": {
+      "status": 1,
+      "result": "Exception in thread \"main\" java.lang.AssertionError: EXCALIBUR contact range=46.5 projected=1.2854244000000001"
+    },
+    "current": {
+      "status": 0,
+      "result": "EXCALIBUR 46.50 -> 46.50 at contact\nEXCALIBUR 0.45 -> 0.45 at contact\nEXCALIBUR 3.00 -> 3.00 at contact\nEXCALIBUR 12.00 -> 12.00 at contact\nEXCALIBUR 96.00 -> 96.00 at contact\nMORGAN 46.50 -> 46.50 at contact\nMORGAN 0.45 -> 0.45 at contact\nMORGAN 3.00 -> 3.00 at contact\nMORGAN 12.00 -> 12.00 at contact\nMORGAN 64.00 -> 64.00 at contact\n"
+    }
+  },
+  "playback_clock_regression": [
+    "EXCALIBUR passed uninterrupted stroke, paused redraw, early/late packet, old world and tick wrap",
+    "MORGAN passed uninterrupted stroke, paused redraw, early/late packet, old world and tick wrap",
+    "[11:59:00] [Server thread/INFO] [minecraft/GameTestServer]: All 81 required tests passed :)"
+  ],
+  "comparison_frames": {
+    "excalibur-river": {
+      "previous": [
+        [
+          -2.2,
+          0.1992
+        ],
+        [
+          -0.86,
+          0.4648
+        ],
+        [
+          -0.18,
+          0.1719
+        ],
+        [
+          0.14,
+          0.1289
+        ],
+        [
+          0.82,
+          0.1055
+        ],
+        [
+          1.48,
+          0.1766
+        ],
+        [
+          2.82,
+          0.2883
+        ],
+        [
+          5.14,
+          0.4047
+        ],
+        [
+          7.16,
+          0.5336
+        ]
+      ],
+      "current": [
+        [
+          -2.14,
+          0.2016
+        ],
+        [
+          -0.72,
+          0.6703
+        ],
+        [
+          -0.38,
+          0.682
+        ],
+        [
+          0.28,
+          0.6727
+        ],
+        [
+          0.94,
+          0.6586
+        ],
+        [
+          1.62,
+          0.6477
+        ],
+        [
+          3.02,
+          0.5992
+        ],
+        [
+          5.04,
+          0.5563
+        ],
+        [
+          7.4,
+          0.5977
+        ]
+      ]
+    },
+    "excalibur-player": {
+      "previous": [
+        [
+          -2.26,
+          0.0647
+        ],
+        [
+          -0.86,
+          0.0314
+        ],
+        [
+          -0.2,
+          0.0138
+        ],
+        [
+          0.14,
+          0.0077
+        ],
+        [
+          0.8,
+          0.0205
+        ],
+        [
+          1.48,
+          0.0242
+        ],
+        [
+          2.82,
+          0.0254
+        ],
+        [
+          5.18,
+          0.0277
+        ],
+        [
+          7.2,
+          0.0167
+        ]
+      ],
+      "current": [
+        [
+          -2.02,
+          0.0691
+        ],
+        [
+          -0.68,
+          0.0343
+        ],
+        [
+          -0.34,
+          0.0308
+        ],
+        [
+          0.32,
+          0.3067
+        ],
+        [
+          1.0,
+          0.2793
+        ],
+        [
+          1.66,
+          0.2226
+        ],
+        [
+          3.04,
+          0.1663
+        ],
+        [
+          5.06,
+          0.1205
+        ],
+        [
+          7.42,
+          0.0237
+        ]
+      ]
+    },
+    "morgan-river": {
+      "previous": [
+        [
+          -2.0,
+          0.1148
+        ],
+        [
+          -0.68,
+          0.2883
+        ],
+        [
+          -0.34,
+          0.1625
+        ],
+        [
+          0.32,
+          0.025
+        ],
+        [
+          1.0,
+          0.0195
+        ],
+        [
+          1.68,
+          0.0648
+        ],
+        [
+          3.02,
+          0.1359
+        ],
+        [
+          5.04,
+          0.1719
+        ],
+        [
+          7.38,
+          0.275
+        ]
+      ],
+      "current": [
+        [
+          -2.14,
+          0.1031
+        ],
+        [
+          -0.78,
+          0.5953
+        ],
+        [
+          -0.12,
+          0.5242
+        ],
+        [
+          0.24,
+          0.6539
+        ],
+        [
+          0.9,
+          0.6281
+        ],
+        [
+          1.58,
+          0.5383
+        ],
+        [
+          2.92,
+          0.3094
+        ],
+        [
+          5.24,
+          0.2734
+        ],
+        [
+          7.26,
+          0.3211
+        ]
+      ]
+    },
+    "morgan-player": {
+      "previous": [
+        [
+          -2.0,
+          0.0217
+        ],
+        [
+          -0.66,
+          0.0048
+        ],
+        [
+          -0.32,
+          0.0028
+        ],
+        [
+          0.34,
+          0.0022
+        ],
+        [
+          0.68,
+          0.0017
+        ],
+        [
+          1.68,
+          0.003
+        ],
+        [
+          3.02,
+          0.0033
+        ],
+        [
+          5.04,
+          0.0035
+        ],
+        [
+          7.38,
+          0.0025
+        ]
+      ],
+      "current": [
+        [
+          -2.06,
+          0.0201
+        ],
+        [
+          -0.7,
+          0.0094
+        ],
+        [
+          -0.38,
+          0.0086
+        ],
+        [
+          0.28,
+          0.2512
+        ],
+        [
+          0.98,
+          0.2085
+        ],
+        [
+          1.64,
+          0.0522
+        ],
+        [
+          3.0,
+          0.0247
+        ],
+        [
+          5.02,
+          0.0057
+        ],
+        [
+          7.36,
+          0.0028
+        ]
+      ]
+    }
+  },
+  "source_session_by_take": {
+    "excalibur-player": "play-1203-115550",
+    "morgan-player": "play-1203-115550",
+    "excalibur-side": "play-1203-115550",
+    "morgan-side": "play-1203-115550",
+    "excalibur-river": "play-1203-115550",
+    "morgan-river": "play-1203-120706",
+    "excalibur-distance": "play-1203-115550",
+    "morgan-distance": "play-1203-115550"
+  },
+  "rejected_river_take": "In another recording the median captured frame interval was 114 ms. The render thread also fell behind during the scene without active sword effects. This run does not establish a frame rate under competing GPU load."
+}

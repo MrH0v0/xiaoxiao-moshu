@@ -1,0 +1,144 @@
+{
+  "reference": {
+    "excalibur": "https://www.bilibili.com/video/BV1cW41167ov/",
+    "morgan": "https://www.bilibili.com/video/BV1hM411r7nL/"
+  },
+  "method": "Selected time intervals outside the callouts. TIGER-DnR dialogue/music/effects estimates attenuate dialogue and score in the original stereo downmix. All assets use phase from that scene.",
+  "audio": {
+    "excalibur_charge": {
+      "source_file": "56713432-1-192.mp4",
+      "source_sha256": "ce97c5562497156df4cd1d061360f2aabc9416bb09b76dd0cfd0e8b4057e482d",
+      "source_range_seconds": [
+        151.14,
+        153.13
+      ],
+      "seconds": 1.99,
+      "ogg_sha256": "0fc1043276485e0defb58737dbbe60f2dc390590e78b503fa6859b3db8e02ae5",
+      "rms_dbfs": -23.700000762939453,
+      "positive_peak_dbfs": -2.82,
+      "source_dialogue_rms_dbfs": -71.0999984741211,
+      "source_music_rms_dbfs": -22.100000381469727,
+      "dry_extracted_fx_rms_dbfs": -29.5,
+      "peak_voice_probability": 0.1647
+    },
+    "excalibur_release": {
+      "source_file": "56713432-1-192.mp4",
+      "source_sha256": "ce97c5562497156df4cd1d061360f2aabc9416bb09b76dd0cfd0e8b4057e482d",
+      "source_range_seconds": [
+        166.1,
+        169.49
+      ],
+      "seconds": 3.39,
+      "ogg_sha256": "f288146a8148eca6c041bfd6fef812229d0d2f1235aa7f78c8392668661d4bf4",
+      "rms_dbfs": -17.299999237060547,
+      "positive_peak_dbfs": -4.7,
+      "source_dialogue_rms_dbfs": -70.5999984741211,
+      "source_music_rms_dbfs": -59.900001525878906,
+      "dry_extracted_fx_rms_dbfs": -19.0,
+      "peak_voice_probability": 0.0497,
+      "impact_source_seconds": 166.5,
+      "impact_tick": 8
+    },
+    "morgan_charge": {
+      "source_file": "900055108-1-16.mp4",
+      "source_sha256": "b3fefb89aa6c72eaef0e5c534e202dacf7ad4b68a85af8e05b66a689d77bf51e",
+      "source_range_seconds": [
+        3.49,
+        6.43
+      ],
+      "seconds": 2.94,
+      "ogg_sha256": "23eb634d41c0718f88893e17a919d6620f64a10606e79b5e7d714f72605c51fd",
+      "rms_dbfs": -22.299999237060547,
+      "positive_peak_dbfs": -9.54,
+      "source_dialogue_rms_dbfs": -58.099998474121094,
+      "source_music_rms_dbfs": -21.700000762939453,
+      "dry_extracted_fx_rms_dbfs": -22.5,
+      "peak_voice_probability": 0.3684
+    },
+    "morgan_release": {
+      "source_file": "900055108-1-16.mp4",
+      "source_sha256": "b3fefb89aa6c72eaef0e5c534e202dacf7ad4b68a85af8e05b66a689d77bf51e",
+      "source_range_seconds": [
+        41.88,
+        44.84
+      ],
+      "seconds": 2.96,
+      "ogg_sha256": "f3047bb525aa5be8c423e9e9b77b586ae392f51d3384229f3b8e28f9015996c0",
+      "rms_dbfs": -17.299999237060547,
+      "positive_peak_dbfs": -4.1,
+      "source_dialogue_rms_dbfs": -65.4000015258789,
+      "source_music_rms_dbfs": -39.29999923706055,
+      "dry_extracted_fx_rms_dbfs": -15.699999809265137,
+      "peak_voice_probability": 0.2119,
+      "impact_source_seconds": 42.23,
+      "impact_tick": 7
+    }
+  },
+  "independent_speech_check": {
+    "Saber_before_stroke": {
+      "max_speech_probability": 0.9868,
+      "seconds_over_0.5": 1.184
+    },
+    "Morgan_before_stroke": {
+      "max_speech_probability": 0.6347,
+      "seconds_over_0.5": 0.096
+    },
+    "dialogue_in_cave": {
+      "max_speech_probability": 0.9995,
+      "seconds_over_0.5": 3.072
+    },
+    "excalibur_charge": {
+      "max_speech_probability": 0.1647,
+      "seconds_over_0.5": 0.0
+    },
+    "excalibur_release": {
+      "max_speech_probability": 0.0497,
+      "seconds_over_0.5": 0.0
+    },
+    "morgan_charge": {
+      "max_speech_probability": 0.3684,
+      "seconds_over_0.5": 0.0
+    },
+    "morgan_release": {
+      "max_speech_probability": 0.2119,
+      "seconds_over_0.5": 0.0
+    }
+  },
+  "shots_and_audio": {
+    "excalibur_charge": {
+      "normalized_waveform_match": 0.9085,
+      "onset_relative_to_input_seconds": 0.171,
+      "sample_offset_for_match_seconds": 0.1
+    },
+    "excalibur_release": {
+      "normalized_waveform_match": 0.9732,
+      "onset_relative_to_input_seconds": 0.135,
+      "sample_offset_for_match_seconds": 1.5
+    },
+    "gold-hand": {
+      "target_health_after": 68.0,
+      "captured_frames": 98
+    },
+    "morgan_charge": {
+      "normalized_waveform_match": 0.9922,
+      "onset_relative_to_input_seconds": 0.024,
+      "sample_offset_for_match_seconds": 1.1
+    },
+    "morgan_release": {
+      "normalized_waveform_match": 0.9757,
+      "onset_relative_to_input_seconds": 0.131,
+      "sample_offset_for_match_seconds": 1.5
+    },
+    "morgan-hand": {
+      "target_health_after": 56.0,
+      "captured_frames": 92
+    }
+  },
+  "headless": [
+    "[02:05:44] [Server thread/INFO] [minecraft/GameTestServer]: All 59 required tests passed :)"
+  ],
+  "gold_takes_place": "Fate/Zero, Mion River",
+  "morgan_takes_place": "Heaven's Feel III, the cavern versus Rider",
+  "jar_sha256": "4f314382cd0523a404ef7473b8f2686600eb01868719ffb561bd0b3d9fccfac2",
+  "footage_sha256": "cf3b2d7bf8e1ac4fcc8695ec2ab8b586532c3370093619486054d3a7f4b26e57"
+}

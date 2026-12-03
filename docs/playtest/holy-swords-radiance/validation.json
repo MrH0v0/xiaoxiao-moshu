@@ -1,0 +1,212 @@
+{
+  "jar_sha256": "9728d3d2fbdf43e68fee01e8cdbe2f8ee336e82e456dbf46177bd8024d72c5af",
+  "game": "Minecraft 1.21.1 / NeoForge 21.1.268",
+  "skin": "skin=minecraft:textures/entity/player/wide/steve.png",
+  "camera": "Each clip retains a fixed point of view. Capture-only cameras are outside the delivered mod.",
+  "game_tests": "[07:04:27] [Server thread/INFO] [minecraft/GameTestServer]: All 67 required tests passed :)",
+  "timing": {
+    "energy_time_scale": 2.5,
+    "character_time_scale": 1.0,
+    "gold_charge_s": 2.0,
+    "morgan_charge_s": 3.0,
+    "gold_stroke_s": 0.4,
+    "morgan_stroke_s": 0.35,
+    "endpoint_s": 6.625
+  },
+  "process_audio": {
+    "excalibur-player": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "morgan-player": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "excalibur-side": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "morgan-side": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "excalibur-river": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "morgan-river": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "excalibur-distance": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "morgan-distance": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    }
+  },
+  "takes": {
+    "excalibur-player": {
+      "frames": 721,
+      "duration": 12.302,
+      "release": 3.4637402,
+      "health": 68.0,
+      "median_ms": 17.0,
+      "max_gap_ms": 82
+    },
+    "morgan-player": {
+      "frames": 786,
+      "duration": 13.24,
+      "release": 4.4401735,
+      "health": 56.0,
+      "median_ms": 17,
+      "max_gap_ms": 31
+    },
+    "excalibur-side": {
+      "frames": 731,
+      "duration": 12.288,
+      "release": 3.4411691,
+      "health": 68.0,
+      "median_ms": 17.0,
+      "max_gap_ms": 35
+    },
+    "morgan-side": {
+      "frames": 788,
+      "duration": 13.25,
+      "release": 4.4493102,
+      "health": 56.0,
+      "median_ms": 17,
+      "max_gap_ms": 30
+    },
+    "excalibur-river": {
+      "frames": 732,
+      "duration": 12.296,
+      "release": 3.4424277,
+      "health": 68.0,
+      "median_ms": 17,
+      "max_gap_ms": 26
+    },
+    "morgan-river": {
+      "frames": 789,
+      "duration": 13.242,
+      "release": 4.4458405,
+      "health": 56.0,
+      "median_ms": 17.0,
+      "max_gap_ms": 20
+    },
+    "excalibur-distance": {
+      "frames": 732,
+      "duration": 12.296,
+      "release": 3.4407586,
+      "health": 68.0,
+      "median_ms": 17,
+      "max_gap_ms": 26
+    },
+    "morgan-distance": {
+      "frames": 789,
+      "duration": 13.249,
+      "release": 4.4522089,
+      "health": 56.0,
+      "median_ms": 17.0,
+      "max_gap_ms": 25
+    }
+  },
+  "motion": {
+    "excalibur-player": {
+      "descent_frames": 22,
+      "median_capture_interval_ms": 16.89,
+      "longest_capture_interval_ms": 18.54,
+      "repeated_or_reversed_poses": 0,
+      "largest_observed_frame_step_deg": 5.59,
+      "max_step_game_ticks": 0.34
+    },
+    "morgan-player": {
+      "descent_frames": 20,
+      "median_capture_interval_ms": 16.88,
+      "longest_capture_interval_ms": 18.0,
+      "repeated_or_reversed_poses": 0,
+      "largest_observed_frame_step_deg": 5.58,
+      "max_step_game_ticks": 0.36
+    },
+    "excalibur-side": {
+      "descent_frames": 22,
+      "median_capture_interval_ms": 16.66,
+      "longest_capture_interval_ms": 34.84,
+      "repeated_or_reversed_poses": 0,
+      "largest_observed_frame_step_deg": 5.58,
+      "max_step_game_ticks": 0.82
+    },
+    "morgan-side": {
+      "descent_frames": 20,
+      "median_capture_interval_ms": 16.7,
+      "longest_capture_interval_ms": 19.35,
+      "repeated_or_reversed_poses": 0,
+      "largest_observed_frame_step_deg": 5.58,
+      "max_step_game_ticks": 0.34
+    }
+  },
+  "release_audio": {
+    "excalibur": {
+      "original_file_identical": true,
+      "landmarks_against_process_audio": [
+        {
+          "sample_s": 0.12,
+          "delay_ms": 136.37,
+          "correlation": 0.906
+        },
+        {
+          "sample_s": 0.86,
+          "delay_ms": 136.42,
+          "correlation": 0.911
+        },
+        {
+          "sample_s": 1.58,
+          "delay_ms": 136.46,
+          "correlation": 0.902
+        },
+        {
+          "sample_s": 2.22,
+          "delay_ms": 136.49,
+          "correlation": 0.913
+        }
+      ]
+    },
+    "morgan": {
+      "original_file_identical": true,
+      "landmarks_against_process_audio": [
+        {
+          "sample_s": 0.12,
+          "delay_ms": 128.05,
+          "correlation": 0.866
+        },
+        {
+          "sample_s": 0.86,
+          "delay_ms": 128.1,
+          "correlation": 0.935
+        },
+        {
+          "sample_s": 1.58,
+          "delay_ms": 128.14,
+          "correlation": 0.918
+        },
+        {
+          "sample_s": 2.22,
+          "delay_ms": 128.16,
+          "correlation": 0.917
+        }
+      ]
+    }
+  },
+  "comparison": {
+    "file": "excalibur-comparison.mp4",
+    "baseline_run": "play-1203-063715",
+    "current_run": "play-1203-070437",
+    "view": "excalibur-river",
+    "seconds_from_start_to_right_button_release": 0.9,
+    "playback_speed": 1,
+    "sound": "original game audio from the current take",
+    "duration": 9.653572299999999
+  }
+}

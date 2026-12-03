@@ -1,0 +1,67 @@
+{
+  "gold-hand": {
+    "captured_frames": 213,
+    "seconds": 7.085,
+    "median_frame_interval_ms": 33.0,
+    "max_gap_ms": 46,
+    "first_frame_with_hurt": "00137",
+    "wave_front_blocks_at_first_visible_hurt": 21.8994140625,
+    "target_nearest_face_depth_blocks": 11.3
+  },
+  "morgan-hand": {
+    "captured_frames": 245,
+    "seconds": 8.064,
+    "median_frame_interval_ms": 33.0,
+    "max_gap_ms": 38,
+    "first_frame_with_hurt": "00383",
+    "wave_front_blocks_at_first_visible_hurt": 15.0,
+    "target_nearest_face_depth_blocks": 11.3
+  },
+  "native_views": [
+    "pass gold-hand health=68.0 view=FIRST_PERSON checkedFrames=419 maxAngleError=0.0 maxEyeError=1.1920928955078125E-7",
+    "pass morgan-hand health=56.0 view=FIRST_PERSON checkedFrames=480 maxAngleError=0.0 maxEyeError=1.1920928955078125E-7",
+    "pass gold-front health=68.0 view=THIRD_PERSON_FRONT checkedFrames=423 maxAngleError=0.0 maxEyeError=0.0",
+    "pass morgan-front health=56.0 view=THIRD_PERSON_FRONT checkedFrames=477 maxAngleError=0.0 maxEyeError=0.0"
+  ],
+  "headless": "66 required tests passed :)",
+  "jar_sha256": "8fa33c8fb84db19ac4bd377bd1890ce6a77009838725e31ca3fe2ed0eddab169",
+  "movie_sha256": "b3b9926570b6ec054d96f9be4780b1ec79e86105d2490c60a44a401727683982",
+  "captured_sfx_match": {
+    "excalibur_charge": 0.935,
+    "excalibur_release": 0.905,
+    "morgan_charge": 0.957,
+    "morgan_release": 0.896
+  },
+  "aim": {
+    "sampled_edge_planes": 8484,
+    "target_distances_blocks": [
+      3,
+      12,
+      70
+    ],
+    "tested_pitches_degrees": [
+      -80,
+      -55,
+      -15,
+      0,
+      12,
+      55,
+      80
+    ],
+    "gold_third_person_pitch": -15,
+    "morgan_third_person_pitch": 12,
+    "idle_reference": "minecraft:diamond_sword on NeoForge 21.1.268 / Minecraft 1.21.1",
+    "idle_projection_matches_both_native_hand_axes": true,
+    "idle_axis_degrees_right_of_vertical_at_960x540": 23.3
+  },
+  "model": {
+    "tip_to_pommel_model_units": 1.5984,
+    "rendered_length_blocks_at_default_player_scale": 1.4985,
+    "grip_spacing_model_units": 0.2242
+  },
+  "independent_review": {
+    "reviewed_jar_sha256": "8fa33c8fb84db19ac4bd377bd1890ce6a77009838725e31ca3fe2ed0eddab169",
+    "reviewed_movie_sha256": "b3b9926570b6ec054d96f9be4780b1ec79e86105d2490c60a44a401727683982",
+    "reviewers": 3
+  }
+}

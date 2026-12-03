@@ -1,0 +1,578 @@
+{
+  "jar_sha256": "11a44f37d9b1e152cfce035c0c9a4b20c763d2ca5242c3ed9c96635d420f243f",
+  "game": "Minecraft 1.21.1 / NeoForge 21.1.268",
+  "skin": "skin=minecraft:textures/entity/player/wide/steve.png",
+  "camera": "Each clip retains a fixed point of view. Capture-only cameras are outside the delivered mod.",
+  "game_tests": "[08:40:58] [Server thread/INFO] [minecraft/GameTestServer]: All 77 required tests passed :)",
+  "timing": {
+    "energy_time_scale": 2.5,
+    "character_time_scale": 1.0,
+    "gold_charge_s": 2.0,
+    "morgan_charge_s": 3.0,
+    "gold_stroke_s": 0.4,
+    "morgan_stroke_s": 0.35,
+    "endpoint_s": 6.625
+  },
+  "process_audio": {
+    "excalibur-player": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "morgan-player": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "excalibur-side": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "morgan-side": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "excalibur-river": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "morgan-river": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "excalibur-distance": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "morgan-distance": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    }
+  },
+  "takes": {
+    "excalibur-player": {
+      "frames": 412,
+      "duration": 12.288,
+      "release": 3.4446364,
+      "health": 68.0,
+      "median_ms": 33,
+      "max_gap_ms": 57
+    },
+    "morgan-player": {
+      "frames": 444,
+      "duration": 13.261,
+      "release": 4.4493227,
+      "health": 56.0,
+      "median_ms": 33,
+      "max_gap_ms": 51
+    },
+    "excalibur-side": {
+      "frames": 414,
+      "duration": 12.295,
+      "release": 3.4386265,
+      "health": 68.0,
+      "median_ms": 33,
+      "max_gap_ms": 49
+    },
+    "morgan-side": {
+      "frames": 444,
+      "duration": 13.26,
+      "release": 4.4529986,
+      "health": 56.0,
+      "median_ms": 33,
+      "max_gap_ms": 42
+    },
+    "excalibur-river": {
+      "frames": 417,
+      "duration": 12.324,
+      "release": 3.4545619,
+      "health": 68.0,
+      "median_ms": 33.0,
+      "max_gap_ms": 36
+    },
+    "morgan-river": {
+      "frames": 443,
+      "duration": 13.263,
+      "release": 4.4423539,
+      "health": 56.0,
+      "median_ms": 33.0,
+      "max_gap_ms": 43
+    },
+    "excalibur-distance": {
+      "frames": 416,
+      "duration": 12.314,
+      "release": 3.4552213,
+      "health": 68.0,
+      "median_ms": 33,
+      "max_gap_ms": 37
+    },
+    "morgan-distance": {
+      "frames": 442,
+      "duration": 13.247,
+      "release": 4.4466434,
+      "health": 56.0,
+      "median_ms": 33,
+      "max_gap_ms": 79
+    }
+  },
+  "motion": {
+    "excalibur-player": {
+      "descent_frames": 23,
+      "median_capture_interval_ms": 16.46,
+      "longest_capture_interval_ms": 23.17,
+      "repeated_or_reversed_poses": 0,
+      "largest_observed_frame_step_deg": 5.57,
+      "max_step_game_ticks": 0.34
+    },
+    "morgan-player": {
+      "descent_frames": 20,
+      "median_capture_interval_ms": 16.74,
+      "longest_capture_interval_ms": 18.34,
+      "repeated_or_reversed_poses": 0,
+      "largest_observed_frame_step_deg": 5.76,
+      "max_step_game_ticks": 0.36
+    },
+    "excalibur-side": {
+      "descent_frames": 23,
+      "median_capture_interval_ms": 16.75,
+      "longest_capture_interval_ms": 18.65,
+      "repeated_or_reversed_poses": 0,
+      "largest_observed_frame_step_deg": 5.9,
+      "max_step_game_ticks": 0.36
+    },
+    "morgan-side": {
+      "descent_frames": 20,
+      "median_capture_interval_ms": 16.66,
+      "longest_capture_interval_ms": 18.79,
+      "repeated_or_reversed_poses": 0,
+      "largest_observed_frame_step_deg": 5.81,
+      "max_step_game_ticks": 0.36
+    }
+  },
+  "release_audio": {
+    "excalibur": {
+      "user_source": "BV1JTGdzuEzZ",
+      "playback_pitch": 1.0,
+      "matches_new_sample_sha256": "9322b537721cf0fbb080dc1f34f6920f217cde9bf40b73e8a5f369519f362133",
+      "landmarks_against_process_audio": [
+        {
+          "sample_s": 0.12,
+          "delay_ms": 118.37,
+          "correlation": 0.892
+        },
+        {
+          "sample_s": 0.86,
+          "delay_ms": 118.41,
+          "correlation": 0.92
+        },
+        {
+          "sample_s": 1.58,
+          "delay_ms": 118.46,
+          "correlation": 0.902
+        },
+        {
+          "sample_s": 2.22,
+          "delay_ms": 118.48,
+          "correlation": 0.891
+        }
+      ]
+    },
+    "morgan": {
+      "user_source": "BV14M1PzpE9a",
+      "playback_pitch": 1.0,
+      "matches_new_sample_sha256": "3b7772e02f701d2884d61a250a3f3c5601d4fc7a772a9d7dc4206edbf24d2f50",
+      "landmarks_against_process_audio": [
+        {
+          "sample_s": 0.12,
+          "delay_ms": 129.25,
+          "correlation": 0.967
+        },
+        {
+          "sample_s": 0.86,
+          "delay_ms": 129.3,
+          "correlation": 0.967
+        },
+        {
+          "sample_s": 1.58,
+          "delay_ms": 129.34,
+          "correlation": 0.963
+        },
+        {
+          "sample_s": 2.22,
+          "delay_ms": 129.37,
+          "correlation": 0.891
+        }
+      ]
+    }
+  },
+  "render_cadence_at_1280x720": {
+    "description": "Every rendered game frame from 30 ms before input release until 30 ms after the expected end of the stroke. GPU readback is included in each measured frame interval. Capture rate is reduced outside the stroke.",
+    "takes": {
+      "excalibur-player": {
+        "measured_render_intervals": 26,
+        "median_ms": 16.46,
+        "p95_ms": 22.54,
+        "longest_ms": 26.98,
+        "readback_in_preceding_frame_ms": 3.54,
+        "median_readback_ms": 3.11
+      },
+      "morgan-player": {
+        "measured_render_intervals": 23,
+        "median_ms": 16.74,
+        "p95_ms": 18.33,
+        "longest_ms": 19.0,
+        "readback_in_preceding_frame_ms": 2.97,
+        "median_readback_ms": 3.03
+      },
+      "excalibur-side": {
+        "measured_render_intervals": 26,
+        "median_ms": 16.75,
+        "p95_ms": 18.38,
+        "longest_ms": 18.65,
+        "readback_in_preceding_frame_ms": 2.99,
+        "median_readback_ms": 2.1
+      },
+      "morgan-side": {
+        "measured_render_intervals": 23,
+        "median_ms": 16.66,
+        "p95_ms": 18.04,
+        "longest_ms": 18.79,
+        "readback_in_preceding_frame_ms": 1.88,
+        "median_readback_ms": 1.91
+      },
+      "excalibur-river": {
+        "measured_render_intervals": 26,
+        "median_ms": 16.74,
+        "p95_ms": 18.08,
+        "longest_ms": 18.9,
+        "readback_in_preceding_frame_ms": 2.82,
+        "median_readback_ms": 2.38
+      },
+      "morgan-river": {
+        "measured_render_intervals": 23,
+        "median_ms": 17.09,
+        "p95_ms": 19.4,
+        "longest_ms": 19.71,
+        "readback_in_preceding_frame_ms": 2.54,
+        "median_readback_ms": 2.78
+      },
+      "excalibur-distance": {
+        "measured_render_intervals": 26,
+        "median_ms": 16.68,
+        "p95_ms": 18.53,
+        "longest_ms": 18.85,
+        "readback_in_preceding_frame_ms": 2.8,
+        "median_readback_ms": 3.02
+      },
+      "morgan-distance": {
+        "measured_render_intervals": 23,
+        "median_ms": 16.69,
+        "p95_ms": 18.16,
+        "longest_ms": 18.48,
+        "readback_in_preceding_frame_ms": 2.47,
+        "median_readback_ms": 2.44
+      }
+    }
+  },
+  "audible_vs_visible_contact": {
+    "description": "First person in the before-and-after comparison, and all four fixed camera views for the shipped mix. Strongest 5 ms RMS accent in the same source impact neighborhood before and after trimming the lead, located in the game-process recording by waveform correlation. Visual contact interpolated from the actual render timestamps and sword stroke clock.",
+    "before_audio_edit": {
+      "excalibur": {
+        "visual_stroke_seconds": 0.4028,
+        "sample_accent_seconds": 0.3773,
+        "captured_accent_seconds": 0.525,
+        "accent_minus_visual_ms": 122.2,
+        "match_correlation": 0.893
+      },
+      "morgan": {
+        "visual_stroke_seconds": 0.3442,
+        "sample_accent_seconds": 0.3324,
+        "captured_accent_seconds": 0.4783,
+        "accent_minus_visual_ms": 134.0,
+        "match_correlation": 0.938
+      }
+    },
+    "shipped": {
+      "excalibur": {
+        "visual_stroke_seconds": 0.4006,
+        "sample_accent_seconds": 0.2693,
+        "captured_accent_seconds": 0.3877,
+        "accent_minus_visual_ms": -12.8,
+        "match_correlation": 0.907
+      },
+      "morgan": {
+        "visual_stroke_seconds": 0.342,
+        "sample_accent_seconds": 0.2324,
+        "captured_accent_seconds": 0.3617,
+        "accent_minus_visual_ms": 19.8,
+        "match_correlation": 0.908
+      }
+    },
+    "by_view": {
+      "side": {
+        "excalibur": {
+          "visual_stroke_seconds": 0.3993,
+          "sample_accent_seconds": 0.2693,
+          "captured_accent_seconds": 0.4032,
+          "accent_minus_visual_ms": 3.8,
+          "match_correlation": 0.923
+        },
+        "morgan": {
+          "visual_stroke_seconds": 0.3438,
+          "sample_accent_seconds": 0.2324,
+          "captured_accent_seconds": 0.361,
+          "accent_minus_visual_ms": 17.2,
+          "match_correlation": 0.913
+        }
+      },
+      "river": {
+        "excalibur": {
+          "visual_stroke_seconds": 0.3881,
+          "sample_accent_seconds": 0.2693,
+          "captured_accent_seconds": 0.4023,
+          "accent_minus_visual_ms": 14.1,
+          "match_correlation": 0.954
+        },
+        "morgan": {
+          "visual_stroke_seconds": 0.3483,
+          "sample_accent_seconds": 0.2324,
+          "captured_accent_seconds": 0.3536,
+          "accent_minus_visual_ms": 5.3,
+          "match_correlation": 0.977
+        }
+      },
+      "distance": {
+        "excalibur": {
+          "visual_stroke_seconds": 0.3946,
+          "sample_accent_seconds": 0.2693,
+          "captured_accent_seconds": 0.3982,
+          "accent_minus_visual_ms": 3.6,
+          "match_correlation": 0.959
+        },
+        "morgan": {
+          "visual_stroke_seconds": 0.3425,
+          "sample_accent_seconds": 0.2324,
+          "captured_accent_seconds": 0.3598,
+          "accent_minus_visual_ms": 17.2,
+          "match_correlation": 0.927
+        }
+      },
+      "player": {
+        "excalibur": {
+          "visual_stroke_seconds": 0.4006,
+          "sample_accent_seconds": 0.2693,
+          "captured_accent_seconds": 0.3877,
+          "accent_minus_visual_ms": -12.8,
+          "match_correlation": 0.907
+        },
+        "morgan": {
+          "visual_stroke_seconds": 0.342,
+          "sample_accent_seconds": 0.2324,
+          "captured_accent_seconds": 0.3617,
+          "accent_minus_visual_ms": 19.8,
+          "match_correlation": 0.908
+        }
+      }
+    }
+  },
+  "comparison": {
+    "file": "excalibur-comparison.mp4",
+    "baseline_run": "play-1203-070437",
+    "current_run": "play-1203-085656",
+    "view": "excalibur-river",
+    "seconds_from_start_to_right_button_release": 0.9,
+    "playback_speed": 1,
+    "sound": "original game audio from the current take",
+    "duration": 9.653572299999999
+  },
+  "morgan_comparison": {
+    "file": "morgan-comparison.mp4",
+    "baseline_run": "play-1203-070437",
+    "current_run": "play-1203-085656",
+    "view": "morgan-river",
+    "seconds_from_start_to_right_button_release": 0.9,
+    "playback_speed": 1,
+    "sound": "original game audio from the current take",
+    "duration": 9.5961595
+  },
+  "user_film_references": {
+    "excalibur": {
+      "url": "https://www.bilibili.com/video/BV1JTGdzuEzZ/",
+      "source_video_sha256": "2d013d0f16c9d2e7ffa682cd3d5d76ca5234a626d38b568af0a6089af2b0450d",
+      "visual_reference": [
+        {
+          "seconds": [
+            0,
+            14
+          ],
+          "use": "崩铁段仅供辨认剑与手的动作"
+        },
+        {
+          "seconds": [
+            15,
+            24.9
+          ],
+          "use": "动画主参考，剑身缠光、脚边的亮面与蓄满后的压力波"
+        },
+        {
+          "seconds": [
+            28,
+            32.9
+          ],
+          "use": "动画，随剑下劈的白金剑光及明暗冲击帧"
+        },
+        {
+          "seconds": [
+            33.2,
+            38.4
+          ],
+          "use": "动画，水面上推进的主束及沿途被推开的水体"
+        },
+        {
+          "seconds": [
+            40,
+            47.9
+          ],
+          "use": "动画，桥后起柱、横向光带，随后柱心收细、外层松开"
+        }
+      ]
+    },
+    "morgan": {
+      "url": "https://www.bilibili.com/video/BV14M1PzpE9a/",
+      "source_video_sha256": "461e1d90c0a4da2cfb10081aede77c470540c726fa98934384a1500b5d1d4186",
+      "visual_reference": [
+        {
+          "seconds": [
+            49,
+            57.4
+          ],
+          "use": "剑上卷起的紫光与黑色流丝"
+        },
+        {
+          "seconds": [
+            57.6,
+            58.9
+          ],
+          "use": "红黑负形、短闪、刚释放时的碎石"
+        },
+        {
+          "seconds": [
+            71.4,
+            73.8
+          ],
+          "use": "释放者远景的四芒、细针与红晕"
+        },
+        {
+          "seconds": [
+            73.9,
+            77.1
+          ],
+          "use": "白刃与红黑流束沿路径推进"
+        },
+        {
+          "seconds": [
+            81.9,
+            84.7
+          ],
+          "use": "金色原始能量顶开紫黑外壳，在同一落点喷成红白光柱"
+        }
+      ]
+    }
+  },
+  "in_game_audio_sources": {
+    "excalibur_charge": {
+      "source_bvid": "BV1JTGdzuEzZ",
+      "source_intervals_seconds": [
+        [
+          20.24,
+          22.24
+        ]
+      ],
+      "input_gain_db": [
+        0
+      ],
+      "processing": "TIGER-DnR effects mask; mono; native time and pitch",
+      "seconds": 2.0,
+      "peak_dbfs": -8.13,
+      "rms_dbfs": -23.27,
+      "ogg_sha256": "2ce601a84aeaee2ce6c21b90d8467cfdd2fd615cc52e8832d2c3e61e52e4d7c1",
+      "speech_detector": {
+        "max_speech_probability": 0.3057,
+        "seconds_over_0.5": 0.0
+      }
+    },
+    "morgan_charge": {
+      "source_bvid": "BV14M1PzpE9a",
+      "source_intervals_seconds": [
+        [
+          47.4,
+          50.4
+        ]
+      ],
+      "input_gain_db": [
+        0
+      ],
+      "processing": "TIGER-DnR effects mask; mono; native time and pitch",
+      "seconds": 3.0,
+      "peak_dbfs": -8.95,
+      "rms_dbfs": -22.25,
+      "ogg_sha256": "a6e7d14b4b4120788c10a54824566ebbfbebfbb5c91b924279ea0b8a336dffa7",
+      "speech_detector": {
+        "max_speech_probability": 0.0999,
+        "seconds_over_0.5": 0.0
+      }
+    },
+    "excalibur_release": {
+      "source_bvid": "BV1JTGdzuEzZ",
+      "source_intervals_seconds": [
+        [
+          29.651,
+          32.933
+        ]
+      ],
+      "input_gain_db": [
+        0
+      ],
+      "processing": "TIGER-DnR effects mask; mono; native time and pitch",
+      "seconds": 3.282,
+      "peak_dbfs": -4.16,
+      "rms_dbfs": -17.34,
+      "ogg_sha256": "9322b537721cf0fbb080dc1f34f6920f217cde9bf40b73e8a5f369519f362133",
+      "speech_detector": {
+        "max_speech_probability": 0.0904,
+        "seconds_over_0.5": 0.0
+      },
+      "accent_position_in_sample_seconds": 0.292,
+      "physical_stroke_seconds": 0.4,
+      "trimmed_lead_seconds": 0.108
+    },
+    "morgan_release": {
+      "source_bvid": "BV14M1PzpE9a",
+      "source_intervals_seconds": [
+        [
+          57.546,
+          60.406
+        ],
+        [
+          13.092,
+          15.952
+        ]
+      ],
+      "input_gain_db": [
+        12,
+        -4.0
+      ],
+      "processing": "TIGER-DnR effects mask; mono; native time and pitch",
+      "seconds": 2.86,
+      "peak_dbfs": -3.79,
+      "rms_dbfs": -16.04,
+      "ogg_sha256": "3b7772e02f701d2884d61a250a3f3c5601d4fc7a772a9d7dc4206edbf24d2f50",
+      "speech_detector": {
+        "max_speech_probability": 0.1505,
+        "seconds_over_0.5": 0.0
+      },
+      "mix_note": "释放声叠加同一视频的另一处冲击声，两层均以原速播放。",
+      "accent_position_in_sample_seconds": 0.25,
+      "physical_stroke_seconds": 0.35,
+      "trimmed_lead_seconds": 0.1
+    }
+  }
+}

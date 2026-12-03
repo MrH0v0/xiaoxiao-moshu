@@ -1,0 +1,296 @@
+{
+  "jar_sha256": "c93138539dcaa7b707356f0b0f174c317c559d2056497dde09adc2963c904a34",
+  "game": "Minecraft 1.21.1 / NeoForge 21.1.268",
+  "skin": "skin=minecraft:textures/entity/player/wide/steve.png",
+  "camera": "Each clip retains a fixed point of view. Capture-only cameras are outside the delivered mod.",
+  "game_tests": "[10:52:07] [Server thread/INFO] [minecraft/GameTestServer]: All 80 required tests passed :)",
+  "timing": {
+    "energy_time_scale": 2.5,
+    "character_time_scale": 1.0,
+    "gold_charge_s": 2.0,
+    "morgan_charge_s": 3.0,
+    "gold_stroke_s": 0.4,
+    "morgan_stroke_s": 0.35,
+    "endpoint_s": 6.625
+  },
+  "process_audio": {
+    "excalibur-player": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "morgan-player": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "excalibur-side": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "morgan-side": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "excalibur-river": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "morgan-river": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "excalibur-distance": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "morgan-distance": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    }
+  },
+  "takes": {
+    "excalibur-player": {
+      "frames": 463,
+      "duration": 13.113,
+      "release": 4.2465094,
+      "health": 68.0,
+      "median_ms": 33.0,
+      "max_gap_ms": 52
+    },
+    "morgan-player": {
+      "frames": 492,
+      "duration": 14.072,
+      "release": 5.2582877,
+      "health": 56.0,
+      "median_ms": 33,
+      "max_gap_ms": 43
+    },
+    "excalibur-side": {
+      "frames": 463,
+      "duration": 13.108,
+      "release": 4.2517658,
+      "health": 68.0,
+      "median_ms": 33.0,
+      "max_gap_ms": 43
+    },
+    "morgan-side": {
+      "frames": 492,
+      "duration": 14.055,
+      "release": 5.2563915,
+      "health": 56.0,
+      "median_ms": 33,
+      "max_gap_ms": 38
+    },
+    "excalibur-river": {
+      "frames": 463,
+      "duration": 13.09,
+      "release": 4.2391137,
+      "health": 68.0,
+      "median_ms": 33.0,
+      "max_gap_ms": 39
+    },
+    "morgan-river": {
+      "frames": 492,
+      "duration": 14.066,
+      "release": 5.2501045,
+      "health": 56.0,
+      "median_ms": 33,
+      "max_gap_ms": 38
+    },
+    "excalibur-distance": {
+      "frames": 462,
+      "duration": 13.104,
+      "release": 4.2530357,
+      "health": 68.0,
+      "median_ms": 33,
+      "max_gap_ms": 81
+    },
+    "morgan-distance": {
+      "frames": 492,
+      "duration": 14.043,
+      "release": 5.2400343,
+      "health": 56.0,
+      "median_ms": 33,
+      "max_gap_ms": 36
+    }
+  },
+  "render_cadence_at_1280x720": {
+    "description": "Every rendered game frame from 30 ms before input release until 30 ms after the expected end of the stroke. GPU readback is included in each measured frame interval. Capture rate is reduced outside the stroke.",
+    "takes": {
+      "excalibur-player": {
+        "measured_render_intervals": 26,
+        "median_ms": 16.61,
+        "p95_ms": 18.3,
+        "longest_ms": 20.51,
+        "readback_in_preceding_frame_ms": 1.74,
+        "median_readback_ms": 2.05
+      },
+      "morgan-player": {
+        "measured_render_intervals": 23,
+        "median_ms": 16.65,
+        "p95_ms": 18.09,
+        "longest_ms": 18.28,
+        "readback_in_preceding_frame_ms": 1.71,
+        "median_readback_ms": 2.26
+      },
+      "excalibur-side": {
+        "measured_render_intervals": 26,
+        "median_ms": 16.76,
+        "p95_ms": 18.43,
+        "longest_ms": 18.65,
+        "readback_in_preceding_frame_ms": 2.62,
+        "median_readback_ms": 2.31
+      },
+      "morgan-side": {
+        "measured_render_intervals": 23,
+        "median_ms": 16.63,
+        "p95_ms": 19.36,
+        "longest_ms": 20.43,
+        "readback_in_preceding_frame_ms": 3.44,
+        "median_readback_ms": 3.09
+      },
+      "excalibur-river": {
+        "measured_render_intervals": 26,
+        "median_ms": 16.5,
+        "p95_ms": 17.86,
+        "longest_ms": 18.31,
+        "readback_in_preceding_frame_ms": 1.97,
+        "median_readback_ms": 2.05
+      },
+      "morgan-river": {
+        "measured_render_intervals": 23,
+        "median_ms": 16.82,
+        "p95_ms": 18.78,
+        "longest_ms": 19.73,
+        "readback_in_preceding_frame_ms": 3.66,
+        "median_readback_ms": 2.53
+      },
+      "excalibur-distance": {
+        "measured_render_intervals": 26,
+        "median_ms": 16.66,
+        "p95_ms": 17.98,
+        "longest_ms": 18.03,
+        "readback_in_preceding_frame_ms": 1.56,
+        "median_readback_ms": 2.63
+      },
+      "morgan-distance": {
+        "measured_render_intervals": 23,
+        "median_ms": 16.48,
+        "p95_ms": 17.76,
+        "longest_ms": 17.89,
+        "readback_in_preceding_frame_ms": 2.68,
+        "median_readback_ms": 2.69
+      }
+    }
+  },
+  "motion": {
+    "excalibur-player": {
+      "descent_frames": 26,
+      "median_capture_interval_ms": 16.58,
+      "longest_capture_interval_ms": 20.51,
+      "repeated_or_reversed_poses": 1,
+      "largest_observed_frame_step_deg": 5.77,
+      "max_step_game_ticks": 0.4
+    },
+    "morgan-player": {
+      "descent_frames": 20,
+      "median_capture_interval_ms": 16.65,
+      "longest_capture_interval_ms": 18.28,
+      "repeated_or_reversed_poses": 0,
+      "largest_observed_frame_step_deg": 5.55,
+      "max_step_game_ticks": 0.34
+    },
+    "excalibur-side": {
+      "descent_frames": 23,
+      "median_capture_interval_ms": 16.76,
+      "longest_capture_interval_ms": 18.65,
+      "repeated_or_reversed_poses": 1,
+      "largest_observed_frame_step_deg": 5.54,
+      "max_step_game_ticks": 1.12
+    },
+    "morgan-side": {
+      "descent_frames": 20,
+      "median_capture_interval_ms": 16.63,
+      "longest_capture_interval_ms": 19.4,
+      "repeated_or_reversed_poses": 0,
+      "largest_observed_frame_step_deg": 5.58,
+      "max_step_game_ticks": 0.34
+    }
+  },
+  "release_audio": {
+    "excalibur": {
+      "user_source": "BV1JTGdzuEzZ",
+      "playback_pitch": 1.0,
+      "matches_new_sample_sha256": "9322b537721cf0fbb080dc1f34f6920f217cde9bf40b73e8a5f369519f362133",
+      "landmarks_against_process_audio": [
+        {
+          "sample_s": 0.12,
+          "delay_ms": 122.7,
+          "correlation": 0.89
+        },
+        {
+          "sample_s": 0.86,
+          "delay_ms": 122.74,
+          "correlation": 0.918
+        },
+        {
+          "sample_s": 1.58,
+          "delay_ms": 122.79,
+          "correlation": 0.9
+        },
+        {
+          "sample_s": 2.22,
+          "delay_ms": 122.81,
+          "correlation": 0.891
+        }
+      ]
+    },
+    "morgan": {
+      "user_source": "BV14M1PzpE9a",
+      "playback_pitch": 1.0,
+      "matches_new_sample_sha256": "3b7772e02f701d2884d61a250a3f3c5601d4fc7a772a9d7dc4206edbf24d2f50",
+      "landmarks_against_process_audio": [
+        {
+          "sample_s": 0.12,
+          "delay_ms": 128.37,
+          "correlation": 0.967
+        },
+        {
+          "sample_s": 0.86,
+          "delay_ms": 128.41,
+          "correlation": 0.967
+        },
+        {
+          "sample_s": 1.58,
+          "delay_ms": 128.46,
+          "correlation": 0.964
+        },
+        {
+          "sample_s": 2.22,
+          "delay_ms": 128.48,
+          "correlation": 0.897
+        }
+      ]
+    }
+  },
+  "in_game_session": "play-1203-105231",
+  "visual_comparison": "Casts aligned to the release input. Left is holy-swords-pulse, right is the delivered JAR. Audio comes from the new game at original speed.",
+  "jar_differences_from_pulse": [
+    "assets/cleavetime/shaders/core/sword_print.fsh",
+    "assets/cleavetime/shaders/core/sword_volume.fsh",
+    "assets/cleavetime/shaders/core/sword_wake.fsh",
+    "dev/cleavetime/client/SwordAftermath.class",
+    "dev/cleavetime/client/SwordDischarge$Bank.class",
+    "dev/cleavetime/client/SwordDischarge.class",
+    "dev/cleavetime/client/SwordEffects.class",
+    "dev/cleavetime/client/SwordLight$Grain.class",
+    "dev/cleavetime/client/SwordLight.class",
+    "dev/cleavetime/client/SwordWake.class",
+    "dev/cleavetime/net/SwordGameTests$Arena.class",
+    "dev/cleavetime/net/SwordGameTests.class"
+  ],
+  "first_pass_test_failure": [
+    "[10:38:55] [Server thread/ERROR] [minecraft/LogTestReporter]: morganiswiderandsidecoverstillshields failed at 9556387, -60, -2397424! Five-block section/cover health: 100.0, 100.0, 100.0, 100.0"
+  ],
+  "test_fixture_change": "Moved the Morgan side-cover setup six blocks in +Z to place all four targets in the 24-block-wide fixture. Asserted they are tracked before the cast. Damage and cover assertions are identical.",
+  "side_cover_diagnostic": "An isolated diagnostic at the previous failure coordinates found missing entities when the remote fixture was still loading. Once entity ticking and loading were ready, both the original and the corrected placements gave 56 health for the exposed pig, with all three protected or out-of-section pigs at 100. The final uninstrumented game-test run is recorded separately in game_tests."
+}

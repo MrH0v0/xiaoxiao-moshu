@@ -1,0 +1,114 @@
+{
+  "jar_sha256": "f13f210a969a8d1afad9020dc36e908f646795622aac9c3529ff73a768fe5d7e",
+  "game": "Minecraft 1.21.1 / NeoForge 21.1.268",
+  "skin": "skin=minecraft:textures/entity/player/wide/steve.png",
+  "camera": "Each clip retains a fixed point of view. Capture-only cameras are outside the delivered mod.",
+  "game_tests": "[05:45:08] [Server thread/INFO] [minecraft/GameTestServer]: All 67 required tests passed :)",
+  "motion": [
+    "EXCALIBUR chest grip 1.013 blocks above feet (0.217 below shoulders), maximum eye reach 0.691/0.750 blocks",
+    "EXCALIBUR peak 35.19 degrees/tick at R+7.096, crossing 18.02, blade 1.2854244",
+    "MORGAN chest grip 0.872 blocks above feet (0.199 below shoulders), maximum eye reach 0.737/0.750 blocks",
+    "MORGAN peak 51.11 degrees/tick at R+6.371, crossing 19.05, blade 1.2854244",
+    "Passed 39 production keyframes, dimensions, cross sections and inclined strikes."
+  ],
+  "process_audio": {
+    "excalibur-player": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "morgan-player": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "excalibur-side": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "morgan-side": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "excalibur-river": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "morgan-river": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "excalibur-distance": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    },
+    "morgan-distance": {
+      "sample_rate": 44100,
+      "discontinuities": 0
+    }
+  },
+  "takes": {
+    "excalibur-player": {
+      "frames": 214,
+      "duration": 7.248,
+      "release": 3.5819604,
+      "health": 68.0,
+      "median_ms": 34,
+      "max_gap_ms": 46
+    },
+    "morgan-player": {
+      "frames": 244,
+      "duration": 8.216,
+      "release": 4.5909116,
+      "health": 56.0,
+      "median_ms": 33,
+      "max_gap_ms": 47
+    },
+    "excalibur-side": {
+      "frames": 216,
+      "duration": 7.259,
+      "release": 3.6091971,
+      "health": 68.0,
+      "median_ms": 34,
+      "max_gap_ms": 37
+    },
+    "morgan-side": {
+      "frames": 244,
+      "duration": 8.183,
+      "release": 4.5973216,
+      "health": 56.0,
+      "median_ms": 34,
+      "max_gap_ms": 42
+    },
+    "excalibur-river": {
+      "frames": 216,
+      "duration": 7.265,
+      "release": 3.5963923,
+      "health": 68.0,
+      "median_ms": 34,
+      "max_gap_ms": 49
+    },
+    "morgan-river": {
+      "frames": 244,
+      "duration": 8.188,
+      "release": 4.5975716,
+      "health": 56.0,
+      "median_ms": 34,
+      "max_gap_ms": 38
+    },
+    "excalibur-distance": {
+      "frames": 217,
+      "duration": 7.265,
+      "release": 3.5987727,
+      "health": 68.0,
+      "median_ms": 33.5,
+      "max_gap_ms": 36
+    },
+    "morgan-distance": {
+      "frames": 245,
+      "duration": 8.215,
+      "release": 4.589554,
+      "health": 56.0,
+      "median_ms": 34.0,
+      "max_gap_ms": 36
+    }
+  }
+}

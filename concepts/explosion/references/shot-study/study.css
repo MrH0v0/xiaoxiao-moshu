@@ -1,0 +1,63 @@
+:root {
+  color-scheme: dark;
+  --bg: #12151b;
+  --panel: #1c2028;
+  --border: #353c46;
+  --text: #f3f0ea;
+  --muted: #b6bdc8;
+  --key: #ffc48a;
+  font: 16px/1.55 Inter, "Microsoft YaHei", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); }
+header, main { max-width: 1400px; padding: 0 clamp(16px, 3vw, 46px); margin: auto; }
+header { padding-top: 25px; }
+h1, h2, p { margin: 0; }
+.context, .timing, .section-head p, footer, .sound > p { color: var(--muted); }
+.context { font-size: .83rem; }
+h1 { margin: 4px 0 18px; font-size: clamp(2rem, 4vw, 3.5rem); line-height: 1.18; letter-spacing: -.04em; }
+h1 span { font-size: .56em; letter-spacing: 0; }
+h2 { font-size: 1.12rem; }
+nav, .transport, .section-head, .timing, footer { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
+button, select, a { font: inherit; }
+button, select { color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 5px; padding: 6px 11px; }
+button, .timeline input { cursor: pointer; }
+button:hover, select:hover { border-color: var(--muted); }
+button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--key); outline-offset: 2px; }
+button:disabled { cursor: default; opacity: .45; }
+nav button[aria-pressed="true"], .cue button[aria-pressed="true"] { color: var(--key); border-color: var(--key); }
+nav { margin-bottom: 19px; }
+.workspace { display: grid; grid-template-columns: minmax(0, 2.8fr) minmax(240px, 1fr); gap: 20px; align-items: start; }
+video { display: block; width: 100%; aspect-ratio: 16/9; object-fit: contain; background: #07080b; }
+.transport { margin: 10px 0; font-size: .93rem; }
+.transport label { margin-left: auto; color: var(--muted); }
+.transport output { color: var(--key); font-variant-numeric: tabular-nums; }
+.timeline { position: relative; height: 45px; border: 1px solid var(--border); background: #11171d; }
+.timeline canvas { width: 100%; height: 100%; display: block; }
+.timeline input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; }
+.timeline:focus-within { outline: 1px solid var(--key); }
+#cursor { position: absolute; left: 0; top: 0; bottom: 0; background: var(--key); width: 2px; pointer-events: none; }
+.timing { justify-content: space-between; padding-top: 4px; font-size: .78rem; }
+.annotation { margin: 14px 0; padding-left: 12px; border-left: 3px solid var(--key); }
+.annotation p, .sound > p, .section-head p { font-size: .91rem; }
+aside { border-top: 1px solid var(--border); }
+aside h2 { padding: 10px 0 7px; }
+#markers { max-height: clamp(390px, 44vw, 620px); overflow-y: auto; padding-right: 4px; }
+#markers button { display: flex; align-items: baseline; width: 100%; gap: 10px; text-align: left; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; padding: 8px 6px; }
+#markers button[aria-current="true"] { color: var(--key); background: var(--panel); }
+.num { min-width: 4.3em; flex-shrink: 0; color: var(--muted); font: .82rem/1.4 "Cascadia Mono", Consolas, monospace; }
+.sound { margin: 20px 0; padding-top: 18px; border-top: 1px solid var(--border); }
+.section-head, footer { justify-content: space-between; }
+.sound > p { margin-top: 3px; }
+audio { width: min(540px,100%); height: 34px; margin: 11px 0 6px; }
+.cue { display: grid; grid-template-columns: minmax(145px, 1.25fr) minmax(145px, 1fr) minmax(70px, .7fr) minmax(95px, .8fr); max-width: 880px; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); align-items: center; }
+.cue button { text-align: left; padding: 3px 7px; }
+.cue .num { font-size: .85rem; }
+a { color: var(--key); text-underline-offset: .18em; }
+footer { border-top: 1px solid var(--border); margin-top: 24px; padding: 14px 0 25px; font-size: .85rem; }
+@media(max-width:780px) {
+  .workspace { grid-template-columns: 1fr; gap: 3px; }
+  #markers { max-height: 240px; }
+  .cue { grid-template-columns: 1fr 1fr; }
+  .timing { align-items: flex-start; }
+}

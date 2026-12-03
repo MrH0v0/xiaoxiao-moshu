@@ -1,0 +1,1208 @@
+{
+  "version": "1.0.1",
+  "foundation": {
+    "version": "1.0.1",
+    "primitives": [
+      {
+        "id": "pin",
+        "name": "定钉",
+        "meaning": "钉住一个参照。",
+        "invariant": "一经取定，本次引用始终指向同一点或同一刻。",
+        "origin": "方界展开后，四角虽离脚下越来越远，中心仍留在起手处，故取钉形。",
+        "words": [
+          "ANCHOR",
+          "FOOT",
+          "TARGET"
+        ]
+      },
+      {
+        "id": "bound",
+        "name": "界角",
+        "meaning": "用一对角划出内外。",
+        "invariant": "相对的两角界定同一空间，角内与角外可分别判断。",
+        "origin": "方界尺从中心伸向山谷四角，两处相对的转角已能指出哪一侧在界内。",
+        "words": [
+          "BOUND",
+          "CUBE"
+        ]
+      },
+      {
+        "id": "flow",
+        "name": "径脉",
+        "meaning": "沿同一条径传递先后。",
+        "invariant": "相邻位置沿同一径相接，读向决定先后。",
+        "origin": "持杖描线时，后一笔接在前一笔末端，留下一条可循的径。",
+        "words": [
+          "TRACE",
+          "PATH",
+          "BEFORE"
+        ]
+      },
+      {
+        "id": "tally",
+        "name": "量齿",
+        "meaning": "逐单位计量。",
+        "invariant": "等距的齿表明此处要计量。计多少、以什么为单位，由接入的数值与单位给定。",
+        "origin": "契文数码通过添齿计数。量域时有一格一格的边长，候满时有一秒一秒的守持，都可逐单位计量。",
+        "words": [
+          "SECTION",
+          "SECOND",
+          "D1",
+          "D2"
+        ]
+      },
+      {
+        "id": "gate",
+        "name": "闩口",
+        "meaning": "凭条件把住通路。",
+        "invariant": "条件满足才准通过，获准与执行分属两步。",
+        "origin": "第八叶扣紧后，天冠仍等释手才开，故取能把住出口的闩形。",
+        "words": [
+          "HOLD",
+          "READY",
+          "THEN",
+          "RELEASE"
+        ]
+      },
+      {
+        "id": "reverse",
+        "name": "返钩",
+        "meaning": "沿原来的径回向。",
+        "invariant": "折回后仍引用同一条轨迹或同一对象的历史。",
+        "origin": "释手时逆刻盘的游标沿原有刻度倒扫，故以回钩标出方向改变处。",
+        "words": [
+          "BEFORE",
+          "RESTORE"
+        ]
+      },
+      {
+        "id": "part",
+        "name": "断楔",
+        "meaning": "使相连的两端分开。",
+        "invariant": "断开发生在母形承载的连接上。",
+        "origin": "断契时锁叶解开，循迹切割时切线两侧分离，两种现象都可用彼此分开的两端表示。",
+        "words": [
+          "BREAK",
+          "CANCEL",
+          "CUT"
+        ]
+      }
+    ],
+    "runes": [
+      {
+        "id": "anchor",
+        "name": "立锚",
+        "meaning": "固定本次施法的空间原点。",
+        "parts": [
+          "bound",
+          "pin"
+        ],
+        "words": [
+          "ANCHOR",
+          "FOOT",
+          "BEGIN"
+        ],
+        "inputs": {
+          "point": "point"
+        },
+        "outputs": {
+          "origin": "origin"
+        },
+        "derivation": "母形界角指定空间，内印定钉把输入位置钉作原点。方界取起手时脚下的方块，施法者移步后仍从该处量起。"
+      },
+      {
+        "id": "domain",
+        "name": "量域",
+        "meaning": "从原点量出立方体的边界。",
+        "parts": [
+          "bound",
+          "tally"
+        ],
+        "words": [
+          "BOUND",
+          "CUBE",
+          "SECTION"
+        ],
+        "inputs": {
+          "origin": "origin",
+          "side": "length"
+        },
+        "outputs": {
+          "region": "region"
+        },
+        "derivation": "母形界角规定内外，内印量齿按传入边长量出三条等长边，以原点为中心围成立方域。"
+      },
+      {
+        "id": "ready",
+        "name": "候满",
+        "meaning": "守持满指定时长，取得释手许可。",
+        "parts": [
+          "gate",
+          "tally"
+        ],
+        "words": [
+          "HOLD",
+          "SECOND",
+          "THEN",
+          "READY"
+        ],
+        "inputs": {
+          "held": "hold",
+          "span": "duration"
+        },
+        "outputs": {
+          "allow": "permit"
+        },
+        "derivation": "母形闩口守住许可，内印量齿累计连续守持的时长。达到门槛时只交出许可，继续按住便继续等待。"
+      },
+      {
+        "id": "release",
+        "name": "释闩",
+        "meaning": "记下获准后的松手瞬间。",
+        "parts": [
+          "gate",
+          "pin"
+        ],
+        "words": [
+          "READY",
+          "AND",
+          "RELEASE"
+        ],
+        "inputs": {
+          "allow": "permit",
+          "edge": "release_edge"
+        },
+        "outputs": {
+          "at": "release_instant"
+        },
+        "derivation": "母形闩口要求同时有许可和主动松手事件，内印定钉钉住这次松手的瞬间，供后续成符引用。"
+      },
+      {
+        "id": "past",
+        "name": "逆取",
+        "meaning": "从松手的一刻向过去取时。",
+        "parts": [
+          "flow",
+          "reverse",
+          "tally"
+        ],
+        "words": [
+          "TARGET",
+          "RELEASE",
+          "BEFORE",
+          "SECOND"
+        ],
+        "inputs": {
+          "at": "release_instant",
+          "delta": "duration"
+        },
+        "outputs": {
+          "then": "instant"
+        },
+        "derivation": "母形径脉承载时间先后，内印返钩令读向转往过去，脚注量齿规定走多远。从实际松手时刻倒数给定时长，得到目标时刻。"
+      },
+      {
+        "id": "restore",
+        "name": "还相",
+        "meaning": "在释手时将域内恢复到选定时刻的状态。",
+        "parts": [
+          "bound",
+          "reverse",
+          "gate"
+        ],
+        "words": [
+          "BOUND",
+          "TARGET",
+          "READY",
+          "AND",
+          "RELEASE",
+          "THEN",
+          "RESTORE"
+        ],
+        "inputs": {
+          "region": "region",
+          "then": "instant",
+          "at": "release_instant"
+        },
+        "outputs": {
+          "result": "world_change"
+        },
+        "derivation": "母形界角圈定受影响的区域，内印返钩取回该区域在目标时刻的状态，脚注闩口将写回动作扣在获准的松手瞬间。"
+      },
+      {
+        "id": "cancel",
+        "name": "解契",
+        "meaning": "中断本次施法，散阵。",
+        "parts": [
+          "gate",
+          "part"
+        ],
+        "words": [
+          "BREAK",
+          "THEN",
+          "CANCEL"
+        ],
+        "inputs": {
+          "edge": "break_edge"
+        },
+        "outputs": {
+          "result": "no_change"
+        },
+        "derivation": "母形闩口把住本次施法的执行通路，内印断楔在断契事件到来时截断这条通路。提前释手或主动、受力打断均散阵，世界保留原状。"
+      },
+      {
+        "id": "trace",
+        "name": "留迹",
+        "meaning": "依落笔次序留下可循的轨迹。",
+        "parts": [
+          "flow",
+          "pin"
+        ],
+        "words": [
+          "TRACE",
+          "PATH"
+        ],
+        "inputs": {
+          "origin": "origin",
+          "samples": "stroke_stream"
+        },
+        "outputs": {
+          "path": "directed_path",
+          "allow": "permit"
+        },
+        "derivation": "母形径脉按采样先后把各笔连成有向轨迹，内印定钉将笔迹系在同一原点。有迹可循时交出路径及释手许可。"
+      },
+      {
+        "id": "cleave",
+        "name": "循斩",
+        "meaning": "在给定距离内沿迹切开。",
+        "parts": [
+          "flow",
+          "part"
+        ],
+        "words": [
+          "PATH",
+          "THEN",
+          "CUT"
+        ],
+        "inputs": {
+          "path": "directed_path",
+          "at": "release_instant",
+          "reach": "length"
+        },
+        "outputs": {
+          "result": "world_change"
+        },
+        "derivation": "母形径脉把切割送往笔迹依次经过的位置，内印断楔使这些位置上的目标沿切线分开。到获准的松手瞬间执行，作用距离由输入给定。"
+      }
+    ]
+  },
+  "strokes": {
+    "version": "1.0.1",
+    "grid": 64,
+    "masters": {
+      "pin": {
+        "paths": [
+          "M32 6 L45 19 L32 32 L19 19 Z",
+          "M32 32 V55",
+          "M22 48 L32 55 L42 48"
+        ]
+      },
+      "bound": {
+        "paths": [
+          "M7 43 V24 L24 7 H48",
+          "M26 57 H44 L57 44 V27"
+        ]
+      },
+      "flow": {
+        "paths": [
+          "M7 54 V43 L17 33 V19 L32 4 H57 L49 12"
+        ]
+      },
+      "tally": {
+        "paths": [
+          "M7 49 H19 L53 15",
+          "M22 32 L29 39",
+          "M30 24 L37 31",
+          "M38 16 L45 23"
+        ]
+      },
+      "gate": {
+        "paths": [
+          "M8 54 V23 L22 7 H50 L60 18 V29",
+          "M5 40 H19 L26 33"
+        ]
+      },
+      "reverse": {
+        "paths": [
+          "M9 12 H38 L53 27 V37 L40 50 H13",
+          "M23 40 L13 50 L23 59"
+        ]
+      },
+      "part": {
+        "paths": [
+          "M7 54 L26 35 V24 L17 33",
+          "M57 10 L38 29 V40 L47 31"
+        ]
+      }
+    },
+    "layouts": {
+      "body": [
+        0.91,
+        0,
+        0,
+        0.78,
+        1.5,
+        1.5
+      ],
+      "heart": [
+        0.47,
+        0,
+        0,
+        0.43,
+        22,
+        14
+      ],
+      "foot": [
+        0.44,
+        0,
+        0,
+        0.28,
+        24,
+        46.5
+      ]
+    },
+    "weights": {
+      "master": 4.25,
+      "body": 4.75,
+      "heart": 5.75,
+      "foot": 6
+    },
+    "twoPartOffsetY": 6,
+    "spriteSheet": {
+      "cell": 32,
+      "columns": 4,
+      "order": [
+        "pin",
+        "bound",
+        "flow",
+        "tally",
+        "gate",
+        "reverse",
+        "part",
+        "anchor",
+        "domain",
+        "ready",
+        "release",
+        "past",
+        "restore",
+        "cancel",
+        "trace",
+        "cleave"
+      ]
+    }
+  },
+  "spells": {
+    "version": "1.0.1",
+    "spells": [
+      {
+        "id": "rewind",
+        "name": "局域回溯",
+        "summary": "起手立界，守持就绪后可继续持杖，真正松手时才取刻复原。",
+        "bindings": {
+          "foot": {
+            "type": "point",
+            "label": "起手脚下方块",
+            "source": "A1",
+            "evidence": [
+              "covenant",
+              "center"
+            ]
+          },
+          "side": {
+            "type": "length",
+            "label": "立方体每边长度",
+            "source": "A2",
+            "value": 10,
+            "unit": "section",
+            "blocksPerSection": 16,
+            "evidence": [
+              "covenant",
+              "system"
+            ]
+          },
+          "held": {
+            "type": "hold",
+            "label": "持续持杖",
+            "source": "B",
+            "evidence": [
+              "covenant",
+              "ready_gate"
+            ]
+          },
+          "span": {
+            "type": "duration",
+            "label": "就绪所需时长",
+            "source": "B",
+            "value": 8,
+            "unit": "second",
+            "evidence": [
+              "covenant",
+              "system",
+              "ready_gate"
+            ]
+          },
+          "edge": {
+            "type": "release_edge",
+            "label": "主动松手",
+            "source": "D1",
+            "evidence": [
+              "covenant",
+              "release_gate"
+            ]
+          },
+          "delta": {
+            "type": "duration",
+            "label": "取刻时距",
+            "source": "C",
+            "value": 20,
+            "unit": "second",
+            "evidence": [
+              "covenant",
+              "release_test"
+            ]
+          },
+          "broken": {
+            "type": "break_edge",
+            "label": "提前松手或施法中断",
+            "source": "D2",
+            "evidence": [
+              "covenant",
+              "cancel_test"
+            ]
+          }
+        },
+        "nodes": [
+          {
+            "id": "base",
+            "rune": "anchor",
+            "inputs": {
+              "point": "$foot"
+            },
+            "clauses": [
+              "A1"
+            ],
+            "basis": "inscription",
+            "note": "固定起手脚下的方块。",
+            "evidence": [
+              "covenant",
+              "center"
+            ]
+          },
+          {
+            "id": "box",
+            "rune": "domain",
+            "inputs": {
+              "origin": "base.origin",
+              "side": "$side"
+            },
+            "clauses": [
+              "A2"
+            ],
+            "basis": "inscription",
+            "note": "以锚点为中心划定每边 160 格的立方体。",
+            "evidence": [
+              "covenant",
+              "system"
+            ]
+          },
+          {
+            "id": "wait",
+            "rune": "ready",
+            "inputs": {
+              "held": "$held",
+              "span": "$span"
+            },
+            "clauses": [
+              "B"
+            ],
+            "basis": "inscription",
+            "note": "八秒后就绪，继续按住可等待。",
+            "evidence": [
+              "covenant",
+              "ready_gate"
+            ]
+          },
+          {
+            "id": "lift",
+            "rune": "release",
+            "inputs": {
+              "allow": "wait.allow",
+              "edge": "$edge"
+            },
+            "clauses": [
+              "D1"
+            ],
+            "basis": "inscription",
+            "note": "就绪后真正松手才确定参照时刻。",
+            "evidence": [
+              "covenant",
+              "release_gate"
+            ]
+          },
+          {
+            "id": "target",
+            "rune": "past",
+            "inputs": {
+              "at": "lift.at",
+              "delta": "$delta"
+            },
+            "clauses": [
+              "C"
+            ],
+            "basis": "inscription",
+            "note": "从实际松手向前数二十秒。",
+            "evidence": [
+              "covenant",
+              "release_test"
+            ]
+          },
+          {
+            "id": "rewind",
+            "rune": "restore",
+            "inputs": {
+              "region": "box.region",
+              "then": "target.then",
+              "at": "lift.at"
+            },
+            "clauses": [
+              "C",
+              "D1"
+            ],
+            "basis": "inscription",
+            "note": "在松手时将方界内可复原的状态还原到目标时刻。",
+            "evidence": [
+              "covenant",
+              "restore",
+              "release_test"
+            ]
+          },
+          {
+            "id": "abort",
+            "rune": "cancel",
+            "inputs": {
+              "edge": "$broken"
+            },
+            "clauses": [
+              "D2"
+            ],
+            "basis": "inscription",
+            "note": "提前松手、主动或外力打断皆散阵。已就绪时被打断同样散阵。",
+            "evidence": [
+              "covenant",
+              "cancel_test"
+            ]
+          }
+        ],
+        "outcomes": {
+          "success": "rewind.result",
+          "cancelled": "abort.result"
+        },
+        "evidence": [
+          {
+            "file": "concepts/sky-hourglass/covenant/script.json",
+            "anchor": "\"A1\": [\"ANCHOR\"",
+            "note": "原契文的六句及逐句释义。",
+            "id": "covenant",
+            "kind": "inscription"
+          },
+          {
+            "file": "concepts/sky-hourglass/covenant/SYSTEM.md",
+            "anchor": "四阵六句",
+            "note": "空间单位、就绪等待及两扇结局。",
+            "id": "system",
+            "kind": "inscription"
+          },
+          {
+            "file": "src/main/java/dev/cleavetime/net/SpellNet.java",
+            "anchor": "LocalTime.restore(player, control.center,",
+            "note": "服务端在松手时复原世界，并取样本次真正改写的方块坐标供回刻显形。",
+            "id": "restore",
+            "kind": "implementation"
+          },
+          {
+            "file": "src/main/java/dev/cleavetime/net/SpellControlTests.java",
+            "anchor": "manualReleaseUsesTwentySecondsBeforeRelease",
+            "note": "实际松手前二十秒的测试。",
+            "id": "release_test",
+            "kind": "test"
+          },
+          {
+            "file": "src/main/java/dev/cleavetime/net/SpellControlTests.java",
+            "anchor": "earlyReleaseSlotChangeAndExplicitInterruptOnlyDisperse",
+            "note": "提前松手、换槽与打断的测试。",
+            "id": "cancel_test",
+            "kind": "test"
+          },
+          {
+            "id": "center",
+            "kind": "implementation",
+            "file": "src/main/java/dev/cleavetime/net/SpellNet.java",
+            "anchor": "control.center = player.blockPosition().immutable()",
+            "note": "服务端保存起手方块。"
+          },
+          {
+            "id": "ready_gate",
+            "kind": "implementation",
+            "file": "src/main/java/dev/cleavetime/net/SpellNet.java",
+            "anchor": "++control.ticks >= CAST_TICKS",
+            "note": "施法计时达到门槛后进入就绪。"
+          },
+          {
+            "id": "release_gate",
+            "kind": "implementation",
+            "file": "src/main/java/dev/cleavetime/net/SpellNet.java",
+            "anchor": "if (control.phase != Phase.READY)",
+            "note": "松手时服务端检查就绪状态。"
+          }
+        ]
+      },
+      {
+        "id": "cleave",
+        "name": "轨迹切割",
+        "summary": "按顺序描画有效连笔，松手后沿各段切开，射程取当前配置。",
+        "bindings": {
+          "eye": {
+            "type": "point",
+            "label": "施法眼位",
+            "source": "现行服务端校验",
+            "evidence": [
+              "cast",
+              "stroke_gate"
+            ]
+          },
+          "samples": {
+            "type": "stroke_stream",
+            "label": "有序笔迹样本",
+            "source": "E。现行 stroke.rays",
+            "evidence": [
+              "covenant",
+              "sample_order",
+              "path_test"
+            ]
+          },
+          "edge": {
+            "type": "release_edge",
+            "label": "绘制结束时松手",
+            "source": "现行输入控制",
+            "evidence": [
+              "mouse_release"
+            ]
+          },
+          "reach": {
+            "type": "length",
+            "label": "切割射程",
+            "source": "现行配置",
+            "config": "cleaveRangeBlocks",
+            "unit": "block",
+            "evidence": [
+              "config"
+            ]
+          }
+        },
+        "nodes": [
+          {
+            "id": "base",
+            "rune": "anchor",
+            "inputs": {
+              "point": "$eye"
+            },
+            "clauses": [],
+            "basis": "design",
+            "note": "E 未指定原点，以施法眼位解释描画射线。",
+            "evidence": [
+              "cast",
+              "stroke_gate"
+            ]
+          },
+          {
+            "id": "stroke",
+            "rune": "trace",
+            "inputs": {
+              "origin": "base.origin",
+              "samples": "$samples"
+            },
+            "clauses": [
+              "E"
+            ],
+            "basis": "design",
+            "note": "E 明示描画轨迹。此处补入有效性许可，按采样顺序保留各段和拐折。",
+            "evidence": [
+              "covenant",
+              "sample_order",
+              "stroke_gate",
+              "path_test"
+            ]
+          },
+          {
+            "id": "lift",
+            "rune": "release",
+            "inputs": {
+              "allow": "stroke.allow",
+              "edge": "$edge"
+            },
+            "clauses": [],
+            "basis": "design",
+            "note": "把现行松手提交动作表达为需要有效笔迹的触发条件。",
+            "evidence": [
+              "mouse_release",
+              "stroke_gate"
+            ]
+          },
+          {
+            "id": "cut",
+            "rune": "cleave",
+            "inputs": {
+              "path": "stroke.path",
+              "at": "lift.at",
+              "reach": "$reach"
+            },
+            "clauses": [
+              "E"
+            ],
+            "basis": "inscription",
+            "note": "E 明示沿轨迹切开。松手时机和射程分别来自控制节点与配置绑定。",
+            "evidence": [
+              "covenant",
+              "cast",
+              "path_test",
+              "config"
+            ]
+          }
+        ],
+        "outcomes": {
+          "success": "cut.result"
+        },
+        "evidence": [
+          {
+            "file": "concepts/sky-hourglass/covenant/script.json",
+            "anchor": "\"E\": [\"TRACE\"",
+            "note": "原契文仅给出描画、轨迹和切开。",
+            "id": "covenant",
+            "kind": "inscription"
+          },
+          {
+            "file": "src/main/java/dev/cleavetime/net/SpellNet.java",
+            "anchor": "Cleave.castPath(player.serverLevel(), stroke.eye, stroke.rays, player)",
+            "note": "现行服务端使用眼位和有序射线。",
+            "id": "cast",
+            "kind": "implementation"
+          },
+          {
+            "file": "src/main/java/dev/cleavetime/cleave/CleavePathTests.java",
+            "anchor": "zStrokeCutsItsThreeLegsAndLeavesItsChordIntact",
+            "note": "Z 字连笔沿三段切开，保留首尾之间的弦线。",
+            "id": "path_test",
+            "kind": "test"
+          },
+          {
+            "file": "src/main/java/dev/cleavetime/CleaveConfig.java",
+            "anchor": "cleaveRangeBlocks",
+            "note": "射程由现行配置决定。",
+            "id": "config",
+            "kind": "implementation"
+          },
+          {
+            "id": "mouse_release",
+            "kind": "implementation",
+            "file": "src/main/java/dev/cleavetime/client/StaffControls.java",
+            "anchor": "boolean mouseReleased(double x, double y, int button)",
+            "note": "客户端处理松手并结束本次描画。"
+          },
+          {
+            "id": "sample_order",
+            "kind": "implementation",
+            "file": "src/main/java/dev/cleavetime/client/SwipePath.java",
+            "anchor": "samples.add(next)",
+            "note": "将新采样追加到笔迹末尾。"
+          },
+          {
+            "id": "stroke_gate",
+            "kind": "implementation",
+            "file": "src/main/java/dev/cleavetime/net/SpellNet.java",
+            "anchor": "stroke.rays.stream().allMatch",
+            "note": "服务端校验眼位、点数和各采样射线。"
+          }
+        ]
+      }
+    ]
+  },
+  "covenant": {
+    "name": "契文·折刻体",
+    "numbers": {
+      "base": 10,
+      "order": [
+        "D0",
+        "D1",
+        "D2",
+        "D3",
+        "D4",
+        "D5",
+        "D6",
+        "D7",
+        "D8",
+        "D9"
+      ],
+      "readings": [
+        "nu",
+        "ai",
+        "bi",
+        "ko",
+        "du",
+        "pa",
+        "si",
+        "me",
+        "vo",
+        "lu"
+      ],
+      "construction": "每个数码都有一条左端上折的底线。零在底线上方刻空心菱。从一至四，底线每加一齿，数值加一。左上另刻折冠表示五，冠下再加零至四齿，依次为五至九。",
+      "notation": "数码从左到右按十进位连写，高位在前。每位占一字格并单独读音，零也要刻出、读出。量词紧随完整数串。",
+      "examples": {
+        "10": "D1 D0 · ai nu",
+        "20": "D2 D0 · bi nu"
+      }
+    },
+    "glyphs": {
+      "ANCHOR": {
+        "read": "gan",
+        "gloss": "锚定",
+        "paths": [
+          "M3 6 H9 L12 3 L15 6 H21",
+          "M12 3 V15 L8 19 L12 21 L16 19 Z"
+        ]
+      },
+      "FOOT": {
+        "read": "tal",
+        "gloss": "脚下",
+        "paths": [
+          "M7 3 L10 6 V12 L6 16 H16 L19 13",
+          "M4 18 L7 21 H20"
+        ]
+      },
+      "BEGIN": {
+        "read": "ki",
+        "gloss": "起手",
+        "paths": [
+          "M4 19 H9 L16 12 V4 L20 7",
+          "M4 12 L7 15",
+          "M9 7 L12 10"
+        ]
+      },
+      "BOUND": {
+        "read": "vek",
+        "gloss": "界定范围",
+        "paths": [
+          "M3 12 V5 H10",
+          "M14 19 H21 V12",
+          "M7 15 L15 7 H18"
+        ]
+      },
+      "CUBE": {
+        "read": "oru",
+        "gloss": "立方体",
+        "paths": [
+          "M3 8 L12 3 L21 8 V16 L12 21 L3 16 Z",
+          "M3 8 L12 13 L21 8",
+          "M12 13 V21"
+        ]
+      },
+      "SECTION": {
+        "read": "den",
+        "gloss": "区段（边长单位，每段 16 格）",
+        "paths": [
+          "M3 17 V10 L10 3 H17",
+          "M7 21 H14 L21 14 V7",
+          "M8 14 L14 8",
+          "M10 16 L16 10"
+        ]
+      },
+      "HOLD": {
+        "read": "hum",
+        "gloss": "守持（持续维持施法）",
+        "paths": [
+          "M4 5 V12 L9 17 H15 L20 12 V5",
+          "M9 8 V12 L12 15 L15 12 V8",
+          "M12 17 V21"
+        ]
+      },
+      "SECOND": {
+        "read": "tik",
+        "gloss": "秒",
+        "paths": [
+          "M4 17 L17 4 H20",
+          "M7 10 L10 13",
+          "M12 5 L15 8",
+          "M13 18 L16 21 L20 17"
+        ]
+      },
+      "THEN": {
+        "read": "ra",
+        "gloss": "则",
+        "paths": [
+          "M3 16 H7 L13 10 V6",
+          "M10 19 H14 L21 12 V8"
+        ]
+      },
+      "READY": {
+        "read": "sel",
+        "gloss": "成阵（术式已经就绪）",
+        "paths": [
+          "M4 6 L8 3 H16 L20 6 L12 14 Z",
+          "M12 14 V19 L15 21 L20 16"
+        ]
+      },
+      "TARGET": {
+        "read": "van",
+        "gloss": "取刻（选定一个时刻）",
+        "paths": [
+          "M3 11 L11 3 H17",
+          "M21 13 L13 21 H7",
+          "M9 12 L12 9 L15 12 L12 15 Z"
+        ]
+      },
+      "RELEASE": {
+        "read": "ilu",
+        "gloss": "释手（施法者主动结束守持的瞬间）",
+        "paths": [
+          "M3 8 L6 5 V13 L10 17",
+          "M21 8 L18 5 V13 L14 17",
+          "M12 11 V5 L14 3"
+        ]
+      },
+      "BEFORE": {
+        "read": "nei",
+        "gloss": "逆数（朝过去回数）",
+        "paths": [
+          "M5 19 V13 L15 3",
+          "M9 5 L12 8",
+          "M14 16 L8 16 L12 21"
+        ]
+      },
+      "AND": {
+        "read": "em",
+        "gloss": "并且",
+        "paths": [
+          "M3 6 H7 L12 11 L17 6 H21",
+          "M5 19 H9 L14 14 H19",
+          "M12 11 L14 14"
+        ]
+      },
+      "RESTORE": {
+        "read": "tor",
+        "gloss": "复原",
+        "paths": [
+          "M5 9 L11 3 L20 8 V15 L14 21 H7",
+          "M11 9 L6 14 L3 10",
+          "M6 14 H13 L16 11"
+        ]
+      },
+      "BREAK": {
+        "read": "kesh",
+        "gloss": "断契（提前释手、主动或外力打断，含成阵后打断）",
+        "paths": [
+          "M3 19 H7 L11 15 L8 12",
+          "M21 5 H17 L13 9 L16 12",
+          "M6 5 L9 8",
+          "M15 16 L18 19"
+        ]
+      },
+      "CANCEL": {
+        "read": "mul",
+        "gloss": "散阵（撤销本次施法）",
+        "paths": [
+          "M4 5 L12 13 L20 5",
+          "M12 13 V18 L8 21 H4",
+          "M15 17 L19 21"
+        ]
+      },
+      "TRACE": {
+        "read": "sha",
+        "gloss": "描画",
+        "paths": [
+          "M4 20 L7 14 L15 6 L19 10 L11 18 Z",
+          "M16 5 L18 3 L21 6 L20 8"
+        ]
+      },
+      "PATH": {
+        "read": "ren",
+        "gloss": "轨迹",
+        "paths": [
+          "M3 18 H8 L12 14 V9 L16 5 H21",
+          "M4 21 H10",
+          "M17 8 H21"
+        ]
+      },
+      "CUT": {
+        "read": "zek",
+        "gloss": "切开",
+        "paths": [
+          "M3 20 L17 3 H21 L7 20 Z",
+          "M3 10 H7",
+          "M16 14 H21"
+        ]
+      },
+      "D0": {
+        "read": "nu",
+        "gloss": "零",
+        "paths": [
+          "M3 14 L6 17 H21",
+          "M8 9 L12 5 L16 9 L12 13 Z"
+        ]
+      },
+      "D1": {
+        "read": "ai",
+        "gloss": "一",
+        "paths": [
+          "M3 14 L6 17 H21",
+          "M7 17 L9 10"
+        ]
+      },
+      "D2": {
+        "read": "bi",
+        "gloss": "二",
+        "paths": [
+          "M3 14 L6 17 H21",
+          "M7 17 L9 10",
+          "M11 17 L13 10"
+        ]
+      },
+      "D3": {
+        "read": "ko",
+        "gloss": "三",
+        "paths": [
+          "M3 14 L6 17 H21",
+          "M7 17 L9 10",
+          "M11 17 L13 10",
+          "M15 17 L17 10"
+        ]
+      },
+      "D4": {
+        "read": "du",
+        "gloss": "四",
+        "paths": [
+          "M3 14 L6 17 H21",
+          "M7 17 L9 10",
+          "M11 17 L13 10",
+          "M15 17 L17 10",
+          "M19 17 L21 10"
+        ]
+      },
+      "D5": {
+        "read": "pa",
+        "gloss": "五",
+        "paths": [
+          "M3 14 L6 17 H21",
+          "M4 10 V5 H9 L11 7"
+        ]
+      },
+      "D6": {
+        "read": "si",
+        "gloss": "六",
+        "paths": [
+          "M3 14 L6 17 H21",
+          "M4 10 V5 H9 L11 7",
+          "M7 17 L9 10"
+        ]
+      },
+      "D7": {
+        "read": "me",
+        "gloss": "七",
+        "paths": [
+          "M3 14 L6 17 H21",
+          "M4 10 V5 H9 L11 7",
+          "M7 17 L9 10",
+          "M11 17 L13 10"
+        ]
+      },
+      "D8": {
+        "read": "vo",
+        "gloss": "八",
+        "paths": [
+          "M3 14 L6 17 H21",
+          "M4 10 V5 H9 L11 7",
+          "M7 17 L9 10",
+          "M11 17 L13 10",
+          "M15 17 L17 10"
+        ]
+      },
+      "D9": {
+        "read": "lu",
+        "gloss": "九",
+        "paths": [
+          "M3 14 L6 17 H21",
+          "M4 10 V5 H9 L11 7",
+          "M7 17 L9 10",
+          "M11 17 L13 10",
+          "M15 17 L17 10",
+          "M19 17 L21 10"
+        ]
+      }
+    },
+    "clauses": {
+      "A1": [
+        "ANCHOR",
+        "FOOT",
+        "BEGIN"
+      ],
+      "A2": [
+        "BOUND",
+        "CUBE",
+        "D1",
+        "D0",
+        "SECTION"
+      ],
+      "B": [
+        "HOLD",
+        "D8",
+        "SECOND",
+        "THEN",
+        "READY"
+      ],
+      "C": [
+        "TARGET",
+        "RELEASE",
+        "BEFORE",
+        "D2",
+        "D0",
+        "SECOND"
+      ],
+      "D1": [
+        "READY",
+        "AND",
+        "RELEASE",
+        "THEN",
+        "RESTORE"
+      ],
+      "D2": [
+        "BREAK",
+        "THEN",
+        "CANCEL"
+      ],
+      "E": [
+        "TRACE",
+        "PATH",
+        "THEN",
+        "CUT"
+      ]
+    },
+    "translations": {
+      "A1": "以起手时脚下的方块为锚点。",
+      "A2": "以锚点为中心划定立方体，每边十个区段（160 格）。",
+      "B": "持续按住八秒，法阵就绪。",
+      "C": "以松手前二十秒为复原的目标时刻。",
+      "D1": "法阵就绪后，松手时复原。",
+      "D2": "未满八秒松手就散阵。施法者主动打断或遭外力打断时，即使已经就绪，也只散阵。",
+      "E": "描出轨迹，随即沿轨迹切开。"
+    }
+  }
+}

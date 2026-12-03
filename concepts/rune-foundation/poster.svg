@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1110" width="1600" height="1110" lang="zh-CN" role="img" aria-labelledby="title desc">
+    <title id="title">符文母谱 · 7 原痕与 9 成符</title>
+    <desc id="desc">上半页逐一写出原痕，下半页按母形排列。每枚成符旁标出全部原痕。</desc>
+    <defs><g id="rune-master-pin"><path d="M32 6 L45 19 L32 32 L19 19 Z"/><path d="M32 32 V55"/><path d="M22 48 L32 55 L42 48"/></g><g id="rune-master-bound"><path d="M7 43 V24 L24 7 H48"/><path d="M26 57 H44 L57 44 V27"/></g><g id="rune-master-flow"><path d="M7 54 V43 L17 33 V19 L32 4 H57 L49 12"/></g><g id="rune-master-tally"><path d="M7 49 H19 L53 15"/><path d="M22 32 L29 39"/><path d="M30 24 L37 31"/><path d="M38 16 L45 23"/></g><g id="rune-master-gate"><path d="M8 54 V23 L22 7 H50 L60 18 V29"/><path d="M5 40 H19 L26 33"/></g><g id="rune-master-reverse"><path d="M9 12 H38 L53 27 V37 L40 50 H13"/><path d="M23 40 L13 50 L23 59"/></g><g id="rune-master-part"><path d="M7 54 L26 35 V24 L17 33"/><path d="M57 10 L38 29 V40 L47 31"/></g></defs>
+    <style>
+      text{font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+      .title,.root-name,.family-name,.rune-name{font-family:"SimSun","Songti SC","Noto Serif CJK SC",serif;font-weight:700}
+      .title{font-size:70px;fill:#183b34;letter-spacing:4px}.sup{font-size:17px;fill:#805139;letter-spacing:2px}
+      .small{font-size:18px;fill:#5a6554}.section{font-size:24px;font-weight:700;fill:#704230;letter-spacing:2px}
+      .root-name{font-size:33px;fill:#244038}.gloss{font-size:16px;fill:#48554b}
+      .family-name{font-size:30px;fill:#f0ddad}.family-detail{font-size:20px;fill:#bccabd}
+      .rune-name{font-size:35px;fill:#fff1ce;letter-spacing:2px}.recipe{font-size:19px;fill:#d1d7c5}
+      .inverse{fill:#ead296}.code{font:18px Consolas,monospace;fill:#6c6348}.footer{font-size:21px;fill:#eae5d1}
+    </style>
+    <rect width="1600" height="1110" fill="#f4edda"/><rect width="1600" height="10" fill="#a9824b"/>
+    <text x="61" y="49" class="sup">劈斩与回溯　／　魔法构形</text>
+    <text x="59" y="130" class="title">符文母谱</text>
+    <text x="1540" y="53" class="code" text-anchor="end">v1.1.0</text>
+    <text x="1540" y="111" class="small" text-anchor="end">母形定作用对象，内印定操作，脚注补足约束。</text>
+    <path d="M60 155L1540 155" fill="none" stroke="#ac9470" />
+    <text x="62" y="184" class="section">原痕</text><g data-entry="pin" transform="translate(0 0)">
+      
+      <g color="#24443d"><g transform="translate(123.71428571428572 196) scale(1.31)"><g data-primitive="pin" fill="none" stroke-linejoin="miter" stroke-miterlimit="3" stroke-linecap="square" stroke="currentColor" stroke-width="4.25"><use href="#rune-master-pin"/></g></g></g>
+      <text x="165.71428571428572" y="308" class="root-name" text-anchor="middle">定钉</text>
+      <text x="165.71428571428572" y="341" class="gloss" text-anchor="middle">钉住一个参照</text>
+    </g><g data-entry="bound" transform="translate(0 0)">
+      <path d="M271.42857142857144 194L271.42857142857144 367" fill="none" stroke="#b9ae8f" stroke-dasharray="2 5"/>
+      <g color="#24443d"><g transform="translate(335.14285714285717 196) scale(1.31)"><g data-primitive="bound" fill="none" stroke-linejoin="miter" stroke-miterlimit="3" stroke-linecap="square" stroke="currentColor" stroke-width="4.25"><use href="#rune-master-bound"/></g></g></g>
+      <text x="377.14285714285717" y="308" class="root-name" text-anchor="middle">界角</text>
+      <text x="377.14285714285717" y="341" class="gloss" text-anchor="middle">用一对角划出内外</text>
+    </g><g data-entry="flow" transform="translate(0 0)">
+      <path d="M482.85714285714283 194L482.85714285714283 367" fill="none" stroke="#b9ae8f" stroke-dasharray="2 5"/>
+      <g color="#24443d"><g transform="translate(546.5714285714286 196) scale(1.31)"><g data-primitive="flow" fill="none" stroke-linejoin="miter" stroke-miterlimit="3" stroke-linecap="square" stroke="currentColor" stroke-width="4.25"><use href="#rune-master-flow"/></g></g></g>
+      <text x="588.5714285714286" y="308" class="root-name" text-anchor="middle">径脉</text>
+      <text x="588.5714285714286" y="341" class="gloss" text-anchor="middle">沿同一条径传递先后</text>
+    </g><g data-entry="tally" transform="translate(0 0)">
+      <path d="M694.2857142857142 194L694.2857142857142 367" fill="none" stroke="#b9ae8f" stroke-dasharray="2 5"/>
+      <g color="#24443d"><g transform="translate(757.9999999999999 196) scale(1.31)"><g data-primitive="tally" fill="none" stroke-linejoin="miter" stroke-miterlimit="3" stroke-linecap="square" stroke="currentColor" stroke-width="4.25"><use href="#rune-master-tally"/></g></g></g>
+      <text x="799.9999999999999" y="308" class="root-name" text-anchor="middle">量齿</text>
+      <text x="799.9999999999999" y="341" class="gloss" text-anchor="middle">逐单位计量</text>
+    </g><g data-entry="gate" transform="translate(0 0)">
+      <path d="M905.7142857142857 194L905.7142857142857 367" fill="none" stroke="#b9ae8f" stroke-dasharray="2 5"/>
+      <g color="#24443d"><g transform="translate(969.4285714285713 196) scale(1.31)"><g data-primitive="gate" fill="none" stroke-linejoin="miter" stroke-miterlimit="3" stroke-linecap="square" stroke="currentColor" stroke-width="4.25"><use href="#rune-master-gate"/></g></g></g>
+      <text x="1011.4285714285713" y="308" class="root-name" text-anchor="middle">闩口</text>
+      <text x="1011.4285714285713" y="341" class="gloss" text-anchor="middle">凭条件把住通路</text>
+    </g><g data-entry="reverse" transform="translate(0 0)">
+      <path d="M1117.142857142857 194L1117.142857142857 367" fill="none" stroke="#b9ae8f" stroke-dasharray="2 5"/>
+      <g color="#24443d"><g transform="translate(1180.857142857143 196) scale(1.31)"><g data-primitive="reverse" fill="none" stroke-linejoin="miter" stroke-miterlimit="3" stroke-linecap="square" stroke="currentColor" stroke-width="4.25"><use href="#rune-master-reverse"/></g></g></g>
+      <text x="1222.857142857143" y="308" class="root-name" text-anchor="middle">返钩</text>
+      <text x="1222.857142857143" y="341" class="gloss" text-anchor="middle">沿原来的径回向</text>
+    </g><g data-entry="part" transform="translate(0 0)">
+      <path d="M1328.5714285714284 194L1328.5714285714284 367" fill="none" stroke="#b9ae8f" stroke-dasharray="2 5"/>
+      <g color="#24443d"><g transform="translate(1392.2857142857142 196) scale(1.31)"><g data-primitive="part" fill="none" stroke-linejoin="miter" stroke-miterlimit="3" stroke-linecap="square" stroke="currentColor" stroke-width="4.25"><use href="#rune-master-part"/></g></g></g>
+      <text x="1434.2857142857142" y="308" class="root-name" text-anchor="middle">断楔</text>
+      <text x="1434.2857142857142" y="341" class="gloss" text-anchor="middle">使相连的两端分开</text>
+    </g>
+    <rect y="389" width="1600" height="721" fill="#172f2e"/>
+    <rect y="389" width="1600" height="4" fill="#b4935d"/>
+    <text x="66" y="451" class="section inverse">成符</text>
+    <text x="1538" y="445" class="family-detail" text-anchor="end">母形　／　内印　／　脚注</text>
+    <g style="--rune-body:#e2ba71;--rune-heart:#fff1cd;--rune-foot:#f1a689" color="#ebcc8a"><g>
+      <path d="M60 481L1540 481" fill="none" stroke="#667366" opacity=".72"/>
+      <text x="72" y="548" class="family-name">界角为母形</text>
+      <text x="73" y="582" class="family-detail">空间与边界</text>
+      <path d="M304 508L304 613" fill="none" stroke="#718073" opacity=".5"/>
+      <g data-entry="anchor"><g transform="translate(360 498) scale(1.65)"><g data-rune="anchor" fill="none" stroke-linejoin="miter" stroke-miterlimit="3" stroke-linecap="square" transform="translate(0 6)"><g data-slot="body" data-primitive="bound" stroke="var(--rune-body,currentColor)" stroke-width="4.75" transform="matrix(0.91 0 0 0.78 1.5 1.5)"><use href="#rune-master-bound"/></g><g data-slot="heart" data-primitive="pin" stroke="var(--rune-heart,currentColor)" stroke-width="5.75" transform="matrix(0.47 0 0 0.43 22 14)"><use href="#rune-master-pin"/></g></g></g>
+        <text x="490" y="551" class="rune-name">立锚</text>
+        <text x="491" y="585" class="recipe">界角 · 定钉</text></g><g data-entry="domain"><g transform="translate(759 498) scale(1.65)"><g data-rune="domain" fill="none" stroke-linejoin="miter" stroke-miterlimit="3" stroke-linecap="square" transform="translate(0 6)"><g data-slot="body" data-primitive="bound" stroke="var(--rune-body,currentColor)" stroke-width="4.75" transform="matrix(0.91 0 0 0.78 1.5 1.5)"><use href="#rune-master-bound"/></g><g data-slot="heart" data-primitive="tally" stroke="var(--rune-heart,currentColor)" stroke-width="5.75" transform="matrix(0.47 0 0 0.43 22 14)"><use href="#rune-master-tally"/></g></g></g>
+        <text x="889" y="551" class="rune-name">量域</text>
+        <text x="890" y="585" class="recipe">界角 · 量齿</text></g><g data-entry="restore"><g transform="translate(1158 498) scale(1.65)"><g data-rune="restore" fill="none" stroke-linejoin="miter" stroke-miterlimit="3" stroke-linecap="square" transform="translate(0 0)"><g data-slot="body" data-primitive="bound" stroke="var(--rune-body,currentColor)" stroke-width="4.75" transform="matrix(0.91 0 0 0.78 1.5 1.5)"><use href="#rune-master-bound"/></g><g data-slot="heart" data-primitive="reverse" stroke="var(--rune-heart,currentColor)" stroke-width="5.75" transform="matrix(0.47 0 0 0.43 22 14)"><use href="#rune-master-reverse"/></g><g data-slot="foot" data-primitive="gate" stroke="var(--rune-foot,currentColor)" stroke-width="6" transform="matrix(0.44 0 0 0.28 24 46.5)"><use href="#rune-master-gate"/></g></g></g>
+        <text x="1288" y="551" class="rune-name">还相</text>
+        <text x="1289" y="585" class="recipe">界角 · 返钩 · 闩口</text></g>
+    </g><g>
+      <path d="M60 645L1540 645" fill="none" stroke="#667366" opacity=".72"/>
+      <text x="72" y="712" class="family-name">闩口为母形</text>
+      <text x="73" y="746" class="family-detail">条件与许可</text>
+      <path d="M304 672L304 777" fill="none" stroke="#718073" opacity=".5"/>
+      <g data-entry="ready"><g transform="translate(360 662) scale(1.65)"><g data-rune="ready" fill="none" stroke-linejoin="miter" stroke-miterlimit="3" stroke-linecap="square" transform="translate(0 6)"><g data-slot="body" data-primitive="gate" stroke="var(--rune-body,currentColor)" stroke-width="4.75" transform="matrix(0.91 0 0 0.78 1.5 1.5)"><use href="#rune-master-gate"/></g><g data-slot="heart" data-primitive="tally" stroke="var(--rune-heart,currentColor)" stroke-width="5.75" transform="matrix(0.47 0 0 0.43 22 14)"><use href="#rune-master-tally"/></g></g></g>
+        <text x="490" y="715" class="rune-name">候满</text>
+        <text x="491" y="749" class="recipe">闩口 · 量齿</text></g><g data-entry="release"><g transform="translate(759 662) scale(1.65)"><g data-rune="release" fill="none" stroke-linejoin="miter" stroke-miterlimit="3" stroke-linecap="square" transform="translate(0 6)"><g data-slot="body" data-primitive="gate" stroke="var(--rune-body,currentColor)" stroke-width="4.75" transform="matrix(0.91 0 0 0.78 1.5 1.5)"><use href="#rune-master-gate"/></g><g data-slot="heart" data-primitive="pin" stroke="var(--rune-heart,currentColor)" stroke-width="5.75" transform="matrix(0.47 0 0 0.43 22 14)"><use href="#rune-master-pin"/></g></g></g>
+        <text x="889" y="715" class="rune-name">释闩</text>
+        <text x="890" y="749" class="recipe">闩口 · 定钉</text></g><g data-entry="cancel"><g transform="translate(1158 662) scale(1.65)"><g data-rune="cancel" fill="none" stroke-linejoin="miter" stroke-miterlimit="3" stroke-linecap="square" transform="translate(0 6)"><g data-slot="body" data-primitive="gate" stroke="var(--rune-body,currentColor)" stroke-width="4.75" transform="matrix(0.91 0 0 0.78 1.5 1.5)"><use href="#rune-master-gate"/></g><g data-slot="heart" data-primitive="part" stroke="var(--rune-heart,currentColor)" stroke-width="5.75" transform="matrix(0.47 0 0 0.43 22 14)"><use href="#rune-master-part"/></g></g></g>
+        <text x="1288" y="715" class="rune-name">解契</text>
+        <text x="1289" y="749" class="recipe">闩口 · 断楔</text></g>
+    </g><g>
+      <path d="M60 809L1540 809" fill="none" stroke="#667366" opacity=".72"/>
+      <text x="72" y="876" class="family-name">径脉为母形</text>
+      <text x="73" y="910" class="family-detail">轨迹与先后</text>
+      <path d="M304 836L304 941" fill="none" stroke="#718073" opacity=".5"/>
+      <g data-entry="trace"><g transform="translate(360 826) scale(1.65)"><g data-rune="trace" fill="none" stroke-linejoin="miter" stroke-miterlimit="3" stroke-linecap="square" transform="translate(0 6)"><g data-slot="body" data-primitive="flow" stroke="var(--rune-body,currentColor)" stroke-width="4.75" transform="matrix(0.91 0 0 0.78 1.5 1.5)"><use href="#rune-master-flow"/></g><g data-slot="heart" data-primitive="pin" stroke="var(--rune-heart,currentColor)" stroke-width="5.75" transform="matrix(0.47 0 0 0.43 22 14)"><use href="#rune-master-pin"/></g></g></g>
+        <text x="490" y="879" class="rune-name">留迹</text>
+        <text x="491" y="913" class="recipe">径脉 · 定钉</text></g><g data-entry="cleave"><g transform="translate(759 826) scale(1.65)"><g data-rune="cleave" fill="none" stroke-linejoin="miter" stroke-miterlimit="3" stroke-linecap="square" transform="translate(0 6)"><g data-slot="body" data-primitive="flow" stroke="var(--rune-body,currentColor)" stroke-width="4.75" transform="matrix(0.91 0 0 0.78 1.5 1.5)"><use href="#rune-master-flow"/></g><g data-slot="heart" data-primitive="part" stroke="var(--rune-heart,currentColor)" stroke-width="5.75" transform="matrix(0.47 0 0 0.43 22 14)"><use href="#rune-master-part"/></g></g></g>
+        <text x="889" y="879" class="rune-name">循斩</text>
+        <text x="890" y="913" class="recipe">径脉 · 断楔</text></g><g data-entry="past"><g transform="translate(1158 826) scale(1.65)"><g data-rune="past" fill="none" stroke-linejoin="miter" stroke-miterlimit="3" stroke-linecap="square" transform="translate(0 0)"><g data-slot="body" data-primitive="flow" stroke="var(--rune-body,currentColor)" stroke-width="4.75" transform="matrix(0.91 0 0 0.78 1.5 1.5)"><use href="#rune-master-flow"/></g><g data-slot="heart" data-primitive="reverse" stroke="var(--rune-heart,currentColor)" stroke-width="5.75" transform="matrix(0.47 0 0 0.43 22 14)"><use href="#rune-master-reverse"/></g><g data-slot="foot" data-primitive="tally" stroke="var(--rune-foot,currentColor)" stroke-width="6" transform="matrix(0.44 0 0 0.28 24 46.5)"><use href="#rune-master-tally"/></g></g></g>
+        <text x="1288" y="879" class="rune-name">逆取</text>
+        <text x="1289" y="913" class="recipe">径脉 · 返钩 · 量齿</text></g>
+    </g></g>
+    <path d="M60 973L1540 973" fill="none" stroke="#667366" />
+    <text x="72" y="1042" class="footer">同一枚断楔，落在闩口则散阵，落在径脉则沿迹分开。</text>
+    <text x="1538" y="1042" class="family-detail" text-anchor="end">原痕 7　·　成符 9</text>
+  </svg>
