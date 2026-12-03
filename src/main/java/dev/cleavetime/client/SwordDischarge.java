@@ -137,7 +137,9 @@ final class SwordDischarge {
                 Vec3 travel=flight.scale(1/span);
                 Vec3 cross=right.subtract(travel.scale(right.dot(travel))).normalize();
                 if(cross.lengthSqr()<.5)cross=up;
-                SwordAtmosphere.add(SwordAtmosphere.PATH,dark,rear,travel,cross.scale(-1),span,age,age,1,tail,beam.power());
+                // Gold's travelling face narrows at the actual endpoint, including a late intercept.
+                SwordAtmosphere.add(SwordAtmosphere.PATH,dark,rear,travel,cross.scale(-1),span,
+                        dark?age:length-front,age,1,tail,beam.power());
                 double fading=tail>0?smooth(span/1.6):1;
                 if(dark)torrent(mesh,rear,travel,span,tail,age,fading*(SwordAtmosphere.available()?.80:1));
                 else sunwave(mesh,rear,travel,span,tail,age,fading);

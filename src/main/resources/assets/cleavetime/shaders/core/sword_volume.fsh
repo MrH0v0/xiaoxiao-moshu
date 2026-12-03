@@ -4,7 +4,7 @@ uniform sampler2D Sampler1; // seamless, independent octave fields
 uniform mat4 ClipToWorld;
 uniform int Kind;           // held blade, travelling wake, landing, charge
 uniform vec3 Origin, Axis, Across;
-uniform vec4 Params;        // current front length/height, age in sheet ticks, flow clock, strength
+uniform vec4 Params;        // length/height, age (gold path: distance left), flow clock, strength
 uniform vec3 Style;
 in vec2 uv;
 out vec4 fragColor;
@@ -127,14 +127,25 @@ vec4 movingBevel(vec3 p,float len,float clock,float sweep,bool dark){
     return vec4(face,live*sat(.78*band+stroke+.96*slice));
 }
 // The white-hot core is continuous along the caster's aim. Terrain contact has its own mesh and clock.
-vec4 goldBeam(vec3 p,float clock,float age,float front,float closeView){
+float goldPoint(float remaining){
+    float loaded=smoothstep(2.,8.,Style.z);
+    return 1.-.93*loaded*fade(0.,1.72*Style.z,remaining);
+}
+vec4 goldBeam(vec3 p,float clock,float remaining,float front,float closeView){
     float s=p.z+Style.y, behind=front-p.z;
     if (p.z<0. || behind<0.) return vec4(0.);
     float feed=mix(1.,smoothstep(0.,3.6,p.z),smoothstep(0.,1.2,Style.y));
     float fled=smoothstep(.3,10.,s);
     float shoulder=smoothstep(0.,2.1,behind)*fade(2.1,8.,behind);
-    float radius=(.10+1.04*fled)*(.30+.70*smoothstep(0.,2.2,behind))*(.06+.94*feed);
-    vec2 xy=p.xy/vec2(radius,radius*.76);
+    float broad=smoothstep(3.,12.,Style.z);
+    float bevel=mix(.30+.70*smoothstep(0.,2.2,behind),
+                    .10+.90*sat(behind/9.4),broad);
+    float radius=(.10+1.04*fled)*bevel*(.06+.94*feed);
+    // Give the foreshortened wave a point even when its width exceeds
+    // its length. The last packet runs into the splash without a blunt cap.
+    float taper=goldPoint(remaining+behind);
+    radius*=taper;
+    vec2 xy=p.xy/vec2(radius,radius*mix(.76,.43,broad));
     float d=length(xy), a=atan(xy.y,xy.x), downstream=s-4.6*clock;
     vec3 n=flow(vec3(1.2*xy,downstream*.49),clock*.43);
     float fold=sin(2.*a+.12*downstream+2.2*n.g);
@@ -148,7 +159,8 @@ vec4 goldBeam(vec3 p,float clock,float age,float front,float closeView){
 
     // A tall, raked cutting front runs along the same axis. The tapered heel is visible from behind.
     float rake=sat(behind/6.4), lift=sin(3.14159*rake)*(.30+.70*rake)*(.45+4.65*fled);
-    float crown=p.y/max(.035,lift), width=(.14+.91*shoulder)*(1.-.73*sat(crown));
+    lift*=sqrt(taper);
+    float crown=p.y/max(.035,lift), width=taper*(.14+.91*shoulder)*(1.-.73*sat(crown));
     float bias=.16*sin(1.17*behind+.34*clock)*sat(crown);
     float across=abs(p.x-bias)/width;
     float knife=fade(.40,1.15,across)*smoothstep(-.10,.13,crown)*fade(.66,1.02,crown)
@@ -680,56 +692,52 @@ vec3 ejectLight(vec3 o,vec3 d,float nearT,float farT,float t,bool dark,float opa
     }
     return glow;
 }
-// Gold fans out in a low bank beneath the jet. Resolve its folds once per ray.
+// A folded splash flies out from ONE point of contact under the lifting jet.
+// Solve the sloping sheet per ray. Long radial tears survive at half resolution.
 vec4 goldDetonation(vec3 eye,vec3 dir,float nearT,float farT,float t,out float at){
     at=-1.;
-    if(t<=.02 || t>=3.3)return vec4(0.);
-    float rise=1.-exp(-1.86*t), drift=sat(t/6.);
-    float extent=rise*(4.4+3.7*drift);
-    float height=.44+.09*drift;
-    vec3 axes=extent*vec3(1.,1.,height);
-    vec3 oo=eye/axes, ray=dir/axes;
-    float inv=1./dot(ray,ray);
-    float mid=dot(vec3(0.,0.,.37)-oo,ray)*inv;
-    vec3 projected=oo+mid*ray;
-    if(length(projected-vec3(0.,0.,.37))>1.48)return vec4(0.);
-    vec3 curl=flow(projected*4.3-vec3(0.,0.,t*.71),t*.24);
-    oo+=(curl-.49)*.18;
-    float facing=0.;
-    for(int i=0;i<13;i++){
-        float k=float(i),seed=fract(k*.61803);
-        float a=k*2.39996+.17*sin(k+drift*2.);
-        float r=(.61+.17*sin(4.8*k))*mix(1.,.40,step(8.,k));
-        float z=i<8?.14+.14*cos(3.2*k):.61+.18*sin(2.55*k);
-        vec3 c=vec3(r*vec2(cos(a),sin(a)),z+.33*drift*(.4+seed));
-        float size=.414+.103*seed+.052*sin(t*.88+k);
-        vec3 o=oo-c;
-        float centre=-dot(o,ray)*inv;
-        vec3 nearest=o+ray*centre;
-        float chord=size*size-dot(nearest,nearest);
-        if(chord<=0.)continue;
-        float halfWidth=sqrt(chord*inv);
-        float entry=centre-halfWidth;
-        if(entry<nearT) entry=centre+halfWidth;
-        if(entry<nearT || entry>farT || (at>=0. && at<=entry))continue;
-        at=entry;
-        facing=sqrt(chord)/size;
+    if(t<=.02 || t>=4.6)return vec4(0.);
+    float advance=1.-exp(-1.04*t);
+    float slope=2.62-.87*advance+.26*t;
+    eye.z+=.12+.095*t*t;
+    float r=slope*eye.z,dr=slope*dir.z;
+    float a=dot(dir.xy,dir.xy)-dr*dr,b=dot(eye.xy,dir.xy)-dr*r,c=dot(eye.xy,eye.xy)-r*r;
+    float disc=b*b-a*c;
+    if(disc<=0.)return vec4(0.);
+    float q=-b+(b>=0.?-sqrt(disc):sqrt(disc));
+    vec4 surface=vec4(0.);
+    for(int side=0;side<2;side++){
+        if(side==0 && abs(a)<.000001)continue;
+        float z=side==0?q/a:c/q;
+        if(z<nearT || z>farT || (at>=0. && at<=z))continue;
+        vec3 p=eye+dir*z;
+        float distance=slope*p.z;
+        if(distance<=.02 || distance>10.*advance)continue;
+        vec2 spoke=p.xy/distance;
+        // The short folds shear against the broad petals as the splash travels.
+        // Circular coordinates keep the seam continuous from the opposite bank.
+        float drift=.047*distance-.13*t;
+        vec2 lane=spoke+vec2(-spoke.y,spoke.x)*drift;
+        vec3 comb=texture(Sampler1,lane*.78).rgb;
+        vec3 rake=texture(Sampler1,lane*2.13+.052*comb.rg).rgb;
+        float barb=2.55*(comb.r-.49)+1.76*(rake.g-.48);
+        float tooth=.5+.5*barb*inversesqrt(.29+barb*barb);
+        float edge=advance*(2.82+6.82*tooth);
+        float lip=distance/edge;
+        float aa=clamp(3.*z/(float(textureSize(Sampler0,0).y)*edge),.017,.20);
+        float tear=smoothstep(.82,3.96,t)*(.85+.63*comb.b);
+        float body=smoothstep(tear-.26,tear+.10,lip)*fade(1.-aa,1.+aa,lip);
+        float vein=smoothstep(.49,.73,rake.b+.14*comb.g);
+        float heat=smoothstep(.46,.85,tooth+.28*(rake.b-.5))*(.15+.85*vein);
+        float live=body*smoothstep(.02,.30,t)*fade(2.12,4.60,t);
+        if(live<.016)continue;
+        vec3 silk=mix(vec3(.61,.19,.008),vec3(1.16,.86,.03),tooth*.51+.49*vein);
+        float white=max(heat,fade(.10,.30,lip));
+        white=max(white,smoothstep(.90,.99,lip));
+        at=z;
+        surface=vec4(mix(silk,ivory*1.23,white),.95*live);
     }
-    if(at<0.)return vec4(0.);
-    vec3 p=oo+ray*at;
-    vec3 billow=flow(p*5.6+curl*2.-vec3(0.,0.,t*1.6),t*.44);
-    vec3 grain=flow(p*16.+billow*2.7-vec3(0.,0.,t*2.3),t*.57);
-    float folds=.75*(billow.r-.49)+.32*(grain.b-.48);
-    float last=t-1.22*length(p.xy)+.95*folds;
-    float heat=.86*sq(facing)+folds+.78*fade(.16,1.53,t)-.75*smoothstep(.98,4.08,last);
-    vec3 fire=mix(vec3(.86,.49,.026),gold,smoothstep(.04,.24,heat));
-    fire=mix(fire,vec3(1.24,.98,.14),smoothstep(.25,.46,heat));
-    fire=mix(fire,vec3(1.24,1.16,.96),smoothstep(.48,.66,heat));
-    float live=smoothstep(.02,.40,t)*fade(1.85,3.72,last)*fade(5.7,6.6,t);
-    // Once the gold jet lifts, leave only the hot edges. A cold, opaque
-    // cloud at the old waterline would float above the excavated floor.
-    live*=fade(1.,3.3,t)*smoothstep(.04,.34,heat);
-    return vec4(fire,live*.91*smoothstep(0.,.23,facing));
+    return surface;
 }
 // Insert the visible molten surface in depth order between the volume strata.
 // Its projected thickness determines the colour of the rim. The violet shell can still occlude it.
@@ -855,7 +863,7 @@ void main(){
     else if(Kind==2){
         float radius=dark?min(39.,6.+2.08*t):min(25.,4.5+1.7*t);
         float top=dark?max(9.+1.9*t,22.*(t-10.)+12.):max(2.4,14.7*t+1.);
-        if(t<6.6)radius=max(radius,dark?10.*Params.z:6.+1.05*t);
+        if(t<6.6)radius=max(radius,dark?10.*Params.z:10.*(1.-exp(-1.04*t)));
         lo=vec3(-radius,-radius,-2.4-Style.y);hi=vec3(radius,radius,min(dark?116.:108.,top));
     }
     else {lo=vec3(-42.,-42.,-1.6);hi=vec3(42.,42.,6.);}
@@ -982,7 +990,7 @@ void main(){
             } else if(Kind==1){
                 feed=mix(1.,smoothstep(0.,3.6,s),smoothstep(0.,1.2,Style.y));
                 radius=(.055+.32*smoothstep(.2,13.,s+Style.y))*(.46+.54*smoothstep(0.,.86,len-s))*(.06+.94*feed);
-                radius*=1.-.68*axial;
+                radius*=(1.-.68*axial)*goldPoint(t+len-s);
             } else {
                 radius=sweep<-.5 ? .037 : mix(.052+.041*s,.06+.26*bladeWidth(s,1.,false),sweep);
                 radius*=1.-.72*sat(sweep)*smoothstep(.85,1.012,s/len);
