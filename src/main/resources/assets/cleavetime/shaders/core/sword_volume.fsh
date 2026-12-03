@@ -649,6 +649,60 @@ vec3 ejectLight(vec3 o,vec3 d,float nearT,float farT,float t,bool dark,float opa
     }
     return glow;
 }
+// A low bank of rolling fire meets the incoming stroke. Gold fans out
+// underneath the jet. Morgan piles up, then chars from the foot as the
+// pressure field overtakes it. Resolve the folds once per ray, not per step.
+vec4 detonation(vec3 eye,vec3 dir,float nearT,float farT,float t,bool dark,out float at){
+    at=-1.;
+    if(t<=.02 || t>=(dark?6.6:3.3))return vec4(0.);
+    float rise=1.-exp(-1.86*t), drift=sat(t/6.);
+    float extent=rise*(dark?7.*Params.z:4.4+3.7*drift);
+    float height=dark?.86+.48*drift:.44+.09*drift;
+    vec3 axes=extent*vec3(1.,1.,height);
+    vec3 oo=eye/axes, ray=dir/axes;
+    float inv=1./dot(ray,ray);
+    float mid=dot(vec3(0.,0.,.37)-oo,ray)*inv;
+    vec3 projected=oo+mid*ray;
+    if(length(projected-vec3(0.,0.,.37))>1.48)return vec4(0.);
+    vec3 curl=flow(projected*4.3-vec3(0.,0.,t*.71),t*.24);
+    oo+=(curl-.49)*.18;
+    float facing=0.;
+    for(int i=0;i<13;i++){
+        float k=float(i),seed=fract(k*.61803);
+        float a=k*2.39996+.17*sin(k+drift*2.);
+        float r=(.61+.17*sin(4.8*k))*mix(1.,.40,step(8.,k));
+        float z=i<8?.14+.14*cos(3.2*k):.61+.18*sin(2.55*k);
+        vec3 c=vec3(r*vec2(cos(a),sin(a)),z+.33*drift*(.4+seed));
+        float size=.414+.103*seed+.052*sin(t*.88+k);
+        vec3 o=oo-c;
+        float centre=-dot(o,ray)*inv;
+        vec3 nearest=o+ray*centre;
+        float chord=size*size-dot(nearest,nearest);
+        if(chord<=0.)continue;
+        float halfWidth=sqrt(chord*inv);
+        float entry=centre-halfWidth;
+        if(entry<nearT) entry=centre+halfWidth;
+        if(entry<nearT || entry>farT || (at>=0. && at<=entry))continue;
+        at=entry;
+        facing=sqrt(chord)/size;
+    }
+    if(at<0.)return vec4(0.);
+    vec3 p=oo+ray*at;
+    vec3 billow=flow(p*5.6+curl*2.-vec3(0.,0.,t*1.6),t*.44);
+    vec3 grain=flow(p*16.+billow*2.7-vec3(0.,0.,t*2.3),t*.57);
+    float folds=.75*(billow.r-.49)+.32*(grain.b-.48);
+    float last=t-(dark?1.47*p.z:1.22*length(p.xy))+.95*folds;
+    float heat=.86*sq(facing)+folds+.78*fade(.16,1.53,t)-.75*smoothstep(.98,4.08,last);
+    vec3 ash=dark?vec3(.09,.014,.082):vec3(.86,.49,.026);
+    vec3 fire=mix(ash,dark?vec3(1.,.34,.03):gold,smoothstep(.04,.24,heat));
+    fire=mix(fire,vec3(1.24,.98,.14),smoothstep(.25,.46,heat));
+    fire=mix(fire,vec3(1.24,1.16,.96),smoothstep(.48,.66,heat));
+    float live=smoothstep(.02,.40,t)*fade(1.85,3.72,last)*fade(5.7,6.6,t);
+    // Once the gold jet lifts, leave only the hot edges. A cold, opaque
+    // cloud at the old waterline would float above the excavated floor.
+    if(!dark)live*=fade(1.,3.3,t)*smoothstep(.04,.34,heat);
+    return vec4(fire,live*(dark?.985:.91)*smoothstep(0.,.23,facing));
+}
 // Insert the visible molten surface in depth order between the volume strata.
 // Its projected thickness determines the colour of the rim. The violet shell can still occlude it.
 vec4 moltenFace(vec3 eye,vec3 direction,float nearT,float farT,float t,out float at) {
@@ -772,7 +826,8 @@ void main(){
     else if(Kind==1){lo=vec3(-5.,-3.4,-.45);hi=vec3(5.,6.2,len+.65);}
     else if(Kind==2){
         float radius=dark?min(39.,6.+2.08*t):min(25.,4.5+1.7*t);
-        float top=dark?max(5.+1.9*t,22.*(t-10.)+12.):max(2.4,14.7*t+1.);
+        float top=dark?max(9.+1.9*t,22.*(t-10.)+12.):max(2.4,14.7*t+1.);
+        if(t<6.6)radius=max(radius,dark?10.*Params.z:6.+1.05*t);
         lo=vec3(-radius,-radius,-2.4-Style.y);hi=vec3(radius,radius,min(dark?116.:108.,top));
     }
     else {lo=vec3(-42.,-42.,-1.6);hi=vec3(42.,42.,6.);}
@@ -819,6 +874,16 @@ void main(){
             }
         }
         else plumeCrests(o,d,nearT,farT,t,firstDepth,firstSurface,secondDepth,secondSurface);
+        float thirdDepth;
+        vec4 thirdSurface=detonation(o,d,nearT,farT,t,dark,thirdDepth);
+        if(thirdDepth>=0. && (secondDepth<0. || thirdDepth<secondDepth)){
+            vec4 fire=thirdSurface;float at=thirdDepth;
+            thirdSurface=secondSurface;thirdDepth=secondDepth;
+            if(firstDepth<0. || at<firstDepth){
+                secondDepth=firstDepth;secondSurface=firstSurface;
+                firstDepth=at;firstSurface=fire;
+            }else{secondDepth=at;secondSurface=fire;}
+        }
         // Terrain clips the last sample, but must not shift the entire integration
         // grid. Otherwise every step in a crater cuts a band into the visible jet.
         float centre=clamp(-dot(o.xy,d.xy)/max(.0001,dot(d.xy,d.xy)),nearT,hit.y);
@@ -836,6 +901,10 @@ void main(){
             if(secondDepth>=0. && (depthT>=secondDepth || last)){
                 float coverage=(1.-alpha)*secondSurface.a*power;
                 color+=secondSurface.rgb*coverage;alpha+=coverage;secondDepth=-1.;
+            }
+            if(thirdDepth>=0. && (depthT>=thirdDepth || last)){
+                float coverage=(1.-alpha)*thirdSurface.a*power;
+                color+=thirdSurface.rgb*coverage;alpha+=coverage;thirdDepth=-1.;
             }
             vec3 p=o+d*depthT;
             vec4 sampleFx=dark?blackLanding(p,d,t):goldenLanding(p,t);
@@ -919,6 +988,10 @@ void main(){
         if(Kind==2){
             float grown=(1.-exp(-t*1.5))*fade(27.,52.,t);
             glow=grown*exp(-length(vec3(s.xy,max(0.,max(s.z,-s.z-Style.y))*.60))/(8.+.26*t));
+            if(t<3.8){
+                float flash=smoothstep(.02,.62,t)*fade(.72,3.8,t);
+                color+=(1.-alpha)*vec3(1.,.62,.094)*power*flash*exp(-length(s)/(7.*Params.z));
+            }
             // The footprint lights real depth, including the exposed stair-step faces of the pit.
             float width=dark?5.2:3.5;
             float contact=exp(-.68*sq(r/width)-.72*max(0.,abs(s.z+Style.y)-.45));
@@ -950,7 +1023,7 @@ void main(){
     }
     // Dust lifted off a large ground impact. Sample three moving layers over the
     // expanding front, depth-tested against the scene, never a flat ring facing the eye.
-    if (Kind==2 && Style.z>2.2 && t>(dark?12.10:0.) && o.z>1. && d.z<-.06) {
+    if (Kind==2 && t>(dark?12.10:0.) && o.z>1. && d.z<-.06 && (Style.z>2.2 || t<(dark?18.1:6.))) {
         float age=t-(dark?12.10:0.);
         float radius=(dark?18.:12.)*Style.z;
         float duration=max(4.,(dark?32.:14.5)*pow(Style.z/3.873,4.));
@@ -966,11 +1039,23 @@ void main(){
             float wake=smoothstep(-1.,2.,lag)*fade(5.,15.,lag)*fade(.95,1.04,r);
             float density=smoothstep(2.2,3.,Style.z)*smoothstep(1.,7.,o.z)
                 *fade(45.,52.,t)*smoothstep(0.,1.2,age)*wake;
+            // The first gust outruns the descending floor and rolls over
+            // the terraces even on a smaller strike. Its wake cools quickly.
+            float fresh=age-duration*.32*r*r-.22*layer;
+            float gust=smoothstep(-.32,.48,fresh+.96*(f.g-.49))*fade(.46,3.2,fresh);
+            gust*=smoothstep(1.,4.,o.z)*fade(.76,1.04,r)*smoothstep(.03,.48,age)*fade(3.5,6.,age);
+            density=max(density,(dark?.48:.64)*gust);
             float mist=density*sat(.76+1.35*(f.g-.47)-.19*layer);
             vec3 hot=dark?vec3(1.,.07,.19):vec3(1.,.65,.11);
             vec3 ash=dark?vec3(.13,.045,.11):vec3(.27,.16,.10);
             float temp=fade(2.,10.,lag)*(.48+f.b);
             vec3 dust=ash*(.55+f.r)+hot*temp+vec3(.95,.80,.60)*max(0.,temp-1.);
+            if(gust>.001){
+                // Stretch the brightest seams in the direction of expansion.
+                vec2 lane=p.xy/max(.5,length(p.xy))*(1.1+.26*r-.029*age);
+                float slash=texture(Sampler1,lane+.037*f.rg).r;
+                dust+=gust*smoothstep(.47,.71,slash)*(dark?pink:ivory)*.94;
+            }
             color+=(1.-alpha)*mist*dust;
             alpha+=(1.-alpha)*mist;
         }
