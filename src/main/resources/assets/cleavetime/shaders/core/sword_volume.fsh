@@ -127,7 +127,7 @@ vec4 movingBevel(vec3 p,float len,float clock,float sweep,bool dark){
     return vec4(face,live*sat(.78*band+stroke+.96*slice));
 }
 // The white-hot core is continuous along the caster's aim. Terrain contact has its own mesh and clock.
-vec4 goldBeam(vec3 p,float clock,float age,float front){
+vec4 goldBeam(vec3 p,float clock,float age,float front,float closeView){
     float s=p.z+Style.y, behind=front-p.z;
     if (p.z<0. || behind<0.) return vec4(0.);
     float feed=mix(1.,smoothstep(0.,3.6,p.z),smoothstep(0.,1.2,Style.y));
@@ -157,12 +157,24 @@ vec4 goldBeam(vec3 p,float clock,float age,float front){
     float bladeLight=knife*(.85+.85*incision);
     float mass=slab*(.70+.88*line)+1.32*spine;
     vec3 hot=mix(gold,ivory,sat(.40+.57*incision+.60*fade(.08,.61,across)));
+    // When looking into an overcharged stroke, separate the upright white
+    // cutter from its wide translucent mantle. Broadside keeps the full slab.
+    if(closeView>.001){
+        float keel=abs(xy.x+.075*(n.g-.5))/(.11+.10*sat(xy.y+.45));
+        float edgeLight=exp(-sq(keel));
+        float rakeLine=sin(30.*a+1.8*fold+4.*n.b+.17*downstream);
+        float glint=smoothstep(.87,.99,rakeLine)*smoothstep(.16,.63,d)*smoothstep(.33,.62,n.r);
+        mass*=mix(1.,.045+.05*line+.14*glint+1.45*edgeLight,closeView);
+        bladeLight*=mix(1.,.24+1.08*fade(.08,.36,across),closeView);
+        vec3 mantle=mix(vec3(.90,.235,.022),gold,sat(.33*line+.45*n.b+1.15*glint));
+        col=mix(col,mix(mantle,ivory,sat(1.6*edgeLight)),closeView);
+    }
     return vec4((col*mass+hot*bladeLight)/max(.0001,mass+bladeLight),
                 (mass+bladeLight)*feed*smoothstep(0.,.25,behind));
 }
 // Two pale cutting edges ride a dense, ink-dark stream. The ground wake is sampled on the actual terrain.
 vec4 path(vec3 p,float t,float len,bool dark,float axial){
-    if(!dark)return goldBeam(p,Params.z,t,len);
+    if(!dark)return goldBeam(p,Params.z,t,len,axial);
     float s=p.z+Style.y,left=len-p.z;
     if(p.z<0. || left<0.)return vec4(0.);
     float rear=mix(1.,smoothstep(0.,3.6,p.z),smoothstep(0.,1.2,Style.y));
@@ -741,6 +753,14 @@ void main(){
     vec3 o=basis(-Origin), d=basis(dir);
     float rayScale=length(d);
     d/=rayScale;
+    float axial=0.;
+    if(Kind==1){
+        // Use one sightline for the entire gold wave. Per-pixel alignment
+        // switches the mantle back to white in a circle at a wide FOV.
+        vec3 mid=Origin+Axis*(.5*len);
+        axial=dark?smoothstep(.82,.98,dot(dir,Axis)):
+             smoothstep(.80,.985,dot(mid,Axis)/max(.01,length(mid)))*smoothstep(3.,9.,Style.z);
+    }
     vec3 lo,hi;
     bool cut=Kind==4;
     float sweep=cut?1.:Style.y;
@@ -769,7 +789,7 @@ void main(){
         for(int i=0;i<24;i++){
             float next=mix(nearT,farT,float(i+1)/24.);
             vec3 p=o+d*mix(cursor,next,offset);
-            vec4 fx=Kind==3?gather(p,clock,t,dark):path(p,t,len,dark,smoothstep(.82,.98,dot(dir,Axis)));
+            vec4 fx=Kind==3?gather(p,clock,t,dark):path(p,t,len,dark,axial);
             integrate(fx,next-cursor,power,color,alpha);
             if(alpha>.986)break;
             cursor=next;
@@ -864,6 +884,7 @@ void main(){
             } else if(Kind==1){
                 feed=mix(1.,smoothstep(0.,3.6,s),smoothstep(0.,1.2,Style.y));
                 radius=(.055+.32*smoothstep(.2,13.,s+Style.y))*(.46+.54*smoothstep(0.,.86,len-s))*(.06+.94*feed);
+                radius*=1.-.68*axial;
             } else {
                 radius=sweep<-.5 ? .037 : mix(.052+.041*s,.06+.26*bladeWidth(s,1.,false),sweep);
                 radius*=1.-.72*sat(sweep)*smoothstep(.85,1.012,s/len);
