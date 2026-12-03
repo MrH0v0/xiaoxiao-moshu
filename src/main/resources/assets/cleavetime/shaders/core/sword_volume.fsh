@@ -88,6 +88,44 @@ vec4 blade(vec3 p,float t,float len,bool dark,float sweep){
     }
     return vec4(col,density/(.72+width*.36));
 }
+// Resolve the fast, narrow edges on the blade once per ray. Spacing the strokes
+// in sqrt(length) keeps them short near the guard and long towards the sky.
+// The laid-down cut carries the same current until its travelling front passes.
+vec4 movingBevel(vec3 p,float len,float clock,float sweep,bool dark){
+    float s=p.z,u=sat(s/len);
+    float w=bladeWidth(s,sweep,dark)
+           *mix(1.-.82*smoothstep(.71,1.,u),1.-.71*smoothstep(.84,1.012,u),sweep);
+    float live=smoothstep(.20,1.8,s)*fade(.90,1.,u);
+    if(Kind==4){
+        w*=1.-.61*smoothstep(.08,1.65,Params.y)*smoothstep(.1,9.,s-Style.y);
+        live*=cutFeed(s,Style.y,Params.y);
+    }
+    float r=length(p.xy)/w;
+    if(r>1.32 || live<.002)return vec4(0.);
+    float a=atan(p.y,p.x+.00001);
+    // Complete turns on the wrapped flow clock avoid a jump during a long hold.
+    float flowPhase=6.2831853*fract(clock/32.);
+    float z=sqrt(max(0.,s))*(1.54+.36*sweep);
+    float shear=sin(a+z-flowPhase)+.28*cos(2.*a-1.78*z+2.*flowPhase);
+    float skim=sin(3.*a+2.73*z-3.*flowPhase);
+    float tip=smoothstep(.11,.86,.60*shear+.56*skim);
+    float rim=.72+.19*shear+.074*skim;
+    float slice=fade(.018,.028+.104*tip,abs(r-rim))*tip;
+    float stroke=fade(.03,.12,abs(r-.53+.21*shear))*(.78+.22*skim);
+    if(dark){
+        float fork=abs(r-.24-.028*shear);
+        float white=fade(.058,.108+.023*skim,fork);
+        vec3 face=mix(vec3(.94,.009,.088),vec3(1.21,1.17,1.19),white);
+        float band=fade(.31,.50,r);
+        float ink=fade(.020,.13+.11*tip,abs(r-rim))*(.69+.31*tip);
+        vec3 wake=mix(vec3(.026,.005,.046),vec3(.47,.046,.69),stroke);
+        return vec4(mix(wake,face,band),live*sat(band+ink+.55*stroke));
+    }
+    float band=fade(.38,.74+.11*shear,r);
+    vec3 pigment=mix(vec3(1.,.44,.017),vec3(1.16,.97,.057),band);
+    vec3 face=mix(pigment,vec3(1.19,1.15,.91),sat(slice+.94*stroke));
+    return vec4(face,live*sat(.78*band+stroke+.96*slice));
+}
 // The white-hot core is continuous along the caster's aim. Terrain contact has its own mesh and clock.
 vec4 goldBeam(vec3 p,float clock,float age,float front){
     float s=p.z+Style.y, behind=front-p.z;
@@ -739,6 +777,17 @@ void main(){
             vec4 arcs=jetLeaders(o,d,nearT,farT,t);
             float cover=arcs.a*power;
             color=mix(color,arcs.rgb,cover);
+            alpha+=(1.-alpha)*cover;
+        }
+    }
+    if((Kind==0 || cut) && !spent && sweep>=0. && farT>nearT){
+        float along=closestToAxis(o,d,nearT,farT,len);
+        if(along>=0.){
+            vec4 face=movingBevel(o+along*d,len,clock,sweep,dark);
+            // Close to an axial view, the far end projects back over the guard.
+            // Let the volume carry that part rather than closing the two edges into a loop.
+            float cover=face.a*power*smoothstep(.025,.23,length(d.xy));
+            color=mix(color,face.rgb,cover);
             alpha+=(1.-alpha)*cover;
         }
     }
