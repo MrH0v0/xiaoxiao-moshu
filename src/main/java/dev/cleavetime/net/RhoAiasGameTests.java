@@ -62,7 +62,7 @@ public final class RhoAiasGameTests {
                 var first=s.arrow(6,.65,-7,.8);
                 test.assertTrue(first.isRemoved() && pig.getHealth()==pig.getMaxHealth()
                         && SpellNet.ward(s.caster).mask()==127,"One ordinary arrow should stop outside the undamaged ally; its petal stays up");
-                s.arrow(6,.65,-7,1);
+                s.arrow(6,.65,-7,2);
                 test.assertTrue(SpellNet.ward(s.caster).mask()==63,"Two arrows should wear through the outermost membrane");
                 var flank=s.arrow(6,5.2,-7,1);
                 test.assertTrue(!flank.isRemoved() && flank.getX()<s.eye.x,"Shield extended beyond its side edge");
@@ -74,7 +74,7 @@ public final class RhoAiasGameTests {
     }
 
     @GameTest(template="arena",batch="cleavetime_aias")
-    public static void aiasSpearPeelsSixAndLastLayerLetsRemainderThrough(GameTestHelper test) {
+    public static void aiasAbsorbsOverflowAndAccumulatesDamage(GameTestHelper test) {
         var s=Setup.open(test,64);
         test.runAfterDelay(WardGeometry.FULLY_OPEN+1,()->{
             try {
@@ -82,17 +82,26 @@ public final class RhoAiasGameTests {
                 spear.pickup=AbstractArrow.Pickup.ALLOWED; spear.setDeltaMovement(-19.75,0,0); spear.tick();
                 var f=SpellNet.ward(s.caster);
                 test.assertTrue(!spear.isRemoved() && ((WardTridentAccessor)spear).cleavetime$spent()
-                        && spear.getDeltaMovement().x>0 && f.mask()==1, "A recoverable heavy trident must stop on the seventh layer");
-                test.assertTrue(f.breaks().get(6)<f.breaks().get(5) && f.breaks().get(1)>f.breaks().get(2),
-                        "Six ruptures lost their outer-to-inner animation order");
+                        && spear.getDeltaMovement().x>0 && f.mask()==127, "A trident should rebound and spend eight points");
+                int[] remaining={12,30,40,50,60,70,100};
+                for(int n=0;n<remaining.length;n++) {
+                    int before=127>>n;
+                    var small=s.arrow(6,.8,-8,(remaining[n]-1)/8.0);
+                    test.assertTrue(small.isRemoved() && SpellNet.ward(s.caster).mask()==before,
+                            "Layer broke before exhausting its own health: "+n);
+                    var last=s.arrow(6,.8,-8,n%2==0 ? 125 : .125);
+                    f=SpellNet.ward(s.caster);
+                    test.assertTrue(last.isRemoved() && f.mask()==(before>>1),
+                            "Exact or excess damage must spend only one layer: "+n);
+                }
                 var buf=new FriendlyByteBuf(Unpooled.buffer());
                 try {
                     WardFrame.CODEC.encode(buf,f);
                     test.assertTrue(f.equals(WardFrame.CODEC.decode(buf)) && !buf.isReadable(),"Observer does not receive the same visual state");
                 } finally { buf.release(); }
                 var over=s.arrow(5,-.8,-10,1);
-                test.assertTrue(!over.isRemoved() && Math.abs(over.getBaseDamage()-.5)<.001 && SpellNet.ward(s.caster).mask()==0,
-                        "An exhausted ward must leave only the excess power in a penetrating arrow");
+                test.assertTrue(!over.isRemoved() && over.getBaseDamage()==1 && SpellNet.ward(s.caster).mask()==0,
+                        "The next shot after exhaustion must pass at full damage");
                 SpellNet.handle(s.caster,Action.WARD_PRESS);
                 test.assertTrue(SpellNet.ward(s.caster).mask()==0,"Repeated press within the same hold rebuilt a depleted ward");
                 test.succeed();
@@ -144,11 +153,12 @@ public final class RhoAiasGameTests {
                 var gap=s.add(EntityType.ARROW.create(test.getLevel()),cleft);
                 gap.setDeltaMovement(-8,0,0);gap.tick();
                 test.assertTrue(!gap.isRemoved() && gap.getX()<axis.x,"A shot through the visible petal cleft was blocked");
-                var spear=s.add(EntityType.TRIDENT.create(test.getLevel()),tip);
-                spear.setDeltaMovement(-19.75,0,0);spear.tick();
-                var f=SpellNet.ward(s.caster);
-                test.assertTrue(f.mask()==1 && f.hitLayer()==0 && ((WardTridentAccessor)spear).cleavetime$spent(),
-                        "The same near-rim path did not meet all seven full-width sheets");
+                for(int layer=6;layer>=0;layer--) {
+                    var shot=s.add(EntityType.ARROW.create(test.getLevel()),tip);
+                    shot.setBaseDamage(20);shot.setDeltaMovement(-8,0,0);shot.tick();
+                    test.assertTrue(shot.isRemoved() && SpellNet.ward(s.caster).hitLayer()==layer,
+                            "Near-rim shot missed layer "+layer);
+                }
                 test.succeed();
             } finally { s.close(); }
         });
