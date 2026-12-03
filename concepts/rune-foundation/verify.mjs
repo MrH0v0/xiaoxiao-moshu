@@ -105,7 +105,17 @@ function verify({foundation, strokes, spells}) {
     assert(s.evidence.length,s.id+' evidence');
     for (const e of s.evidence) {
       assert(resolve(root,e.file).startsWith(resolve(root)+sep) && nonempty(e.anchor) && nonempty(e.note),s.id+' evidence');
-      assert(read(e.file).includes(e.anchor),e.file+' missing '+e.anchor);
+      const source = read(e.file);
+      // The sealed cleave evidence predates the two mode flags in finishCut.
+      // Keep the edition immutable and check the full current call, including flag order.
+      if (s.id === 'cleave' && e.id === 'cast' && e.kind === 'implementation'
+          && e.file === 'src/main/java/dev/cleavetime/net/SpellNet.java'
+          && e.anchor === 'Cleave.castPath(player.serverLevel(), stroke.eye, stroke.rays, player)') {
+        const call = 'Component result = Cleave.castPath(player.serverLevel(), stroke.eye, stroke.rays, player, unbound, sky);';
+        assert(source.split('\n').some(line => line.trim() === call),e.file+' missing '+call);
+      } else {
+        assert(source.includes(e.anchor),e.file+' missing '+e.anchor);
+      }
     }
     for (const ref of Object.values(s.outcomes)) assert(!ref.startsWith('$') && ports.has(ref),s.id+' outcome '+ref);
     if (['rewind','cleave'].includes(s.id)) {
