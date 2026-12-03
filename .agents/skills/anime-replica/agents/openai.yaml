@@ -1,0 +1,4 @@
+interface:
+  display_name: "动漫道具与法术复刻"
+  short_description: "从模糊描述和原片逐帧提取复刻点，用双圣剑范例校验游戏表现"
+  default_prompt: "用 $anime-replica 把我的描述和参考转成可验证的复刻点，再按我指定的范围制作或审查。"
