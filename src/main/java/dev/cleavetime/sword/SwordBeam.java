@@ -73,6 +73,12 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
 
     private record Stop(Vec3 point, @Nullable Direction face) {}
 
+    // Leave room for the two-handed stroke. Aimed dives still detonate at point blank.
+    static final double LAUNCH_CLEARANCE = 2.6;
+    boolean levelStroke() {
+        return Math.abs(end.y-origin.y) <= .26*origin.distanceTo(end);
+    }
+
     public double power() { return form.power(held); }
     public double heightScale() { return Math.sqrt(power()); }
     public double blastRadius() { return form.blastRadius * power(); }
@@ -263,7 +269,7 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
         }
     }
 
-    /** An outer, non-stopping fringe. Clip to the front that actually travelled this tick. */
+    /** The widened beam can hit at full power without pulling the endpoint off aim. */
     private void sweep(ServerPlayer caster,double from,double to,Set<Integer> grazed,Set<Integer> direct,Cover cover) {
         if(to<=from)return;
         var level=caster.serverLevel();
@@ -271,18 +277,25 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
         Vec3 axis=end.subtract(origin).normalize(), a=origin.add(axis.scale(from)), b=origin.add(axis.scale(to));
         double width=form.pathWidth(held);
         double core=form.radius*power();
-        for(var e:level.getEntitiesOfClass(LivingEntity.class,new AABB(a,b).inflate(width),
+        double envelope=width*(.58+.42*Math.min(1,to/12));
+        for(var e:level.getEntitiesOfClass(LivingEntity.class,sliceBounds(a,b,axis,envelope),
                 v->enemy(caster,v) && !direct.contains(v.getId()) && !grazed.contains(v.getId()))) {
             Vec3 edge=contact(a,axis,to-from,width,e.getBoundingBox());
             if(edge==null)continue;
             double d=edge.subtract(origin).dot(axis);
             Vec3 point=origin.add(axis.scale(d));
             double bank=width*(.58+.42*Math.min(1,d/12));
-            double fringe=Math.clamp((edge.distanceTo(point)-core)/Math.max(.01,bank-core),0.,1.);
+            double offset=edge.distanceTo(point);
+            double fringe=Math.clamp((offset-core)/Math.max(.01,bank-core),0.,1.);
             if(fringe>=1 || clip(view,CollisionContext.of(caster),point,edge,cover).point.distanceToSqr(edge)>1e-8
                     || clip(view,CollisionContext.of(caster),origin,edge,cover).point.distanceToSqr(edge)>1e-8)continue;
-            grazed.add(e.getId());
-            e.hurt(level.damageSources().indirectMagic(caster,caster),(float)(damage()*(.08+.42*(1-fringe)*(1-fringe))));
+            if(offset<=core) {
+                direct.add(e.getId());
+                e.hurt(level.damageSources().indirectMagic(caster,caster),damage());
+            } else {
+                grazed.add(e.getId());
+                e.hurt(level.damageSources().indirectMagic(caster,caster),(float)(damage()*(.08+.42*(1-fringe)*(1-fringe))));
+            }
         }
     }
 
@@ -369,10 +382,13 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
         var context = CollisionContext.of(caster);
         Vec3 direction = end.subtract(origin).normalize();
         double limit = origin.distanceTo(stop);
+        // Shared by preview and each moving slice. Only the original, aimed
+        // core stops a cast. Block collisions deliberately have no dead zone.
+        if (levelStroke()) previous = Math.max(previous, LAUNCH_CLEARANCE);
         if (limit <= previous + 1e-6) return null;
         Vec3 start = origin.add(direction.scale(previous));
-        double radius = form.radius * power();
-        var search = new AABB(start,stop).inflate(radius);
+        double radius = form.radius;
+        var search = sliceBounds(start,stop,direction,radius);
         Target closest = null;
         for (var entity : level.getEntitiesOfClass(LivingEntity.class, search,
                 e -> enemy(caster,e))) {
@@ -424,6 +440,13 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
             if (hit == null || from.distanceToSqr(hit.getLocation()) > from.distanceToSqr(to) + 1e-8) return null;
             return new Stop(hit.getLocation(), hit.getDirection());
         }, blocks -> new Stop(to, null));
+    }
+
+    // Bound the flat-ended cylinder by projecting its cross section onto each
+    // world axis. A cardinal shot need only query mobs in the advancing slab.
+    private static AABB sliceBounds(Vec3 start,Vec3 end,Vec3 axis,double r) {
+        return new AABB(start,end).inflate(r*Math.hypot(axis.y,axis.z)+1e-6,
+                r*Math.hypot(axis.x,axis.z)+1e-6, r*Math.hypot(axis.x,axis.y)+1e-6);
     }
 
     /** Intersect the real hitbox with the beam's circular section and flat end planes. */

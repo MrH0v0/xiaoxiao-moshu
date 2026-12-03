@@ -431,6 +431,56 @@ public final class SwordGameTests {
     }
 
     @GameTest(template="arena", batch="cleavetime_swords")
+    public static void fullHorizontalStrokeIgnoresFlankAndClearsTheHilt(GameTestHelper test) {
+        for(var form:SwordForm.values()) try(var a=new Arena(test,180)) {
+            var overlap=a.pig(.8,0);
+            var flank=a.pig(.9,8);
+            var downstream=a.pig(12,8);
+            var centre=a.pig(22,0);
+            // A second, off-axis hit after the first travelling slice is still a full hit.
+            for(var e:List.of(flank,downstream)) {
+                e.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+                e.setHealth(1000);
+            }
+            var ray=SwordBeam.prepare(a.player,form,form.fullChargeTicks());
+            var shot=new SwordBeam.Flight(ray);
+            double stop=centre.getBoundingBox().minX-a.feet.x;
+            test.assertTrue(Math.abs(shot.predict(a.player,0).end().x-a.feet.x-stop)<.01,
+                    "Full power pulled the endpoint off aim");
+            for(int i=0;i<form.impactTick+1;i++)shot.advance(a.player);
+            test.assertTrue(shot.travelling() && !overlap.isAlive() && !flank.isAlive()
+                    && downstream.isAlive() && centre.isAlive(), "Premature landing or lost launch damage");
+            for(int i=1;i<Math.ceil(stop/form.blocksPerTick);i++) {
+                test.assertTrue(shot.travelling() && centre.isAlive(),"Wide stroke ended before the aimed mob");
+                shot.advance(a.player);
+            }
+            test.assertTrue(!shot.travelling() && !downstream.isAlive() && !centre.isAlive(),
+                    "Wide damage or direct endpoint missed");
+        }
+        test.succeed();
+    }
+
+    @GameTest(template="arena", batch="cleavetime_swords")
+    public static void launchClearanceStillRespectsWallsAndAimedDives(GameTestHelper test) {
+        for(var form:SwordForm.values()) try(var a=new Arena(test,184)) {
+            var wall=BlockPos.containing(a.player.getEyePosition()).east(1);
+            var level=a.player.serverLevel();
+            level.setBlockAndUpdate(wall,Blocks.STONE.defaultBlockState());
+            try {
+                var shot=new SwordBeam.Flight(SwordBeam.prepare(a.player,form,form.fullChargeTicks()));
+                test.assertTrue(shot.predict(a.player,0).hitFace()==Direction.WEST,
+                        "Launch clearance pierced a close wall");
+            } finally { level.removeBlock(wall,false); }
+            a.player.setXRot(90);
+            var target=a.pig(0,-1.74,0);
+            var shot=new SwordBeam.Flight(SwordBeam.prepare(a.player,form,form.fullChargeTicks()));
+            test.assertTrue(Math.abs(shot.predict(a.player,0).end().y-target.getBoundingBox().maxY)<.01,
+                    "Deliberate downward strike passed through a nearby enemy");
+        }
+        test.succeed();
+    }
+
+    @GameTest(template="arena", batch="cleavetime_swords")
     public static void sustainedChargeAmplifiesAndCapsCommittedPower(GameTestHelper test) {
         for (var form : SwordForm.values()) {
             boolean dark = form == SwordForm.MORGAN;
