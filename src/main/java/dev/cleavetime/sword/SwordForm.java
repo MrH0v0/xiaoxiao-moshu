@@ -19,9 +19,9 @@ public enum SwordForm {
     public final int blastRadius;
     public final int blastDepth;
 
-    /** The quarter-speed introduction ends before the independent charge clock starts. */
+    /** Only the materialization runs at quarter speed. Grip and charge use ordinary game ticks. */
     public int projectionTicks() { return this == MORGAN ? 44 : 32; }
-    public int gripTicks() { return this == MORGAN ? 40 : 28; }
+    public int gripTicks() { return this == MORGAN ? 10 : 7; }
     public int introTicks() { return projectionTicks() + gripTicks(); }
 
     public int fullChargeTicks() { return chargeTicks + OVERCHARGE_TICKS; }

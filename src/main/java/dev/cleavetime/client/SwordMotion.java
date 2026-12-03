@@ -57,6 +57,51 @@ final class SwordMotion {
             {38, -27, 0, 0.949, -0.04, -3.3, -4.2, 0.2366, 1.018, 0.23, 0.0}
     });
 
+    // Grip is the lead-in to the lift, measured back from the first charge tick.
+    // Continue the lift curve backwards through the blend. At contact both its
+    // position and velocity match the charge, regardless of projection length.
+    record Grip(int duration, double contactKey, double raisedKey, double arcHeight) {
+        double progress(double held) { return Math.clamp(1+held/duration,0,1); }
+        double travel(double held) { return ease(progress(held)); }
+        double support(double held) { return ease(progress(held)/.92); }
+        double arc(double held) {
+            double p=progress(held), bow=4*p*(1-p);
+            return arcHeight*bow*bow;
+        }
+        double liftKey(double held) {
+            if(held>=raisedKey)return held;
+            return contactKey+(raisedKey-contactKey)*Math.max(-duration,held)/raisedKey;
+        }
+        private static double ease(double p) { return p>=1?1:p*p*(3-2*p); }
+    }
+    private static final Grip GOLD_GRIP = new Grip(SwordForm.EXCALIBUR.gripTicks(),15,24,.12);
+    private static final Grip BLACK_GRIP = new Grip(SwordForm.MORGAN.gripTicks(),21,46,.15);
+    static Grip grip(SwordForm form) { return form==SwordForm.EXCALIBUR?GOLD_GRIP:BLACK_GRIP; }
+
+    // State packets arrive between frames. Use them to authorize transitions, never
+    // as the per-frame position. The level renderer's tick + fraction pauses with play.
+    static final class Clock {
+        private int previous;
+        private double frame, position;
+        private boolean running;
+        void stop() { running=false; }
+        double at(double now, int report, int gripTicks, boolean solid) {
+            if(!running || report<previous) {
+                frame=now;
+                position=report;
+                running=true;
+            }
+            previous=report;
+            position+=Math.max(0,now-frame);
+            frame=Math.max(frame,now);
+            if(!solid) position=Math.min(position,-gripTicks);
+            else position=Math.max(position,-gripTicks);
+            // The hand can reach the contact pose, but effects require server confirmation.
+            if(report<0) position=Math.min(position,-.000001);
+            return position;
+        }
+    }
+
     private SwordMotion() {}
 
     static Frame sample(SwordForm form, double held, double released) {

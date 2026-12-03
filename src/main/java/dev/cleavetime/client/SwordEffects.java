@@ -40,7 +40,7 @@ public final class SwordEffects {
     private static SwordBed bed=new SwordBed();
     private static ClientLevel level;
     private static SwordForm localCharge;
-    private static int lastChargeTick=-1;
+    private static final SwordMotion.Clock localClock=new SwordMotion.Clock();
     private static double localStarted=Double.NEGATIVE_INFINITY, lastHeldTime;
     private static double handFovRatio=1;
     private static Body body;
@@ -71,7 +71,7 @@ public final class SwordEffects {
         var game=Minecraft.getInstance();
         if(game.level!=level) {
             bed=new SwordBed();
-            level=game.level; flights.clear(); localCharge=null; lastChargeTick=-1; localStarted=Double.NEGATIVE_INFINITY; body=null;
+            level=game.level; flights.clear(); localCharge=null; localClock.stop(); localStarted=Double.NEGATIVE_INFINITY; body=null;
         }
         SwordSignal.bind(level);
         if(level==null)return 0;
@@ -113,11 +113,11 @@ public final class SwordEffects {
         boolean active() { return held>=0 || release>=0; }
         double charge() { return Math.clamp(held/form.chargeTicks,0,1)*visible; }
         // Negative held time is the introduction. No charge effects run on that clock.
-        double catchProgress() { return Math.clamp(1+held/form.gripTicks(),0,1); }
-        double weight() { return release>=0 ? joined() : RitualFrame.smooth(catchProgress())*visible; }
+        SwordMotion.Grip grip() { return SwordMotion.grip(form); }
+        double weight() { return release>=0 ? joined() : grip().travel(held)*visible; }
         double joined() {
             if(release>=0)return 1-RitualFrame.smooth((release-(dark()?29:22))/9);
-            return RitualFrame.smooth(catchProgress()/.68)*visible;
+            return grip().support(held)*visible;
         }
         double material() {
             if(release>=0 || held>=-form.gripTicks())return 1;
@@ -129,10 +129,7 @@ public final class SwordEffects {
         }
         double bladeGlow() { return charge()*(release<0?1:1-RitualFrame.smooth((release-form.impactTick)/4)); }
         SwordMotion.Frame frame() {
-            double catchEnd=form.introTicks()/4., raised=dark()?46:24;
-            double poseTime=held<0?(form.introTicks()+held)/4.:
-                    held<raised?catchEnd+(raised-catchEnd)*held/raised:held;
-            return SwordMotion.sample(form,poseTime,release);
+            return SwordMotion.sample(form,grip().liftKey(held),release);
         }
     }
     private static Casting casting(AbstractClientPlayer actor,float partial) {
@@ -145,31 +142,25 @@ public final class SwordEffects {
             return null;
         }
         SwordForm form;
-        double held=-1;
         if(actor==game.player) {
             var state=SpellNet.clientState();
             form=carried!=null?carried:state.mode().sword;
             if(form==null || carried==null && !StaffControls.holding(game)){localCharge=null;return null;}
             boolean current=state.mode().sword==form && actor.isCreative();
             int tick=current && carried!=null?state.swordTicks():-1;
-            if(current && state.introTicks()>=0 && (carried!=null || state.introTicks()<form.projectionTicks())){
+            boolean preparing=current && state.introTicks()>=0
+                    && (carried!=null || state.introTicks()<form.projectionTicks());
+            if(preparing || tick>=0){
+                if(localCharge!=form)localClock.stop();
                 localCharge=form;
-                lastChargeTick=-1;
-                double intro=Math.min(form.introTicks()-.001,state.introTicks()+partial);
-                if(carried!=null)intro=Math.max(form.projectionTicks(),intro);
-                localStarted=time+form.introTicks()-intro;
+                int report=preparing?state.introTicks()-form.introTicks():tick;
+                double held=localClock.at(game.levelRenderer.getTicks()+(double)partial,report,
+                        form.gripTicks(),carried!=null);
+                localStarted=time-held;
                 lastHeldTime=time;
-                return new Casting(form,intro-form.introTicks(),-1,1,null);
+                return new Casting(form,held,-1,1,null);
             }
-            if(tick>=0){
-                if(localCharge!=form || lastChargeTick<0 || tick<lastChargeTick)
-                    localStarted=Math.floor(time)-tick;
-                localCharge=form;
-                lastChargeTick=tick;
-                // Packets confirm when the charge begins. Render every subsequent pose between game ticks.
-                held=Math.max(0,time-localStarted);
-                lastHeldTime=time;
-            } else lastChargeTick=-1;
+            localClock.stop();
         } else {
             var signal=SwordSignal.of(actor.getId());
             form=carried!=null?carried:signal==null?null:signal.form();
@@ -180,7 +171,6 @@ public final class SwordEffects {
                     return new Casting(form,carried==null?age:Math.max(age,-form.gripTicks()),-1,1,null);
             }
         }
-        if(held>=0)return new Casting(form,held,-1,1,null);
         var last=latest(actor.getId());
         double mostRecentStart=actor==game.player?localStarted:SwordSignal.lastStart(actor.getId());
         if(carried!=null && last!=null && last.beam.form()==form && mostRecentStart<=last.beam.releasedAt()) {
@@ -340,8 +330,8 @@ public final class SwordEffects {
             var grip=carry.grip().add(side*(.105+.06*reach),.06-.13*reach,-.69+.065*reach);
             var from=new SwordRelic.Pose(grip,carry.axis(),carry.cross());
             var pivot=alignCarry(from,cast).blend(cast,s.weight());
-            double lift=Math.sin(Math.PI*s.catchProgress())*s.visible;
-            sword=new SwordRelic.Pose(pivot.grip().add(0,.27*lift*lift,0),pivot.axis(),pivot.cross(),pivot.units());
+            double lift=s.grip().arc(s.held)*s.visible;
+            sword=new SwordRelic.Pose(pivot.grip().add(0,lift,0),pivot.axis(),pivot.cross(),pivot.units());
         }
         var mat=e.getPoseStack();int light=e.getPackedLight();
         mat.pushPose();
