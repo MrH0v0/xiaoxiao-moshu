@@ -380,6 +380,36 @@ vec4 vents(vec3 p,vec3 ray,vec3 n,float a,float t,float radius){
     heat+=vec3(.36,.37,.41)*smoothstep(.74,1.,crest)*tongue;
     return vec4(heat,crest*outer*tongue*fade(.51,.84,crosswind)*fade(11.0,12.12,t));
 }
+// Advect the paint outwards along rays from one hot root. As the field fills
+// from below, only the raised edges are still burning. No per-lobe highlights.
+vec4 impactFire(vec3 p, float t){
+    if(t<=.02 || t>=6.4)return vec4(0.);
+    float rise=1.-exp(-2.6*t), spread=rise*Params.z*(.94+.056*t);
+    vec3 q=p/max(.03,spread);
+    q.z=(q.z+.45)*.83;
+    float r=length(q);
+    if(r>8.35 || q.z<-.44)return vec4(0.);
+    vec3 curl=flow(.94*q-vec3(.2,0.,1.8)*t,.25*t)-.5;
+    vec3 d=normalize(q+curl*(.30+.26*r)+vec3(0.,0.,.001));
+    vec3 brush=flow(d*(7.+.19*r)+.73*curl-vec3(0.,0.,.69*t),.25*t);
+    float stroke=sat(.52+2.95*(brush.g-.5)+.84*curl.r);
+    // Long diagonal tongues with a lower, incandescent seam between them.
+    float fan=1.-smoothstep(.24,.65,abs(d.z-.55));
+    float rim=1.8+1.21*fan+1.56*max(0.,d.z-.52)+stroke*stroke*(3.75+1.16*fan);
+    rim=min(8.3,rim);
+    float edge=r/rim;
+    float density=fade(.84,1.,edge)*smoothstep(-.44,.43,q.z);
+    float age=t-.24*r-1.7*curl.b;
+    density*=smoothstep(.02,.34,t)*fade(1.6,3.54,age)*fade(5.1,6.4,t);
+    float fold=sin(2.32*r+7.*curl.g+3.1*brush.r-3.17*t);
+    float hot=1.13-.091*r+.38*(stroke-.62)+.61*curl.r+.19*fold
+            -.38*smoothstep(.71,.98,edge)-.95*smoothstep(.82,3.32,age);
+    vec3 heat=mix(vec3(.083,.011,.107),vec3(.75,.015,.043),smoothstep(.015,.24,hot));
+    heat=mix(heat,vec3(1.24,.40,.044),smoothstep(.23,.44,hot));
+    heat=mix(heat,vec3(1.20,.91,.24),smoothstep(.46,.61,hot));
+    heat=mix(heat,vec3(1.31,1.20,1.06),smoothstep(.65,.82,hot));
+    return vec4(heat,density*1.72);
+}
 vec4 blackLanding(vec3 p,vec3 ray,float t){
     float y=p.z,r=length(p.xy), fill=smoothstep(-.08,3.4,t), press=smoothstep(1.1,10.2,t);
     // Include the sphere, neck and widest vent before the breach. Afterwards
@@ -388,7 +418,8 @@ vec4 blackLanding(vec3 p,vec3 ray,float t){
     if(y+Style.y<=-.82 || y>=115. || local>=42.)return vec4(0.);
     float flare=max(.12,fieldRadius(fill,press)*1.72);
     float jetLimit=1.84*1.24*(4.95+.026*max(0.,y));
-    if(r>max(t<12.12?flare:0.,local>10.18?jetLimit:0.))return vec4(0.);
+    vec4 fire=impactFire(p,t);
+    if(r>max(t<12.12?flare:0.,local>10.18?jetLimit:0.))return fire;
     float a=atan(p.y,p.x);
     vec3 n=flow(vec3(p.xy*.82,(y-2.2*t)*.72),t);
     float raw=0., base=y+Style.y;
@@ -437,8 +468,8 @@ vec4 blackLanding(vec3 p,vec3 ray,float t){
     }
     vec4 wings=vec4(0.);
     if(t>1. && t<12.12)wings=vents(p,ray,n,a,t,fieldRadius(fill,press));
-    float density=raw+jet+wings.a;
-    return vec4((molten*raw+erupt*jet+wings.rgb*wings.a)/max(.0001,density),
+    float density=raw+jet+wings.a+fire.a;
+    return vec4((molten*raw+erupt*jet+wings.rgb*wings.a+fire.rgb*fire.a)/max(.0001,density),
                 density*smoothstep(-.82,-.28,base)*fade(105.,115.,y)*fade(46.,53.,t));
 }
 vec4 tail(vec3 p,float t,bool dark){
@@ -649,15 +680,13 @@ vec3 ejectLight(vec3 o,vec3 d,float nearT,float farT,float t,bool dark,float opa
     }
     return glow;
 }
-// A low bank of rolling fire meets the incoming stroke. Gold fans out
-// underneath the jet. Morgan piles up, then chars from the foot as the
-// pressure field overtakes it. Resolve the folds once per ray, not per step.
-vec4 detonation(vec3 eye,vec3 dir,float nearT,float farT,float t,bool dark,out float at){
+// Gold fans out in a low bank beneath the jet. Resolve its folds once per ray.
+vec4 goldDetonation(vec3 eye,vec3 dir,float nearT,float farT,float t,out float at){
     at=-1.;
-    if(t<=.02 || t>=(dark?6.6:3.3))return vec4(0.);
+    if(t<=.02 || t>=3.3)return vec4(0.);
     float rise=1.-exp(-1.86*t), drift=sat(t/6.);
-    float extent=rise*(dark?7.*Params.z:4.4+3.7*drift);
-    float height=dark?.86+.48*drift:.44+.09*drift;
+    float extent=rise*(4.4+3.7*drift);
+    float height=.44+.09*drift;
     vec3 axes=extent*vec3(1.,1.,height);
     vec3 oo=eye/axes, ray=dir/axes;
     float inv=1./dot(ray,ray);
@@ -691,17 +720,16 @@ vec4 detonation(vec3 eye,vec3 dir,float nearT,float farT,float t,bool dark,out f
     vec3 billow=flow(p*5.6+curl*2.-vec3(0.,0.,t*1.6),t*.44);
     vec3 grain=flow(p*16.+billow*2.7-vec3(0.,0.,t*2.3),t*.57);
     float folds=.75*(billow.r-.49)+.32*(grain.b-.48);
-    float last=t-(dark?1.47*p.z:1.22*length(p.xy))+.95*folds;
+    float last=t-1.22*length(p.xy)+.95*folds;
     float heat=.86*sq(facing)+folds+.78*fade(.16,1.53,t)-.75*smoothstep(.98,4.08,last);
-    vec3 ash=dark?vec3(.09,.014,.082):vec3(.86,.49,.026);
-    vec3 fire=mix(ash,dark?vec3(1.,.34,.03):gold,smoothstep(.04,.24,heat));
+    vec3 fire=mix(vec3(.86,.49,.026),gold,smoothstep(.04,.24,heat));
     fire=mix(fire,vec3(1.24,.98,.14),smoothstep(.25,.46,heat));
     fire=mix(fire,vec3(1.24,1.16,.96),smoothstep(.48,.66,heat));
     float live=smoothstep(.02,.40,t)*fade(1.85,3.72,last)*fade(5.7,6.6,t);
     // Once the gold jet lifts, leave only the hot edges. A cold, opaque
     // cloud at the old waterline would float above the excavated floor.
-    if(!dark)live*=fade(1.,3.3,t)*smoothstep(.04,.34,heat);
-    return vec4(fire,live*(dark?.985:.91)*smoothstep(0.,.23,facing));
+    live*=fade(1.,3.3,t)*smoothstep(.04,.34,heat);
+    return vec4(fire,live*.91*smoothstep(0.,.23,facing));
 }
 // Insert the visible molten surface in depth order between the volume strata.
 // Its projected thickness determines the colour of the rim. The violet shell can still occlude it.
@@ -874,8 +902,9 @@ void main(){
             }
         }
         else plumeCrests(o,d,nearT,farT,t,firstDepth,firstSurface,secondDepth,secondSurface);
-        float thirdDepth;
-        vec4 thirdSurface=detonation(o,d,nearT,farT,t,dark,thirdDepth);
+        float thirdDepth=-1.;
+        vec4 thirdSurface=vec4(0.);
+        if(!dark)thirdSurface=goldDetonation(o,d,nearT,farT,t,thirdDepth);
         if(thirdDepth>=0. && (secondDepth<0. || thirdDepth<secondDepth)){
             vec4 fire=thirdSurface;float at=thirdDepth;
             thirdSurface=secondSurface;thirdDepth=secondDepth;

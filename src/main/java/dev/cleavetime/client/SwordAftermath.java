@@ -88,6 +88,7 @@ final class SwordAftermath {
     }
 
     private static void breach(RitualMesh m,Vec3 ground,double t,double scale,double below,double focus){
+        if(t<6.4)burningSpray(m,ground,t,focus);
         double fill=ramp(0,3.4,t), press=ramp(1.1,10.2,t), tear=ramp(11.22,14.2,t);
         double radius=(3.3+10.3*press)*fill*focus;
         Vec3 core=ground.add(0,(.70+4.25*press)*fill*focus,0);
@@ -179,6 +180,25 @@ final class SwordAftermath {
             last=p;
         }
     }
+    // Fast shreds leave the hot front before the heavy clods. Length falls
+    // with speed as they separate into embers around the newly visible field.
+    private static void burningSpray(RitualMesh m,Vec3 ground,double t,double focus) {
+        for(int i=0;i<58;i++) {
+            double age=t-1.6*seed(i+322),life=2.35+2.45*seed(i+197);
+            if(age<=0 || age>=life)continue;
+            double u=age/life, pitch=.19+1.25*seed(i+39);
+            Vec3 dir=radial(i*2.39996).scale(Math.cos(pitch)).add(0,Math.sin(pitch),0);
+            double speed=Math.exp(-.91*age);
+            double r=(8+9*seed(i+77))*(1-speed);
+            Vec3 end=ground.add(dir.scale(focus*r)).add(0,-focus*3.6*u*u,0);
+            Vec3 back=end.subtract(dir.scale(focus*Math.min(r,4.3*speed+.21))).add(0,focus*.37*u,0);
+            double width=focus*(.034+.070*seed(i+237))*(1-.60*u);
+            int light=alpha(247*ramp(0,.18,u)*(1-ramp(.59,1,u)));
+            m.shaft(back,end,width*.18,width,0xff862d,0,light);
+            m.shaft(back.lerp(end,.38),end,width*.26,width*.47,0xfff1ac,0,light);
+        }
+    }
+
     private static void ejecta(RitualMesh m,Vec3 ground,double t,boolean dark){
         // Erupted clods return to the bank; luminous grains tear off the outer flares and keep rising.
         for(int i=0;i<(dark?54:36);i++){
