@@ -110,7 +110,11 @@ public final class StructureRenderer extends EntityRenderer<FlyingStructure> {
         Flash flash=new Flash(Minecraft.getInstance().level,blade);
         if (blade.casterImpact()) {
             casterFlash=flash;
-            CasterImpact.strike(blade.start(),blade.end(),blade.contact());
+            var d=blade.disc();
+            if(d!=null && d.sky()) {
+                Vec3 half=d.right().scale(d.radius());
+                CasterImpact.strike(d.center().subtract(half),d.center().add(half),blade.contact(),true);
+            } else CasterImpact.strike(blade.start(),blade.end(),blade.contact(),false);
         }
         // A single stroke can deliver twelve independently clipped segments before the next draw.
         if (flashes.size()>=2*dev.cleavetime.net.SpellNet.MAX_STROKE_POINTS) {
@@ -140,6 +144,8 @@ public final class StructureRenderer extends EntityRenderer<FlyingStructure> {
                 if(flash==casterFlash && flash.impactDraw<0 && StaffControls.needsSwingFrame())continue;
                 long age=flash.age(now);
                 CleaveEffects.Blade blade=flash.blade;
+                if(blade.disc()!=null && blade.disc().sky() && age>WorldSlash.REVEAL)
+                    age=WorldSlash.REVEAL+(age-WorldSlash.REVEAL)/3;
                 if(age>=(blade.lips().isEmpty()?WorldSlash.DURATION:560)) { if(flash==casterFlash)casterFlash=null; it.remove();continue; }
                 if (age < WorldSlash.DURATION && WorldSlash.draw(vertices,pose,blade,camera,age)) {
                     flash.inscriptionAge=age;

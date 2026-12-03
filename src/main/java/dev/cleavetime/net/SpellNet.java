@@ -41,14 +41,14 @@ public final class SpellNet {
                          SELECT_EXCALIBUR, SELECT_MORGAN, SWORD_PRESS, SWORD_RELEASE,
                          SELECT_FOLD, SELECT_FOLD_AUTO, FOLD_PRESS, FOLD_RELEASE,
                          SELECT_RHO_AIAS, WARD_PRESS, WARD_RELEASE,
-                         SELECT_EXPLOSION, EXPLOSION_PRESS, EXPLOSION_RELEASE, HOUR_CUT, SELECT_UNBOUND }
+                         SELECT_EXPLOSION, EXPLOSION_PRESS, EXPLOSION_RELEASE, HOUR_CUT, SELECT_UNBOUND, SELECT_SKY }
     public enum Mode {
         CLEAVE(Action.SELECT_CLEAVE, null), TIME(Action.SELECT_TIME, null),
         EXCALIBUR(Action.SELECT_EXCALIBUR, SwordForm.EXCALIBUR), MORGAN(Action.SELECT_MORGAN, SwordForm.MORGAN),
         FOLD(Action.SELECT_FOLD, null), FOLD_AUTO(Action.SELECT_FOLD_AUTO, null), RHO_AIAS(Action.SELECT_RHO_AIAS, null),
-        EXPLOSION(Action.SELECT_EXPLOSION, null), UNBOUND(Action.SELECT_UNBOUND, null);
+        EXPLOSION(Action.SELECT_EXPLOSION, null), UNBOUND(Action.SELECT_UNBOUND, null), SKY(Action.SELECT_SKY,null);
 
-        public boolean cleave() { return this == CLEAVE || this == UNBOUND; }
+        public boolean cleave() { return this == CLEAVE || this == UNBOUND || this == SKY; }
 
         public final Action select;
         public final SwordForm sword;
@@ -234,7 +234,7 @@ public final class SpellNet {
     private SpellNet() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("hand-2");
+        var registrar = event.registrar("hand-3");
         MindMenu.register(registrar.versioned("mind-1"));
         HourField.register(registrar.versioned("hour-1"));
         HourTrace.register(registrar.versioned("hour-1"));
@@ -399,7 +399,7 @@ public final class SpellNet {
                 || action == Action.EXPLOSION_PRESS || action == Action.EXPLOSION_RELEASE) {
             Mode selected = item == null ? control.mode : item;
             switch (action) {
-                case SELECT_UNBOUND, SELECT_CLEAVE, SELECT_TIME, SELECT_EXCALIBUR, SELECT_MORGAN, SELECT_FOLD, SELECT_FOLD_AUTO, SELECT_RHO_AIAS, SELECT_EXPLOSION -> {
+                case SELECT_SKY, SELECT_UNBOUND, SELECT_CLEAVE, SELECT_TIME, SELECT_EXCALIBUR, SELECT_MORGAN, SELECT_FOLD, SELECT_FOLD_AUTO, SELECT_RHO_AIAS, SELECT_EXPLOSION -> {
                     if(control.mode==Mode.TIME && control.hour!=12) HourSpells.cancel(player);
                     if (action == Action.SELECT_TIME && control.hour != 12) {
                         control.interrupt();
@@ -575,8 +575,9 @@ public final class SpellNet {
                 && stroke.rays.size() >= 2 && stroke.rays.size() <= MAX_STROKE_POINTS;
         control.interrupt();
         if (valid && stroke.rays.stream().allMatch(ray -> validRay(ray, forward))) {
-            boolean unbound = control.mode == Mode.UNBOUND;
-            Component result = Cleave.castPath(player.serverLevel(), stroke.eye, stroke.rays, player, unbound);
+            boolean sky = control.mode == Mode.SKY;
+            boolean unbound = sky || control.mode == Mode.UNBOUND;
+            Component result = Cleave.castPath(player.serverLevel(), stroke.eye, stroke.rays, player, unbound, sky);
             HourSpells.remember(player,stroke.eye,stroke.rays,Math.min(48,Cleave.range(unbound)));
             player.swing(InteractionHand.MAIN_HAND, false);
             player.displayClientMessage(result, true);

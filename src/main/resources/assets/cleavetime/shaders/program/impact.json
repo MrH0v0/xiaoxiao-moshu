@@ -6,6 +6,11 @@
   "uniforms": [
     {"name":"ProjMat","type":"matrix4x4","count":16,"values":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
     {"name":"OutSize","type":"float","count":2,"values":[1,1]},
+    {"name":"SkyTime","type":"float","count":1,"values":[-1]},
+    {"name":"CutAX","type":"float","count":1,"values":[-1]},
+    {"name":"CutAY","type":"float","count":1,"values":[-1]},
+    {"name":"CutBX","type":"float","count":1,"values":[-1]},
+    {"name":"CutBY","type":"float","count":1,"values":[-1]},
     {"name":"Strength","type":"float","count":1,"values":[1]}
   ]
 }

@@ -42,8 +42,8 @@ public final class CleaveEffects {
     record Contact(Vec3 point, @Nullable BlockState material) {}
     record Impact(Stroke stroke, Contact focus) {}
     public record Lip(Vec3 center, Direction tangent) {}
-    public record Disc(Vec3 center, Vec3 right, Vec3 inward, double radius) {
-        static Disc of(Vec3 eye,Cleave.Segment segment) {
+    public record Disc(Vec3 center, Vec3 right, Vec3 inward, double radius, boolean sky) {
+        static Disc of(Vec3 eye,Cleave.Segment segment,boolean sky) {
             var stroke=segment.impact.stroke();
             Vec3 normal=segment.normal;
             Vec3 mid=stroke.start().lerp(stroke.end(),0.5);
@@ -53,7 +53,7 @@ public final class CleaveEffects {
             Vec3 right=span.lengthSqr()<0.01 ? segment.swipe : span.normalize();
             Vec3 inward=normal.cross(right).normalize();
             if (inward.dot(segment.forward)<0) inward=inward.reverse();
-            return new Disc(mid,right,inward,Math.max(0.65,span.length()*0.5));
+            return new Disc(mid,right,inward,Math.max(sky?2:0.65,span.length()*0.5),sky);
         }
     }
     public record Blade(Vec3 start,Vec3 end,Vec3 contact,boolean terrain,List<Lip> lips,boolean casterImpact,@Nullable Disc disc) implements CustomPacketPayload {
@@ -68,7 +68,7 @@ public final class CleaveEffects {
                 buf.writeBoolean(b.disc!=null);
                 if (b.disc!=null) {
                     buf.writeVec3(b.disc.center); buf.writeVec3(b.disc.right);
-                    buf.writeVec3(b.disc.inward); buf.writeDouble(b.disc.radius);
+                    buf.writeVec3(b.disc.inward); buf.writeDouble(b.disc.radius); buf.writeBoolean(b.disc.sky);
                 }
                 buf.writeByte(b.lips.size());
                 for (Lip lip : b.lips) {
@@ -80,7 +80,7 @@ public final class CleaveEffects {
                 Vec3 start = buf.readVec3(), end = buf.readVec3(), contact = buf.readVec3();
                 boolean terrain = buf.readBoolean();
                 boolean casterImpact = buf.readBoolean();
-                Disc disc=buf.readBoolean()?new Disc(buf.readVec3(),buf.readVec3(),buf.readVec3(),buf.readDouble()):null;
+                Disc disc=buf.readBoolean()?new Disc(buf.readVec3(),buf.readVec3(),buf.readVec3(),buf.readDouble(),buf.readBoolean()):null;
                 int count = buf.readUnsignedByte();
                 if (count > MAX_LIPS) throw new IllegalArgumentException("Too many cleave edges");
                 List<Lip> lips = new ArrayList<>(count);
@@ -129,7 +129,9 @@ public final class CleaveEffects {
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("6").playToClient(Blade.TYPE,Blade.CODEC,
+        event.registrar("1").playToClient(SkyCut.State.TYPE,SkyCut.State.CODEC,
+            (state,context) -> dev.cleavetime.client.SplitSky.receive(state));
+        event.registrar("7").playToClient(Blade.TYPE,Blade.CODEC,
             (blade,context) -> StructureRenderer.showBlade(blade));
         event.registrar("1").playToClient(Slices.TYPE,Slices.CODEC,
             (slices,context) -> MobPieces.show(slices));
@@ -223,7 +225,11 @@ public final class CleaveEffects {
                 PacketDistributor.sendToPlayer(player,flash);
             }
         }
-        if (firstImpact) {
+        if (firstImpact && disc!=null && disc.sky) {
+            // One sharp crack per stroke. The caster hears it even at maximum reach.
+            level.playSound(caster,mid.x,mid.y,mid.z,SoundEvents.WARDEN_SONIC_BOOM,SoundSource.PLAYERS,2.4f,1.68f);
+            if(caster!=null) caster.playNotifySound(SoundEvents.WARDEN_SONIC_BOOM,SoundSource.PLAYERS,0.95f,1.68f);
+        } else if (firstImpact) {
             float sweepVolume=1.2f;
             level.playSound(null,mid.x,mid.y,mid.z,SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.PLAYERS,sweepVolume,0.78f);
             double audible=SoundEvents.PLAYER_ATTACK_SWEEP.getRange(sweepVolume);

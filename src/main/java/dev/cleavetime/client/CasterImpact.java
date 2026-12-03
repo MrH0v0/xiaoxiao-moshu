@@ -31,7 +31,7 @@ public final class CasterImpact {
     private static int holdMillis;
     private static float ax, ay, bx, by;
     private static boolean contactSubmitted, revealSubmitted, revealed;
-    private static boolean monochrome, shaken;
+    private static boolean monochrome, shaken, sky;
     private static PostChain chain;
     private static RenderTarget target;
     private static RenderTarget heldInk;
@@ -40,15 +40,16 @@ public final class CasterImpact {
 
     private CasterImpact() {}
 
-    static void strike(Vec3 a, Vec3 b, Vec3 hit) {
+    static void strike(Vec3 a, Vec3 b, Vec3 hit, boolean finalCut) {
         Minecraft mc=Minecraft.getInstance();
         if(mc.level==null || mc.screen!=null || mc.getOverlay()!=null || !mc.isWindowActive())return;
         owner=mc.level;
+        sky=finalCut;
         start=a;
         end=b;
         contact=hit;
         presented=-1;
-        holdMillis=unavailable?0:Math.round(INK_MS*mc.options.screenEffectScale().get().floatValue());
+        holdMillis=unavailable?0:Math.round((sky?60:INK_MS)*mc.options.screenEffectScale().get().floatValue());
         heldInk=null;
         ax=ay=bx=by=0;
         contactSubmitted=revealSubmitted=revealed=false;
@@ -81,7 +82,7 @@ public final class CasterImpact {
     private static boolean active(Minecraft mc) {
         if(owner==null)return false;
         if(owner!=mc.level || mc.screen!=null || mc.getOverlay()!=null || !mc.isWindowActive()
-                || (revealed && Util.getMillis()-presented>=holdMillis+SHAKE_MS)) {
+                || (revealed && Util.getMillis()-presented>=(sky?520:holdMillis+SHAKE_MS))) {
             owner=null;
             heldInk=null;
             return false;
@@ -96,7 +97,8 @@ public final class CasterImpact {
     }
 
     @SubscribeEvent public static void project(RenderLevelStageEvent event) {
-        if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_SKY || presented>=0 || !active(Minecraft.getInstance()))return;
+        if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_SKY || (!sky && presented>=0) || !active(Minecraft.getInstance()))return;
+        if(sky)ax=ay=bx=by=0;
         Vec3 eye=event.getCamera().getPosition();
         Vector4f a=projectPoint(start.subtract(eye),event);
         Vector4f b=projectPoint(end.subtract(eye),event);
@@ -139,7 +141,7 @@ public final class CasterImpact {
         if(power<=0)return;
         double dx=(bx-ax)*mc.getWindow().getWidth(),dy=(by-ay)*mc.getWindow().getHeight();
         double length=Math.max(1,Math.hypot(dx,dy));
-        float kick=recoil(t,power);
+        float kick=recoil(t,power)*(sky?1.65f:1f);
         event.setYaw(event.getYaw()+kick*(float)(dx/length)*2.4f);
         event.setPitch(event.getPitch()-kick*(float)(dy/length)*2.4f);
         event.setRoll(event.getRoll()+kick*(float)(dx/length)*1.5f);
@@ -163,7 +165,7 @@ public final class CasterImpact {
                 heldInk=null;
                 StaffControls.onCleaveRevealed();
             }
-            return;
+            if(!sky || holdMillis==0 || unavailable)return;
         }
         float scale=mc.options.screenEffectScale().get().floatValue();
         if(holdMillis==0 || unavailable) {
@@ -184,7 +186,13 @@ public final class CasterImpact {
                 width=main.width;
                 height=main.height;
             }
-            if(heldInk==null) {
+            if(sky || heldInk==null) {
+                float elapsed=presented<0?0:(Util.getMillis()-presented)*.001f;
+                chain.setUniform("SkyTime",sky?elapsed:-1f);
+                if(sky) {
+                    chain.setUniform("CutAX",ax); chain.setUniform("CutAY",ay);
+                    chain.setUniform("CutBX",bx); chain.setUniform("CutBY",by);
+                }
                 chain.setUniform("Strength",scale);
                 RenderSystem.disableBlend();
                 RenderSystem.disableDepthTest();
@@ -195,7 +203,7 @@ public final class CasterImpact {
             GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER,heldInk.frameBufferId);
             GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER,main.frameBufferId);
             GlStateManager._glBlitFrameBuffer(0,0,width,height,0,0,width,height,GL11.GL_COLOR_BUFFER_BIT,GL11.GL_NEAREST);
-            monochrome=true;
+            monochrome=!sky || !revealed;
         } catch(Exception ex) {
             releaseChain();
             unavailable=true;
