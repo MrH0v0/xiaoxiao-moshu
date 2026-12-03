@@ -1,0 +1,566 @@
+{
+  "excalibur": {
+    "bvid": "BV1JTGdzuEzZ",
+    "title": "EX咖喱棒！崩铁和动画版saber大招对比！中配&日配",
+    "url": "https://www.bilibili.com/video/BV1JTGdzuEzZ/",
+    "source_file": "29773335115-1-16.mp4",
+    "sha256": "2d013d0f16c9d2e7ffa682cd3d5d76ca5234a626d38b568af0a6089af2b0450d",
+    "video_seconds": 47.933,
+    "visual_reference": [
+      {
+        "seconds": [
+          0,
+          14
+        ],
+        "use": "崩铁段仅供辨认剑与手的动作"
+      },
+      {
+        "seconds": [
+          15,
+          24.9
+        ],
+        "use": "动画主参考，剑身缠光、脚边的亮面与蓄满后的压力波"
+      },
+      {
+        "seconds": [
+          28,
+          32.9
+        ],
+        "use": "动画，随剑下劈的白金剑光及明暗冲击帧"
+      },
+      {
+        "seconds": [
+          33.2,
+          38.4
+        ],
+        "use": "动画，水面上推进的主束及沿途被推开的水体"
+      },
+      {
+        "seconds": [
+          40,
+          47.9
+        ],
+        "use": "动画，桥后起柱、横向光带，随后柱心收细、外层松开"
+      }
+    ]
+  },
+  "morgan": {
+    "bvid": "BV14M1PzpE9a",
+    "title": "“看好这雷霆的一击！”",
+    "url": "https://www.bilibili.com/video/BV14M1PzpE9a/",
+    "source_file": "43982063805-1-16.mp4",
+    "sha256": "461e1d90c0a4da2cfb10081aede77c470540c726fa98934384a1500b5d1d4186",
+    "video_seconds": 84.733,
+    "visual_reference": [
+      {
+        "seconds": [
+          49,
+          57.4
+        ],
+        "use": "剑上卷起的紫光与黑色流丝"
+      },
+      {
+        "seconds": [
+          57.6,
+          58.9
+        ],
+        "use": "红黑负形、短闪、刚释放时的碎石"
+      },
+      {
+        "seconds": [
+          71.4,
+          73.8
+        ],
+        "use": "释放者远景的四芒、细针与红晕"
+      },
+      {
+        "seconds": [
+          73.9,
+          77.1
+        ],
+        "use": "白刃与红黑流束沿路径推进"
+      },
+      {
+        "seconds": [
+          81.9,
+          84.7
+        ],
+        "use": "金色原始能量顶开紫黑外壳，在同一落点喷成红白光柱"
+      }
+    ]
+  },
+  "audio": {
+    "excalibur_charge": {
+      "reference": "BV1JTGdzuEzZ",
+      "generator": "native_audio.py",
+      "seconds": 2.6,
+      "loop": false,
+      "pitch": 1,
+      "sample_rate": 44100,
+      "rms_dbfs": -22.07,
+      "true_peak_dbtp": -5.13,
+      "ogg_sha256": "d77f68256a8a856f454adf11cbfc9f8e5da6416d75514158a0cd2bdb0063e9ce",
+      "cuts_window_start_end_at": [
+        [
+          "goldCharge",
+          17.47,
+          18.32,
+          0.01
+        ],
+        [
+          "goldCharge",
+          19.96,
+          22.56,
+          0
+        ],
+        [
+          "goldEnd",
+          40.38,
+          42.26,
+          0.08
+        ],
+        [
+          "goldEnd",
+          41.33,
+          42.56,
+          1.36
+        ]
+      ]
+    },
+    "excalibur_hold": {
+      "reference": "BV1JTGdzuEzZ",
+      "generator": "native_audio.py",
+      "seconds": 8.8,
+      "loop": true,
+      "pitch": 1,
+      "sample_rate": 44100,
+      "rms_dbfs": -22.09,
+      "true_peak_dbtp": -5.01,
+      "ogg_sha256": "b1f8cb5f0f31c1881fcd6680f0eac63daeaa748fbbd9b233df894a56638b201d",
+      "cuts_window_start_end_at": [
+        [
+          "goldEnd",
+          40.77,
+          46.42,
+          -0.34
+        ],
+        [
+          "goldRelease",
+          33.82,
+          38.67,
+          4.38
+        ],
+        [
+          "goldCharge",
+          20.49,
+          22.65,
+          0
+        ],
+        [
+          "goldCharge",
+          20,
+          21.32,
+          3.12
+        ],
+        [
+          "goldCharge",
+          21.35,
+          22.57,
+          5.41
+        ],
+        [
+          "goldCharge",
+          20.19,
+          21.5,
+          7.27
+        ],
+        [
+          "goldCharge",
+          17.42,
+          18.29,
+          0.85
+        ],
+        [
+          "goldCharge",
+          17.36,
+          18.08,
+          5.34
+        ]
+      ]
+    },
+    "excalibur_release": {
+      "reference": "BV1JTGdzuEzZ",
+      "generator": "native_audio.py",
+      "seconds": 2.4,
+      "loop": false,
+      "pitch": 1,
+      "sample_rate": 44100,
+      "rms_dbfs": -19.02,
+      "true_peak_dbtp": -2.37,
+      "ogg_sha256": "300332953c453316af631dfe514470325032b4b667b7f716a6359e7034bc20a1",
+      "cuts_window_start_end_at": [
+        [
+          "goldRelease",
+          29.521,
+          31.921,
+          0
+        ],
+        [
+          "goldRelease",
+          27.82,
+          28.18,
+          0.09
+        ],
+        [
+          "goldRelease",
+          33.087,
+          33.767,
+          0.252
+        ]
+      ]
+    },
+    "excalibur_aftermath": {
+      "reference": "BV1JTGdzuEzZ",
+      "generator": "native_audio.py",
+      "seconds": 6.62,
+      "loop": false,
+      "pitch": 1,
+      "sample_rate": 44100,
+      "rms_dbfs": -19.39,
+      "true_peak_dbtp": -2.48,
+      "ogg_sha256": "a5d29fa3f9df2780503b9ea2f1ccd6dc6e7ecc3af357b1da3bd81fd761162347",
+      "cuts_window_start_end_at": [
+        [
+          "goldEnd",
+          38.813,
+          45.433,
+          0
+        ],
+        [
+          "goldEnd",
+          45.12,
+          47.8,
+          3.88
+        ]
+      ]
+    },
+    "morgan_charge": {
+      "reference": "BV14M1PzpE9a",
+      "generator": "native_audio.py",
+      "seconds": 3.65,
+      "loop": false,
+      "pitch": 1,
+      "sample_rate": 44100,
+      "rms_dbfs": -21.79,
+      "true_peak_dbtp": -6.71,
+      "ogg_sha256": "852a62fd92ab4fec59cb0623d3b63cff8eadb33c19fe1800d7f37c11d8ce363e",
+      "cuts_window_start_end_at": [
+        [
+          "darkBlade",
+          33.07,
+          34.8,
+          0
+        ],
+        [
+          "darkArc",
+          26.3,
+          26.71,
+          0.024
+        ],
+        [
+          "darkEnd",
+          80.29,
+          83.15,
+          0.79
+        ],
+        [
+          "darkImpact",
+          15.8,
+          16.49,
+          2.62
+        ],
+        [
+          "darkBlade",
+          37.37,
+          38.17,
+          2.83
+        ]
+      ],
+      "whisper": {
+        "source_seconds": [
+          46.24,
+          50.32
+        ],
+        "generator": "grail.py",
+        "processing": "Native-speed scrambled residue with moving vocal resonances"
+      }
+    },
+    "morgan_hold": {
+      "reference": "BV14M1PzpE9a",
+      "generator": "native_audio.py",
+      "seconds": 14.4,
+      "loop": true,
+      "pitch": 1,
+      "sample_rate": 44100,
+      "rms_dbfs": -21.49,
+      "true_peak_dbtp": -6.22,
+      "ogg_sha256": "8f0ada8681ae4129355dcbd3f13a3884f10b396eee640acd2b712a9b3665c062",
+      "cuts_window_start_end_at": [
+        [
+          "darkEnd",
+          78.28,
+          83.55,
+          -0.52
+        ],
+        [
+          "darkBlade",
+          34.86,
+          39.3,
+          3.91
+        ],
+        [
+          "darkEnd",
+          80.39,
+          83.56,
+          7.68
+        ],
+        [
+          "darkBlade",
+          35.53,
+          40.02,
+          10.03
+        ]
+      ],
+      "whisper": {
+        "source_seconds": [
+          46.24,
+          50.32
+        ],
+        "generator": "grail.py",
+        "processing": "Native-speed scrambled residue with moving vocal resonances"
+      }
+    },
+    "morgan_release": {
+      "reference": "BV14M1PzpE9a",
+      "generator": "native_audio.py",
+      "seconds": 2.45,
+      "loop": false,
+      "pitch": 1,
+      "sample_rate": 44100,
+      "rms_dbfs": -19.18,
+      "true_peak_dbtp": -2.61,
+      "ogg_sha256": "a58e21952510fe6c5815e1f5c0c03be8352d4ac9c0b8e97d75c208336ec63133",
+      "cuts_window_start_end_at": [
+        [
+          "darkImpact",
+          15.68,
+          16.24,
+          0
+        ],
+        [
+          "darkRelease",
+          57.673,
+          57.953,
+          0.137
+        ],
+        [
+          "darkImpact",
+          13.31,
+          13.67,
+          0.214
+        ],
+        [
+          "darkArc",
+          26.29,
+          26.57,
+          0.221
+        ],
+        [
+          "darkBlade",
+          37.355,
+          38.915,
+          0.235
+        ],
+        [
+          "darkBlade",
+          33.34,
+          34.55,
+          0.29
+        ],
+        [
+          "darkEnd",
+          78.74,
+          80.3,
+          0.89
+        ],
+        [
+          "darkHit",
+          24.74,
+          25.25,
+          0.88
+        ]
+      ]
+    },
+    "morgan_aftermath": {
+      "reference": "BV14M1PzpE9a",
+      "generator": "native_audio.py",
+      "seconds": 6.62,
+      "loop": false,
+      "pitch": 1,
+      "sample_rate": 44100,
+      "rms_dbfs": -20.05,
+      "true_peak_dbtp": -2.68,
+      "ogg_sha256": "f146a5de54b21b13ac867b20aaa52229f799de57731b7f50f3f3b9816d41240b",
+      "cuts_window_start_end_at": [
+        [
+          "darkEnd",
+          78.59,
+          79.77,
+          0
+        ],
+        [
+          "darkEnd",
+          81.78,
+          83.6,
+          1.352
+        ],
+        [
+          "darkHit",
+          21.32,
+          22.19,
+          1.355
+        ],
+        [
+          "darkArc",
+          30.266,
+          30.686,
+          1.347
+        ],
+        [
+          "darkBlade",
+          33.22,
+          34.84,
+          1.43
+        ],
+        [
+          "darkBlade",
+          37.62,
+          41.51,
+          2.73
+        ],
+        [
+          "darkImpact",
+          6.11,
+          6.85,
+          3.1
+        ]
+      ],
+      "whisper": {
+        "source_seconds": [
+          46.24,
+          50.32
+        ],
+        "generator": "grail.py",
+        "processing": "Native-speed scrambled residue with moving vocal resonances"
+      }
+    }
+  },
+  "prior_audio": {
+    "excalibur_charge": {
+      "source_bvid": "BV1JTGdzuEzZ",
+      "source_intervals_seconds": [
+        [
+          20.24,
+          22.24
+        ]
+      ],
+      "input_gain_db": [
+        0
+      ],
+      "processing": "TIGER-DnR effects mask; mono; native time and pitch",
+      "seconds": 2.0,
+      "peak_dbfs": -8.13,
+      "rms_dbfs": -23.27,
+      "ogg_sha256": "2ce601a84aeaee2ce6c21b90d8467cfdd2fd615cc52e8832d2c3e61e52e4d7c1",
+      "speech_detector": {
+        "max_speech_probability": 0.3057,
+        "seconds_over_0.5": 0.0
+      }
+    },
+    "morgan_charge": {
+      "source_bvid": "BV14M1PzpE9a",
+      "source_intervals_seconds": [
+        [
+          47.4,
+          50.4
+        ]
+      ],
+      "input_gain_db": [
+        0
+      ],
+      "processing": "TIGER-DnR effects mask; mono; native time and pitch",
+      "seconds": 3.0,
+      "peak_dbfs": -8.95,
+      "rms_dbfs": -22.25,
+      "ogg_sha256": "a6e7d14b4b4120788c10a54824566ebbfbebfbb5c91b924279ea0b8a336dffa7",
+      "speech_detector": {
+        "max_speech_probability": 0.0999,
+        "seconds_over_0.5": 0.0
+      }
+    },
+    "excalibur_release": {
+      "source_bvid": "BV1JTGdzuEzZ",
+      "source_intervals_seconds": [
+        [
+          29.651,
+          32.933
+        ]
+      ],
+      "input_gain_db": [
+        0
+      ],
+      "processing": "TIGER-DnR effects mask; mono; native time and pitch",
+      "seconds": 3.282,
+      "peak_dbfs": -4.16,
+      "rms_dbfs": -17.34,
+      "ogg_sha256": "9322b537721cf0fbb080dc1f34f6920f217cde9bf40b73e8a5f369519f362133",
+      "speech_detector": {
+        "max_speech_probability": 0.0904,
+        "seconds_over_0.5": 0.0
+      },
+      "accent_position_in_sample_seconds": 0.292,
+      "physical_stroke_seconds": 0.4,
+      "trimmed_lead_seconds": 0.108
+    },
+    "morgan_release": {
+      "source_bvid": "BV14M1PzpE9a",
+      "source_intervals_seconds": [
+        [
+          57.546,
+          60.406
+        ],
+        [
+          13.092,
+          15.952
+        ]
+      ],
+      "input_gain_db": [
+        12,
+        -4.0
+      ],
+      "processing": "TIGER-DnR effects mask; mono; native time and pitch",
+      "seconds": 2.86,
+      "peak_dbfs": -3.79,
+      "rms_dbfs": -16.04,
+      "ogg_sha256": "3b7772e02f701d2884d61a250a3f3c5601d4fc7a772a9d7dc4206edbf24d2f50",
+      "speech_detector": {
+        "max_speech_probability": 0.1505,
+        "seconds_over_0.5": 0.0
+      },
+      "mix_note": "释放声叠加同一视频的另一处冲击声，两层均以原速播放。",
+      "accent_position_in_sample_seconds": 0.25,
+      "physical_stroke_seconds": 0.35,
+      "trimmed_lead_seconds": 0.1
+    }
+  }
+}
