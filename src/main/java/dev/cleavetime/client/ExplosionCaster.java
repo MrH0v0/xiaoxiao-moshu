@@ -66,7 +66,9 @@ public final class ExplosionCaster {
     static SwordRelic.Pose inHand(ExplosionView.Arms p,int sign) {
         Vec3 axis=new Vec3(.52*sign,.83-.35*p.drive(),-.18-.47*p.drive()).normalize();
         Vec3 edge=axis.cross(new Vec3(.78*sign,-.36,-.60)).scale(sign);
-        return new SwordRelic.Pose(p.grip(sign),axis,edge);
+        double idle=p.material()*(1-p.lift())*(1-p.brace());
+        var grip=p.grip(sign).add(.055*sign*idle,-.12*idle,-.05*idle);
+        return new SwordRelic.Pose(grip,axis,edge);
     }
     public static void poseBody(PlayerModel<?> m,LivingEntity actor,float partial) {
         var p=pose(actor,partial);

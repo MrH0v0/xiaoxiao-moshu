@@ -83,12 +83,14 @@ final class SwordMotion {
     static final class Clock {
         private int previous;
         private double frame, position;
-        private boolean running;
+        private boolean running, projected;
+        boolean fromProjection() { return projected; }
         void stop() { running=false; }
         double at(double now, int report, int gripTicks, boolean solid) {
             if(!running || report<previous) {
                 frame=now;
                 position=report;
+                projected=!solid;
                 running=true;
             }
             previous=report;

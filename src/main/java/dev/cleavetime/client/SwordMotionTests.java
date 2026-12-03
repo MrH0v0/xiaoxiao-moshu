@@ -15,8 +15,14 @@ public final class SwordMotionTests {
             var grip = SwordMotion.grip(form);
             int duration = form == SwordForm.EXCALIBUR ? 7 : 10;
             var clock = new SwordMotion.Clock();
+            // Materialization changes the inventory, not the starting pose of this grip.
+            clock.at(0,-form.gripTicks()-1,form.gripTicks(),false);
+            clock.at(1,-form.gripTicks(),form.gripTicks(),true);
+            test.assertTrue(clock.fromProjection(), "A newly formed sword snapped to the idle carry");
+            clock.stop();
             double start = clock.at(1.75, -form.gripTicks(), form.gripTicks(), true);
-            test.assertTrue(grip.travel(start)==0 && grip.support(start)==0, "Grip skipped the single-handed pose");
+            test.assertTrue(!clock.fromProjection() && grip.travel(start)==0 && grip.support(start)==0,
+                    "Reusing a sword skipped the vanilla carry");
             // Replay repeated packets and then a two-tick update, crossing a client tick.
             double last = start;
             for (int i=1; i<=4*duration; i++) {

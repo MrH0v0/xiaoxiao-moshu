@@ -18,6 +18,11 @@ final class SwordCarry {
 
     static SwordRelic.Pose eyes(HumanoidArm arm, float attack, float equip) {
         PoseStack pose = new PoseStack();
+        moveHand(pose,arm,attack,equip);
+        return place(pose, arm, true);
+    }
+
+    static void moveHand(PoseStack pose,HumanoidArm arm,float attack,float equip) {
         int sign = arm == HumanoidArm.RIGHT ? 1 : -1;
         float rootSwing = Mth.sqrt(attack);
         float arc = Mth.sin(rootSwing * Mth.PI);
@@ -27,7 +32,6 @@ final class SwordCarry {
         pose.mulPose(Axis.ZP.rotationDegrees(sign * -20 * arc));
         pose.mulPose(Axis.XP.rotationDegrees(-80 * arc));
         pose.mulPose(Axis.YP.rotationDegrees(sign * -45));
-        return place(pose, arm, true);
     }
 
     static SwordRelic.Pose body(PlayerModel<?> model, HumanoidArm arm) {

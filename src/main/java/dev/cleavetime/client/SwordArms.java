@@ -31,13 +31,21 @@ final class SwordArms {
         arm.setRotation((float)-Math.acos(Math.clamp(dir.y,-1,1)),(float)Math.atan2(-dir.x,-dir.z),0);
     }
 
+    private static final double INNER_FACE = .070;
+
+    // drawViewArm anchors two fists at their inner faces. For a single fist,
+    // center the handle inside the palm instead.
+    static Vec3 centered(Vec3 grip, HumanoidArm arm) {
+        return grip.add(arm==HumanoidArm.RIGHT?-INNER_FACE:INNER_FACE,0,0);
+    }
+
     static void drawViewArm(PoseStack pose,MultiBufferSource buffers,int light,AbstractClientPlayer player,
                             HumanoidArm hand,Vec3 grip) {
         if(!(Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer))return;
         boolean right=hand==HumanoidArm.RIGHT;
         // A straight arm enters at the lower edge; the inner face of each fist touches the grip.
         int sign=right?1:-1;
-        grip=grip.add(sign*.070,0,0);
+        grip=grip.add(sign*INNER_FACE,0,0);
         Vec3 shoulder=new Vec3(sign*.46,-.66,-.035);
         Vec3 dir=grip.subtract(shoulder).normalize();
         float reach=(float)(1+RitualFrame.smooth((-grip.z-.9)/.61)*.93);

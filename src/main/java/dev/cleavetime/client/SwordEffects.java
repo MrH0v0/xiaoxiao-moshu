@@ -318,31 +318,39 @@ public final class SwordEffects {
         if(e.getHand()!=InteractionHand.MAIN_HAND){if(s.joined()>.001)e.setCanceled(true);return;}
         if(!e.getItemStack().isEmpty() && SpellNet.relic(e.getItemStack())==null)return;
         e.setCanceled(true);
-        var carry=SwordCarry.eyes(actor.getMainArm(),actor.getAttackAnim(e.getPartialTick()),0);
+        double weight=s.weight();
+        // A new sword starts at the outstretched fist. Reusing an item starts at
+        // the vanilla carry pose instead. Keep the origin through the slot update.
+        double projected=localCharge==s.form && localClock.fromProjection() && s.release<0 ? s.visible : 0;
+        float idle=(float)((1-weight)*(1-projected));
+        var carry=SwordCarry.eyes(actor.getMainArm(),idle*e.getSwingProgress(),idle*e.getEquipProgress());
         var camera=game.gameRenderer.getMainCamera();
         var world=authored(actor,s,e.getPartialTick(),true);
         var cast=new SwordRelic.Pose(viewVector(world.grip().subtract(camera.getPosition()),camera),
                 viewVector(world.axis(),camera),viewVector(world.cross(),camera),world.units());
         var sword=cast;
-        if(s.weight()<1){
+        if(weight<1){
             double side=actor.getMainArm()==HumanoidArm.RIGHT?1:-1;
             double reach=1-RitualFrame.smooth((s.held+s.form.introTicks())/14);
-            var grip=carry.grip().add(side*(.105+.06*reach),.06-.13*reach,-.69+.065*reach);
+            var grip=carry.grip().add(new Vec3(side*(.105+.06*reach),.06-.13*reach,-.69+.065*reach).scale(projected));
             var from=new SwordRelic.Pose(grip,carry.axis(),carry.cross());
-            var pivot=alignCarry(from,cast).blend(cast,s.weight());
+            var pivot=alignCarry(from,cast).blend(cast,weight);
             double lift=s.grip().arc(s.held)*s.visible;
             sword=new SwordRelic.Pose(pivot.grip().add(0,lift,0),pivot.axis(),pivot.cross(),pivot.units());
         }
         var mat=e.getPoseStack();int light=e.getPackedLight();
         mat.pushPose();
-        float projection=(float)Mth.lerp(s.weight(),1,1/handFovRatio);
+        float projection=(float)Mth.lerp(weight,1,1/handFovRatio);
         mat.scale(projection,projection,1);
-        if(!actor.isInvisible())for(HumanoidArm arm:HumanoidArm.values()) {
+        if((weight>0 || projected>0) && !actor.isInvisible())for(HumanoidArm arm:HumanoidArm.values()) {
             boolean upper=arm==actor.getMainArm();
             if(!upper && s.joined()<.001)continue;
             int side=arm==HumanoidArm.RIGHT?1:-1;
             Vec3 palm=SwordArms.hand(sword,upper,new Vec3(actor.getMainArm()==HumanoidArm.RIGHT?1:-1,0,0));
-            if(!upper)palm=new Vec3(.40*side,-.69,-.55).lerp(palm,s.joined());
+            if(upper) {
+                var center=sword.grip().add(sword.axis().scale(.04*sword.units()));
+                palm=SwordArms.centered(center,arm).lerp(palm,weight);
+            } else palm=new Vec3(.40*side,-.69,-.55).lerp(palm,s.joined());
             int handLight=s.charge()>.01?SwordRelic.lit(light,s.charge()*.82):light;
             SwordArms.drawViewArm(mat,e.getMultiBufferSource(),handLight,actor,arm,palm);
         }

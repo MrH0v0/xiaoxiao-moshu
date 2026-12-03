@@ -69,8 +69,19 @@ public final class PalmCasting {
         if(staff!=null){
             e.setCanceled(true);
             var pose=ExplosionCaster.inHand(staff,sign);
-            SwordArms.drawViewArm(mat,out,SwordRelic.lit(e.getPackedLight(),.32),p,p.getMainArm(),pose.grip());
+            mat.pushPose();
+            if(staff.material()<1) {
+                // Slide down the shaft and out of view as the last cells settle.
+                double withdraw=smooth((staff.material()-.86)/.14);
+                Vec3 contact=pose.grip().subtract(pose.axis().scale(.63*withdraw));
+                SwordArms.drawViewArm(mat,out,SwordRelic.lit(e.getPackedLight(),.32),p,p.getMainArm(),
+                        SwordArms.centered(contact,p.getMainArm()));
+            } else if(staff.lift()==0 && staff.brace()==0) {
+                SwordCarry.moveHand(mat,p.getMainArm(),e.getSwingProgress(),e.getEquipProgress());
+                mat.translate(-.56F*sign,.52F,.72F);
+            }
             ProjectedRelic.draw(mat,out,e.getPackedLight(),null,pose,staff.material());
+            mat.popPose();
             return;
         }
         var s=seal(p,e.getPartialTick());
