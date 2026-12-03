@@ -146,7 +146,7 @@ public final class SwordEffects {
             var state=SpellNet.clientState();
             form=carried!=null?carried:state.mode().sword;
             if(form==null || carried==null && !StaffControls.holding(game)){localCharge=null;return null;}
-            boolean current=state.mode().sword==form && actor.isCreative();
+            boolean current=state.mode().sword==form && SpellNet.canChannel(actor);
             int tick=current && carried!=null?state.swordTicks():-1;
             boolean preparing=current && state.introTicks()>=0
                     && (carried!=null || state.introTicks()<form.projectionTicks());

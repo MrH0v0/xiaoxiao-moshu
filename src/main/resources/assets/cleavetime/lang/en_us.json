@@ -99,7 +99,7 @@
   "message.cleavetime.gash": "Carved an opening through %s blocks",
   "message.cleavetime.mob_cut": "Severed %s creatures",
   "message.cleavetime.mob_gash": "Carved %s blocks · severed %s creatures",
-  "message.cleavetime.creative": "Casting requires Creative Mode and an empty main hand",
+  "message.cleavetime.casting_unavailable": "In Survival or Creative, empty your main hand to choose a spell, or hold a projected sword or staff to cast",
   "message.cleavetime.time_aim": "Aim at a loaded block within %s blocks and inside the world border",
   "message.cleavetime.history_unavailable": "Incomplete history. Keep the full area loaded for 20 seconds before casting again",
   "message.cleavetime.time_boundary": "A linked change crosses the seal and cannot be restored in full",

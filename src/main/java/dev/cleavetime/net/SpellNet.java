@@ -312,7 +312,7 @@ public final class SpellNet {
     }
 
     public static boolean canChannel(Player player) {
-        return player.isAlive() && player.isCreative() && player.containerMenu == player.inventoryMenu
+        return player.isAlive() && player.mayBuild() && player.containerMenu == player.inventoryMenu
                 && (player.getMainHandItem().isEmpty() || relic(player.getMainHandItem()) != null);
     }
 
@@ -392,7 +392,7 @@ public final class SpellNet {
                 HourSpells.release(player,control.hour);
             } else if (control.casting()) release(player, control);
         } else if (!canChannel(player)) {
-            player.displayClientMessage(Component.translatable("message.cleavetime.creative"), true);
+            player.displayClientMessage(Component.translatable("message.cleavetime.casting_unavailable"), true);
         } else if (item == null || action == Action.SWORD_PRESS || action == Action.SWORD_RELEASE
                 || action == Action.EXPLOSION_PRESS || action == Action.EXPLOSION_RELEASE) {
             Mode selected = item == null ? control.mode : item;

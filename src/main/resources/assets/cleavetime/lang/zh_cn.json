@@ -95,7 +95,7 @@
   "message.cleavetime.gash": "已削开 %s 格",
   "message.cleavetime.mob_cut": "斩断 %s 只生物",
   "message.cleavetime.mob_gash": "削开 %s 格 · 斩断 %s 只生物",
-  "message.cleavetime.creative": "创造模式下空出主手再施法",
+  "message.cleavetime.casting_unavailable": "生存或创造模式下，空出主手选术，或手持投影的圣剑、法杖施法",
   "message.cleavetime.time_aim": "请瞄准世界边界内、%s 格以内已加载的方块",
   "message.cleavetime.history_unavailable": "阵内历史不足。请让整个范围连续加载 20 秒后再施法",
   "message.cleavetime.time_boundary": "有一项变化跨过阵界，无法完整回溯",

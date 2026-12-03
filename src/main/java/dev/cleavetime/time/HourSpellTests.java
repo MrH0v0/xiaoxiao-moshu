@@ -170,8 +170,16 @@ public final class HourSpellTests {
     }
     @GameTest(template="arena",batch="cleavetime_hours_c")
     public static void handPlacedBridgeRepeatsInOrder(GameTestHelper t) {
+        checkHandPlacedBridge(t,GameType.CREATIVE);
+    }
+    @GameTest(template="arena",batch="cleavetime_hours_c")
+    public static void survivalHandPlacementsFeedTheNinthHour(GameTestHelper t) {
+        checkHandPlacedBridge(t,GameType.SURVIVAL);
+    }
+    private static void checkHandPlacedBridge(GameTestHelper t,GameType mode) {
         var l=t.getLevel(); BlockPos first=t.absolutePos(new BlockPos(4,63,4));
         var p=caster(t,Vec3.atCenterOf(first).add(-2,1,0),Vec3.atCenterOf(first));
+        p.setGameMode(mode);
         for(int i=0;i<3;i++) {
             BlockPos floor=first.east(i).below();
             l.setBlock(floor,Blocks.STONE.defaultBlockState(),18);
@@ -180,7 +188,7 @@ public final class HourSpellTests {
             p.gameMode.useItemOn(p,l,p.getMainHandItem(),InteractionHand.MAIN_HAND,hit);
         }
         p.getInventory().setItem(0,ItemStack.EMPTY);
-        t.assertTrue(HourStructures.build(p,first.east(6)),"ordinary creative hand placements must enter construction history");
+        t.assertTrue(HourStructures.build(p,first.east(6)),mode+" hand placements must enter construction history");
         t.runAfterDelay(3,()->t.assertTrue(l.getBlockState(first.east(3)).is(Blocks.STONE_BRICKS)
                 && l.getBlockState(first.east(5)).isAir(),"first stone precedes its lamp"));
         t.runAfterDelay(16,()->{

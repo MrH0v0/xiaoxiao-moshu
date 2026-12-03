@@ -76,6 +76,47 @@ public final class MindMenuTests {
         t.succeed();
     }
     @GameTest(template="arena",batch="cleavetime_mind")
+    public static void survivalCanSelectCastAndReuseAProjection(GameTestHelper t) {
+        var p=equip(t);
+        var rate=t.getLevel().getServer().tickRateManager();
+        float before=rate.tickrate();
+        try {
+            p.setGameMode(GameType.SURVIVAL);
+            MindMenu.input(p,MindMenu.OPEN);
+            MindMenu.input(p,10);
+            SpellNet.handle(p,SpellNet.Action.TIME_PRESS);
+            t.assertTrue(SpellNet.loadedHour(p)==10 && rate.tickrate()==before
+                    && dev.cleavetime.time.HourField.in(t.getLevel()).stream()
+                    .anyMatch(f->f.owner().equals(p.getUUID()) && f.hour()==10),
+                    "Survival must select an hour, exit the wheel and cast it");
+            SpellNet.handle(p,SpellNet.Action.CANCEL);
+            SpellNet.handle(p,SpellNet.Action.SELECT_EXCALIBUR);
+            SpellNet.handle(p,SpellNet.Action.SWORD_PRESS);
+            var sword=SpellNet.Mode.EXCALIBUR.sword;
+            for(int i=0;i<sword.projectionTicks();i++) SpellNet.afterTick(p);
+            SpellNet.handle(p,SpellNet.Action.CANCEL);
+            t.assertTrue(p.getMainHandItem().is(CleaveTime.EXCALIBUR.get()) && !SpellNet.canCast(p),
+                    "Survival projection must occupy the slot and leave the empty-hand wheel disabled");
+            SpellNet.handle(p,SpellNet.Action.SWORD_PRESS);
+            for(int i=0;i<sword.gripTicks();i++) SpellNet.afterTick(p);
+            t.assertTrue(SpellNet.state(p).swordTicks()==0,"Equipped sword must charge without another projection");
+            p.setGameMode(GameType.SPECTATOR);
+            SpellNet.afterTick(p);
+            t.assertTrue(SpellNet.state(p).swordTicks()<0,"Spectating must interrupt the charge");
+            p.getInventory().selected=1;
+            for(var mode : new GameType[]{GameType.SPECTATOR,GameType.ADVENTURE}) {
+                p.setGameMode(mode);
+                MindMenu.input(p,MindMenu.OPEN);
+                SpellNet.handle(p,SpellNet.Action.SWORD_PRESS);
+                t.assertTrue(rate.tickrate()==before && SpellNet.state(p).introTicks()<0,
+                        "Restricted mode must not slow the world or project an item");
+            }
+        } finally {
+            SpellNet.leave(p);
+        }
+        t.succeed();
+    }
+    @GameTest(template="arena",batch="cleavetime_mind")
     public static void hitEveryIllustrationAndHour(GameTestHelper t) {
         for(var s:MindDial.Seal.values())
             t.assertTrue(MindDial.hit(s.x,s.y)==s,"visible world must be clickable: "+s);

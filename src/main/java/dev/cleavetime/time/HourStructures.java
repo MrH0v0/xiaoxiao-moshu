@@ -107,7 +107,7 @@ public final class HourStructures {
     }
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void placed(BlockEvent.EntityPlaceEvent e) {
-        if(e.getLevel() instanceof ServerLevel l && e.getEntity() instanceof ServerPlayer p && p.isCreative()) {
+        if(e.getLevel() instanceof ServerLevel l && e.getEntity() instanceof ServerPlayer p && p.mayBuild()) {
             if(e instanceof BlockEvent.EntityMultiPlaceEvent multi) {
                 for(var snap:multi.getReplacedBlockSnapshots()) record(p,snap.getPos(),l.getBlockState(snap.getPos()));
             } else record(p,e.getPos(),e.getPlacedBlock());
