@@ -663,6 +663,36 @@ void integrate(vec4 fx,float stepSize,float power,inout vec3 color,inout float a
     float opacity=(1.-exp(-max(0.,fx.a)*stepSize*power))*(1.-alpha);
     color+=fx.rgb*opacity;alpha+=opacity;
 }
+// The heel of the cut sends a low roll back down both banks. Sample the scene
+// itself: the front climbs steps, but only upward-facing ground retains veins.
+vec3 recoilLight(vec3 point,float t,bool dark,bool wet){
+    vec3 foot=Origin+Axis*2.2;
+    foot.y=Origin.y+Style.y;
+    vec3 delta=point-foot;
+    float spread=1.+.24*(sqrt(Style.z)-1.);
+    vec2 q=vec2(dot(delta,Across),dot(delta.xz,normalize(Axis.xz)))/spread;
+    float r=length(q*vec2(.89,1.));
+    if(r>33. || abs(delta.y)>4.5)return vec3(0.);
+    vec3 normal=cross(dFdx(point),dFdy(point));
+    float level=smoothstep(.68,.97,abs(normal.y)/max(.000001,length(normal)));
+    vec3 field=texture(Sampler1,q*.047).rgb;
+    vec3 grain=texture(Sampler1,q*vec2(.102,.164)+field.rg*.14).rgb;
+    float roll=(dark?28.:24.)*(1.-exp(-.26*t));
+    float back=roll-r+3.*(field.g-.50)+1.12*(grain.r-.5);
+    float sweep=smoothstep(-1.,.25,back)*fade(1.,6.2,back);
+    float sheet=exp(-sq((back-.77*grain.b)/(.19+1.24*sq(grain.g))))*smoothstep(.28,.69,field.b);
+    float ember=smoothstep(.15,1.1,back)*fade(5.,18.,r);
+    float seed=field.r+.32*(grain.b-.5)-.49;
+    float veins=exp(-abs(seed)*58.)*smoothstep(.35,.62,grain.r+.22*field.b);
+    float flank=.42+.58*smoothstep(.08,.62,abs(q.x)/(r+.05));
+    float onset=smoothstep(0.,.64,t)*fade(2.1,10.8,t);
+    float weight=flank*onset*fade(.25,4.5,abs(delta.y))*fade(20.,32.,r);
+    vec3 tint=dark?vec3(.96,.02,.13):vec3(1.,.54,.043);
+    vec3 hot=dark?vec3(1.,.31,.28):ivory;
+    vec3 wash=tint*(.69*sweep+.38*ember)*(.55+grain.r);
+    wash+=level*(hot*sheet+mix(tint,hot,.44)*veins*ember*(wet?.38:1.58));
+    return weight*wash;
+}
 void main(){
     bool dark=Style.x>.5;float len=max(Params.x,.01),t=Params.y,clock=Params.z,power=Params.w;
     float depth=texture(Sampler0,uv).r;
@@ -678,7 +708,10 @@ void main(){
         float contact=smoothstep(-.1,.52,t)*fade(1.15,9.4,t)
                       *exp(-length(s-vec3(0.,-.80,.68))/3.7);
         vec3 reflected=dark?vec3(.73,.037,.17):vec3(.87,.43,.086);
-        fragColor=vec4(reflected*(.42*glow+.28*contact)*power,0.);
+        vec3 shine=reflected*(.42*glow+.28*contact);
+        if(clock>.5 && len>=2.2 && t<11.2)
+            shine+=recoilLight(point,max(0.,t-2.2/(dark?10.:15.)),dark,clock>1.5);
+        fragColor=vec4(shine*power,0.);
         return;
     }
     float land=depth>.999995?4096.:max(0.,dot(point,dir));
