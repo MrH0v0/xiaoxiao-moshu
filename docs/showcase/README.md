@@ -40,4 +40,4 @@ Minecraft Java 1.21.1　◆　NeoForge 21.1.268　◆　生存 / 创造
 2. 在生存或创造模式选中快捷栏空格。长按 `Tab`，移到图标，松开选术。
 3. 按住右键施法。想换术时，先切回空格。第一次试斩或爆裂，建议远离建筑。
 
-[完整操作手册](../../README.md#选法术)　·　[版本与测试记录](https://github.com/MrH0v0/xiaoxiao-moshu/releases/tag/v0.6.0-dev.g3c0fea3aa564)　·　[历史下载](https://github.com/MrH0v0/xiaoxiao-moshu/releases)
+[法术速查](../../README.md#选法术)　·　[版本与测试记录](https://github.com/MrH0v0/xiaoxiao-moshu/releases/tag/v0.6.0-dev.g3c0fea3aa564)　·　[历史下载](https://github.com/MrH0v0/xiaoxiao-moshu/releases)
