@@ -1,3 +1,11 @@
+[![小小魔术 · 打开法术图鉴](docs/showcase/cover.jpg)](docs/showcase/README.md)
+
+<div align="center">
+
+**[↓ 下载试玩版 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/cleavetime-0.6.0-dev.g3c0fea3aa564.jar)　 ·　 [▶ 宣传片 · 47 秒 MP4](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/small-magic-trailer.mp4)**　·　[**法术图鉴**](docs/showcase/README.md)
+
+</div>
+
 # 小小魔术
 
 Minecraft Java 1.21.1 的 NeoForge 魔法模组。**主线采用空手施法。** 在生存或创造模式选中快捷栏空格，长按 `Tab` 选术，按住右键施法。
