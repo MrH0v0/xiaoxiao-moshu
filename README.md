@@ -1,8 +1,8 @@
-[![小小魔术 · 打开法术图鉴](docs/showcase/cover.jpg)](docs/showcase/README.md)
+[![小小魔术 · 七重圆环与双圣剑 · 下载实机宣传片](docs/showcase/cover.jpg)](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/ward-twin-swords-1080p60.mp4)
 
 <div align="center">
 
-**[↓ 下载试玩版 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/cleavetime-0.6.0-dev.g3c0fea3aa564.jar)　 ·　 [▶ 宣传片 · 47 秒 MP4](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/small-magic-trailer.mp4)**　·　[**法术图鉴**](docs/showcase/README.md)
+**[↓ 下载试玩版 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/cleavetime-0.6.0-dev.g3c0fea3aa564.jar)　 ·　 [▶ 七重圆环与双圣剑 · 56 秒 · 1080p60 MP4](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/ward-twin-swords-1080p60.mp4)**　·　[**法术图鉴**](docs/showcase/README.md)
 
 </div>
 

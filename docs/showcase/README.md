@@ -1,4 +1,4 @@
-[![小小魔术 · 金色剑光贯穿方块大地](cover.jpg)](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/small-magic-trailer.mp4)
+[![小小魔术 · 七重圆环与双圣剑 · 下载实机宣传片](cover.jpg)](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/ward-twin-swords-1080p60.mp4)
 
 <div align="center">
 
@@ -8,7 +8,7 @@
 
 Minecraft Java 1.21.1　◆　NeoForge 21.1.268　◆　生存 / 创造
 
-**[↓ 下载试玩版 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/cleavetime-0.6.0-dev.g3c0fea3aa564.jar)　 ·　 [▶ 宣传片 · 47 秒 MP4](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/small-magic-trailer.mp4)**
+**[↓ 下载试玩版 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/cleavetime-0.6.0-dev.g3c0fea3aa564.jar)　 ·　 [▶ 七重圆环与双圣剑 · 56 秒 · 1080p60 MP4](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/ward-twin-swords-1080p60.mp4)**
 
 </div>
 
