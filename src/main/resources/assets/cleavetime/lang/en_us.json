@@ -1,4 +1,7 @@
 {
+  "gamerule.cleavetimeTerrainDestruction": "Allow spell terrain destruction",
+  "gamerule.cleavetimeTerrainDestruction.description": "Allow Small Magic spells to remove or overwrite terrain.",
+  "message.cleavetime.terrain_protected": "Spell terrain destruction is disabled in this world",
   "mind.cleavetime.equipped": "%s · %s",
   "mind.cleavetime.h1.aim": "Aim at a moving cart, active creature or flying projectile",
   "mind.cleavetime.h2.aim": "Aim at a block or creature to cast a five-block slow field",

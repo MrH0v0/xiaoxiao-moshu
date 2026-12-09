@@ -4,6 +4,7 @@ import dev.cleavetime.CleaveTime;
 import dev.cleavetime.cleave.TerrainCut;
 import dev.cleavetime.explosion.ExplosionCast.Stage;
 import dev.cleavetime.world.LoadedBlockView;
+import dev.cleavetime.world.TerrainDestruction;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -87,7 +88,7 @@ public final class ExplosionSpell {
             if (!level.hasChunkAt(BlockPos.containing(p))) return true;
             strike(p);
         }
-        return excavate(p,age-ExplosionCast.IMPACT,budget);
+        return !TerrainDestruction.allowed(level) || excavate(p,age-ExplosionCast.IMPACT,budget);
     }
     private static List<BlockPos> columns() {
         var offsets = new ArrayList<BlockPos>();

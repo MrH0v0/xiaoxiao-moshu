@@ -1,6 +1,7 @@
 package dev.cleavetime.time;
 
 import dev.cleavetime.cleave.FlyingStructure;
+import dev.cleavetime.world.TerrainDestruction;
 import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -150,8 +151,9 @@ public final class HourStructures {
         book.builds.put(p.getUUID(),new Build(dest,0)); return true;
     }
     private static boolean free(ServerLevel l,BlockPos p) {
-        return !l.isOutsideBuildHeight(p) && l.getWorldBorder().isWithinBounds(p) && l.hasChunkAt(p)
-                && (l.getBlockState(p).isAir() || l.getBlockState(p).liquid());
+        if(l.isOutsideBuildHeight(p) || !l.getWorldBorder().isWithinBounds(p) || !l.hasChunkAt(p)) return false;
+        var state=l.getBlockState(p);
+        return state.isAir() || state.liquid() && TerrainDestruction.allowed(l);
     }
     static void tick(ServerLevel l) {
         var b=LEVELS.get(l); if(b==null) return;

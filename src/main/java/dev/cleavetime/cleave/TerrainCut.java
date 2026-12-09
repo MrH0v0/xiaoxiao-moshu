@@ -1,5 +1,6 @@
 package dev.cleavetime.cleave;
 
+import dev.cleavetime.world.TerrainDestruction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -271,6 +272,7 @@ public final class TerrainCut {
     }
 
     static void apply(ServerLevel level,Map<BlockPos,BlockState> opening,boolean cutFluid) {
+        if (!TerrainDestruction.allowed(level)) return;
         int staged=Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
         opening.forEach((p,state) -> level.setBlock(p,cutFluid ? Blocks.AIR.defaultBlockState()
             : state.getFluidState().createLegacyBlock(),staged));

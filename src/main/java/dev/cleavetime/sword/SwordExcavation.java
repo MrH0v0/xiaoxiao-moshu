@@ -2,6 +2,7 @@ package dev.cleavetime.sword;
 
 import dev.cleavetime.cleave.TerrainCut;
 import dev.cleavetime.world.LoadedBlockView;
+import dev.cleavetime.world.TerrainDestruction;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -63,6 +64,7 @@ final class SwordExcavation {
     void apply(ServerPlayer caster,@Nullable SwordBeam.Cover cover) {
         if (columns==0) return;
         var level = caster.serverLevel();
+        if (!TerrainDestruction.allowed(level)) return;
         var view = new LoadedBlockView(level);
         var collision = CollisionContext.of(caster);
         var special = new LinkedHashMap<BlockPos,BlockState>();

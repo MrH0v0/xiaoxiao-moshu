@@ -1,6 +1,7 @@
 package dev.cleavetime.sword;
 
 import dev.cleavetime.world.LoadedBlockView;
+import dev.cleavetime.world.TerrainDestruction;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -14,6 +15,7 @@ final class SwordTerrain {
     private SwordTerrain() {}
 
     static void open(ServerPlayer caster, SwordBeam beam, double from, double to, SwordBeam.Cover tornCover) {
+        if (!TerrainDestruction.allowed(caster.serverLevel())) return;
         Vec3 origin = beam.origin(), axis = beam.end().subtract(origin).normalize();
         double horizontal = axis.horizontalDistance();
         from = Math.max(from,SwordBeam.LAUNCH_CLEARANCE);
@@ -93,6 +95,7 @@ final class SwordTerrain {
         }
 
         boolean advance(ServerPlayer caster) {
+            if (!TerrainDestruction.allowed(caster.serverLevel())) return true;
             // Bound both the serialization burst and time spent on dense structures per game tick.
             long started = System.nanoTime();
             int limit = Math.min(chunks.size(),next+12);

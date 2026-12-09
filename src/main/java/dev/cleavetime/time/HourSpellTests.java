@@ -2,6 +2,7 @@ package dev.cleavetime.time;
 
 import dev.cleavetime.CleaveTime;
 import dev.cleavetime.cleave.FlyingStructure;
+import dev.cleavetime.world.TerrainDestruction;
 import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -150,6 +151,29 @@ public final class HourSpellTests {
                 && chest.getItem(3).getCount()==7,"only the new landing owns the original chest contents");
         t.succeed();
     }
+    @GameTest(template="arena",batch="cleavetime_hours_lift_protection")
+    public static void protectionBlocksReclaimButLetsExistingFlightLand(GameTestHelper t) {
+        var l=t.getLevel();
+        BlockPos origin=t.absolutePos(new BlockPos(3,54,3)), dest=origin.south();
+        var state=Blocks.STONE.defaultBlockState();
+        var rule=l.getGameRules().getRule(TerrainDestruction.RULE);
+        boolean previous=rule.get();
+        try {
+            l.setBlock(origin,state,18);
+            l.setBlock(dest,Blocks.AIR.defaultBlockState(),18);
+            var shape=Map.of(BlockPos.ZERO,state);
+            rule.set(false,l.getServer());
+            t.assertTrue(FlyingStructure.reclaim(l,origin,shape)==null && l.getBlockState(origin)==state
+                    && l.getEntitiesOfClass(FlyingStructure.class,new AABB(origin)).isEmpty(),"protected block entered flight");
+            rule.set(true,l.getServer());
+            var flight=FlyingStructure.reclaim(l,origin,shape);
+            t.assertTrue(flight!=null && l.getBlockState(origin).isAir(),"re-enabled reclaim did not take the block");
+            rule.set(false,l.getServer());
+            t.assertTrue(flight.landAt(l,dest) && flight.isRemoved() && l.getBlockState(dest)==state,
+                    "flight already in progress failed to land under protection");
+            t.succeed();
+        } finally { rule.set(previous,l.getServer()); }
+    }
     @GameTest(template="arena",batch="cleavetime_hours_b")
     public static void repriseTheWolfAndReplayTheOldSwing(GameTestHelper t) {
         var l=t.getLevel(); var origin=t.absolutePos(new BlockPos(3,42,3)); Vec3 a=Vec3.atCenterOf(origin);
@@ -175,6 +199,43 @@ public final class HourSpellTests {
     @GameTest(template="arena",batch="cleavetime_hours_c")
     public static void survivalHandPlacementsFeedTheNinthHour(GameTestHelper t) {
         checkHandPlacedBridge(t,GameType.SURVIVAL);
+    }
+    @GameTest(template="arena",batch="cleavetime_hours_build_protection")
+    public static void constructionRechecksProtectionForQueuedCells(GameTestHelper t) {
+        var l=t.getLevel();
+        t.runAfterDelay(2-(l.getGameTime()&1),()->{
+            BlockPos source=t.absolutePos(new BlockPos(4,63,4)), dest=source.east();
+            var p=caster(t,Vec3.atCenterOf(source).add(-2,1,0),Vec3.atCenterOf(source));
+            var rule=l.getGameRules().getRule(TerrainDestruction.RULE);
+            boolean previous=rule.get();
+            var brick=Blocks.STONE_BRICKS.defaultBlockState();
+            var water=Blocks.WATER.defaultBlockState();
+            try {
+                l.setBlock(source,brick,18);
+                HourStructures.record(p,source,brick);
+                l.setBlock(dest,water,18);
+                rule.set(false,l.getServer());
+                t.assertTrue(!HourStructures.build(p,dest),"protected construction accepted water");
+                l.setBlock(dest,Blocks.AIR.defaultBlockState(),18);
+                t.assertTrue(HourStructures.build(p,dest),"protected construction rejected air");
+                HourStructures.tick(l);
+                t.assertTrue(l.getBlockState(dest)==brick,"protected construction did not fill air");
+                l.setBlock(dest,water,18);
+                rule.set(true,l.getServer());
+                t.assertTrue(HourStructures.build(p,dest),"enabled construction rejected water");
+                rule.set(false,l.getServer());
+                HourStructures.tick(l);
+                t.assertTrue(l.getBlockState(dest)==water,"queued construction displaced water after protection was enabled");
+                rule.set(true,l.getServer());
+                t.assertTrue(HourStructures.build(p,dest),"aborted construction did not release its job");
+                HourStructures.tick(l);
+                t.assertTrue(l.getBlockState(dest)==brick,"re-enabled construction did not replace water");
+                t.succeed();
+            } finally {
+                rule.set(previous,l.getServer());
+                p.discard();
+            }
+        });
     }
     private static void checkHandPlacedBridge(GameTestHelper t,GameType mode) {
         var l=t.getLevel(); BlockPos first=t.absolutePos(new BlockPos(4,63,4));

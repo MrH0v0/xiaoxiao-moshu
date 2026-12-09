@@ -4,6 +4,7 @@ import dev.cleavetime.cleave.FlyingStructure;
 import dev.cleavetime.mixin.BlockEventAccessor;
 import dev.cleavetime.mixin.LivingDeathAccessor;
 import dev.cleavetime.mixin.LoadedChunksAccessor;
+import dev.cleavetime.world.TerrainDestruction;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.*;
@@ -34,7 +35,7 @@ public final class LocalTime {
     public static final int HISTORY_TICKS = 400;
     public static final int HALF_SIZE = 80;
     public static final int MAX_REWOUND_BLOCKS = 12;
-    public enum Result { SUCCESS, HISTORY_UNAVAILABLE, BOUNDARY, CONFLICT }
+    public enum Result { SUCCESS, HISTORY_UNAVAILABLE, BOUNDARY, CONFLICT, TERRAIN_PROTECTED }
     private static final Map<ServerLevel, Timeline> LEVELS = new IdentityHashMap<>();
     private LocalTime() {}
 
@@ -525,11 +526,14 @@ public final class LocalTime {
             plan.entities.putAll(f.entities);
             f.schedules.forEach((key,queue) -> { if (plan.queues.containsKey(key)) plan.queues.put(key,queue); });
         }
+        boolean terrainDestruction=TerrainDestruction.allowed(level);
         for (var it=plan.blocks.entrySet().iterator();it.hasNext();) {
             var entry=it.next();
             BlockPos pos=entry.getKey();
             BlockBefore before=entry.getValue();
             BlockState live=level.getBlockState(pos);
+            if (!terrainDestruction && !live.isAir() && live.getBlock()!=before.state.getBlock())
+                return Result.TERRAIN_PROTECTED;
             if (before.equals(BlockBefore.capture(level,live,level.getBlockEntity(pos)))) { it.remove(); continue; }
             if (before.tag!=null) {
                 BlockEntity prepared=BlockEntity.loadStatic(pos,before.state,before.tag.copy(),level.registryAccess());

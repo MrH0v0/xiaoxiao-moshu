@@ -1,5 +1,6 @@
 package dev.cleavetime.time;
 
+import dev.cleavetime.world.TerrainDestruction;
 import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -55,6 +56,10 @@ public final class HourSpells {
     }
     public static void press(ServerPlayer p,int hour) {
         var l=p.serverLevel(); var hit=sight(p);
+        if(hour==6 && hit.getType()!=HitResult.Type.MISS && !TerrainDestruction.allowed(l)) {
+            p.displayClientMessage(Component.translatable("message.cleavetime.terrain_protected"),true);
+            return;
+        }
         Vec3 end=hit.getLocation();
         Entity body=target(p,end);
         if(hour==3 && body==null && p.getVehicle()!=null) body=p.getVehicle();

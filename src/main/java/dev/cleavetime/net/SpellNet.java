@@ -562,6 +562,7 @@ public final class SpellNet {
             case HISTORY_UNAVAILABLE -> "history_unavailable";
             case BOUNDARY -> "time_boundary";
             case CONFLICT -> "time_conflict";
+            case TERRAIN_PROTECTED -> "terrain_protected";
             case SUCCESS -> throw new IllegalStateException();
         };
         player.displayClientMessage(Component.translatable("message.cleavetime." + key), true);

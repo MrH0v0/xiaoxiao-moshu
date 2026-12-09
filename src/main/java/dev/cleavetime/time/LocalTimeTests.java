@@ -1,6 +1,8 @@
 package dev.cleavetime.time;
 
+import dev.cleavetime.world.TerrainDestruction;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
@@ -12,6 +14,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -70,6 +73,54 @@ public final class LocalTimeTests {
             h.assertTrue(LocalTime.restore(player,center)==LocalTime.Result.BOUNDARY && level.getBlockState(center).is(Blocks.GOLD_BLOCK),"cross-boundary operation partially rewound");
             h.succeed();
         } finally { LocalTime.unload(level); player.discard(); }
+    }
+
+    @GameTest(template="arena",batch="cleavetime_history_terrain_protection")
+    public static void terrainProtectionChecksTheWholeRewind(GameTestHelper h) {
+        ServerLevel level=h.getLevel();
+        BlockPos center=h.absolutePos(new BlockPos(7,4,7)), placed=center.east(), removed=center.west(), rotated=center.north();
+        var rule=level.getGameRules().getRule(TerrainDestruction.RULE);
+        boolean previous=rule.get();
+        ServerPlayer player=h.makeMockServerPlayerInLevel();
+        var log=Blocks.OAK_LOG.defaultBlockState();
+        var sideways=log.setValue(BlockStateProperties.AXIS,Direction.Axis.X);
+        try {
+            player.setPos(Vec3.atCenterOf(center));
+            level.setBlockAndUpdate(center,Blocks.STONE.defaultBlockState());
+            level.setBlockAndUpdate(placed,Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(removed,Blocks.STONE.defaultBlockState());
+            level.setBlockAndUpdate(rotated,log);
+            HistoryFixture.start(level,center);
+            HistoryFixture.advance(level,400);
+            var point=LocalTime.mark(level);
+            rule.set(false,level.getServer());
+            level.setBlockAndUpdate(center,Blocks.GLASS.defaultBlockState());
+            level.setBlockAndUpdate(removed,Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(rotated,sideways);
+            h.assertTrue(LocalTime.check(player,center,point)==LocalTime.Result.TERRAIN_PROTECTED,"preview allowed a solid block replacement");
+            h.assertTrue(LocalTime.restore(player,center,point,null)==LocalTime.Result.TERRAIN_PROTECTED
+                    && level.getBlockState(center).is(Blocks.GLASS) && level.getBlockState(removed).isAir()
+                    && level.getBlockState(rotated)==sideways,"rejected rewind changed part of the world");
+            level.setBlockAndUpdate(center,Blocks.STONE.defaultBlockState());
+            level.setBlockAndUpdate(placed,Blocks.GLASS.defaultBlockState());
+            h.assertTrue(LocalTime.restore(player,center,point,null)==LocalTime.Result.TERRAIN_PROTECTED
+                    && level.getBlockState(placed).is(Blocks.GLASS),"rewind removed a protected block");
+            level.setBlockAndUpdate(placed,Blocks.AIR.defaultBlockState());
+            h.assertTrue(LocalTime.restore(player,center,point,null)==LocalTime.Result.SUCCESS
+                    && level.getBlockState(removed).is(Blocks.STONE) && level.getBlockState(rotated)==log,
+                    "protected rewind failed to fill air or restore a same-block property");
+            level.setBlockAndUpdate(center,Blocks.GLASS.defaultBlockState());
+            level.setBlockAndUpdate(placed,Blocks.GLASS.defaultBlockState());
+            rule.set(true,level.getServer());
+            h.assertTrue(LocalTime.restore(player,center,point,null)==LocalTime.Result.SUCCESS
+                    && level.getBlockState(center).is(Blocks.STONE) && level.getBlockState(placed).isAir(),
+                    "re-enabled rewind failed to replace or remove a block");
+            h.succeed();
+        } finally {
+            rule.set(previous,level.getServer());
+            LocalTime.unload(level);
+            player.discard();
+        }
     }
 
     @GameTest(template="arena",batch="cleavetime_history_crossings")

@@ -2,6 +2,7 @@ package dev.cleavetime.cleave;
 
 import dev.cleavetime.CleaveConfig;
 import dev.cleavetime.time.LocalTime;
+import dev.cleavetime.world.TerrainDestruction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -100,7 +101,8 @@ public final class Cleave {
             for (Segment segment : segments)
                 for (BlockPos p : segment.samples.keySet()) opening.computeIfAbsent(p,level::getBlockState);
         } else for (var wound : TerrainCut.allocate(level, eye, range, planned)) opening.putAll(wound);
-        if (!opening.isEmpty()) {
+        boolean carve = TerrainDestruction.allowed(level);
+        if (carve && !opening.isEmpty()) {
             AABB bounds = new AABB(opening.keySet().iterator().next());
             for (BlockPos pos : opening.keySet()) bounds = bounds.minmax(new AABB(pos));
             LocalTime.transaction(level, bounds);
@@ -118,13 +120,13 @@ public final class Cleave {
 
         // Raycast against the original surfaces before the blocks are removed.
         for (Segment segment : segments) segment.locate(level, eye, range, opening);
-        TerrainCut.apply(level, opening, true);
+        if (carve) TerrainCut.apply(level, opening, true);
         boolean firstHit = true;
         for (Segment segment : segments) {
             if (segment.impact == null) continue;
             Map<BlockPos,BlockState> local = new LinkedHashMap<>();
-            for (var wound : segment.wounds) local.putAll(wound.opened);
-            if (unbound) {
+            if (carve) for (var wound : segment.wounds) local.putAll(wound.opened);
+            if (carve && unbound) {
                 // Only surface contacts need lip effects, even for a mountain-sized opening.
                 for (var hit : segment.impact.stroke().hits()) {
                     BlockPos p=BlockPos.containing(hit.point().add(segment.forward.scale(0.01)));
@@ -139,8 +141,9 @@ public final class Cleave {
                 unbound ? CleaveEffects.Disc.of(eye,segment,sky) : null);
             firstHit = false;
         }
-        if (killed == 0) return Component.translatable("message.cleavetime.gash", opening.size());
-        if (opening.isEmpty()) return Component.translatable("message.cleavetime.mob_cut", killed);
+        if (killed == 0) return carve ? Component.translatable("message.cleavetime.gash", opening.size())
+                : Component.translatable("message.cleavetime.terrain_protected");
+        if (!carve || opening.isEmpty()) return Component.translatable("message.cleavetime.mob_cut", killed);
         return Component.translatable("message.cleavetime.mob_gash", opening.size(), killed);
     }
 }

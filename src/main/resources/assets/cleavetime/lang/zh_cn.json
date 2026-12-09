@@ -1,4 +1,7 @@
 {
+  "gamerule.cleavetimeTerrainDestruction": "允许法术破坏地形",
+  "gamerule.cleavetimeTerrainDestruction.description": "允许小小魔术的法术移除或覆盖地形方块。",
+  "message.cleavetime.terrain_protected": "本世界已关闭法术地形破坏",
   "mind.cleavetime.equipped": "%s　%s",
   "mind.cleavetime.h1.aim": "瞄准正在行进的矿车、移动的生物或飞行物",
   "mind.cleavetime.h2.aim": "瞄准方块或生物，布下五格慢时圈",

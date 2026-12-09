@@ -1,5 +1,6 @@
 package dev.cleavetime.sword;
 
+import dev.cleavetime.world.TerrainDestruction;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -19,6 +20,34 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder("cleavetime")
 @PrefixGameTestTemplate(false)
 public final class SwordExcavationTests {
+    @GameTest(template="arena",batch="cleavetime_sword_terrain_rule")
+    public static void swordDirectExcavationFollowsTerrainRule(GameTestHelper test) {
+        var level = test.getLevel();
+        var rule = level.getGameRules().getRule(TerrainDestruction.RULE);
+        boolean saved = rule.get();
+        var caster = test.makeMockServerPlayerInLevel();
+        var pos = test.absolutePos(new BlockPos(2,114,2));
+        var cut = new SwordExcavation(level.getChunkAt(pos));
+        var cover = new SwordBeam.Cover();
+        try {
+            level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
+            cut.column(pos.getX(),pos.getZ(),pos.getY(),pos.getY());
+            rule.set(false, level.getServer());
+            cut.apply(caster,cover);
+            test.assertTrue(level.getBlockState(pos).is(Blocks.STONE) && cover.get(pos)==null,
+                    "Disabled direct excavation modified the block or recorded torn cover");
+            rule.set(true, level.getServer());
+            cut.apply(caster,cover);
+            test.assertTrue(level.getBlockState(pos).isAir() && cover.get(pos)!=null,
+                    "Re-enabled direct excavation did not remove the block and record torn cover");
+        } finally {
+            rule.set(saved, level.getServer());
+            level.removeBlock(pos,false);
+            caster.discard();
+        }
+        test.succeed();
+    }
+
     @GameTest(template="arena",batch="cleavetime_swords")
     public static void meadowClearsWithoutABurstOfBreakEffects(GameTestHelper test) {
         var level = test.getLevel();

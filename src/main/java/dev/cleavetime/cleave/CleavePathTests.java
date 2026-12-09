@@ -2,9 +2,16 @@ package dev.cleavetime.cleave;
 
 import java.util.List;
 import java.util.Map;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.serialization.Dynamic;
+import dev.cleavetime.world.TerrainDestruction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -13,6 +20,44 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder("cleavetime")
 @PrefixGameTestTemplate(false)
 public final class CleavePathTests {
+    @GameTest(template="arena",batch="cleavetime_terrain_rule")
+    public static void terrainRuleProtectsBlocksAndPreservesCombat(GameTestHelper h) throws CommandSyntaxException {
+        var level = h.getLevel();
+        var server = level.getServer();
+        var dispatcher = server.getCommands().getDispatcher();
+        var source = server.createCommandSourceStack();
+        String command = "gamerule cleavetimeTerrainDestruction";
+        boolean previous = TerrainDestruction.allowed(level);
+        var wall = new BlockPos(12,8,14);
+        var rays = List.of(new Vec3(-4,0,12),new Vec3(4,0,12));
+        var pig = h.spawnWithNoFreeWill(EntityType.PIG,new BlockPos(12,8,10));
+        h.setBlock(wall,Blocks.STONE);
+        try {
+            h.assertTrue(new GameRules().getBoolean(TerrainDestruction.RULE),"Missing default-on rule");
+            dispatcher.execute(command + " false",source);
+            h.assertTrue(!TerrainDestruction.allowed(level) && dispatcher.execute(command,source)==0,
+                    "Command did not disable terrain destruction");
+            var saved = new GameRules(new Dynamic<>(NbtOps.INSTANCE,level.getGameRules().createTag()));
+            h.assertTrue(!saved.getBoolean(TerrainDestruction.RULE),"Disabled setting was lost on reload");
+            var hit = Cleave.castPath(level,eye(h),rays,null);
+            h.assertBlockPresent(Blocks.STONE,wall);
+            h.assertTrue(pig.isDeadOrDying() && hit.getContents() instanceof TranslatableContents message
+                    && message.getKey().equals("message.cleavetime.mob_cut"),"Protected cut lost combat or reported a gash");
+            var protectedHit = Cleave.castPath(level,eye(h),rays,null,true);
+            h.assertBlockPresent(Blocks.STONE,wall);
+            h.assertTrue(protectedHit.getContents() instanceof TranslatableContents message
+                    && message.getKey().equals("message.cleavetime.terrain_protected"),"Unbound cut reported destruction");
+            dispatcher.execute(command + " true",source);
+            h.assertTrue(dispatcher.execute(command,source)==1,"Command did not re-enable terrain destruction");
+            Cleave.castPath(level,eye(h),rays,null);
+            h.assertBlockPresent(Blocks.AIR,wall);
+        } finally {
+            level.getGameRules().getRule(TerrainDestruction.RULE).set(previous,server);
+            pig.discard();
+        }
+        h.succeed();
+    }
+
     @GameTest(template="arena",batch="cleavetime_paths")
     public static void shallowStrokeStillHitsExposedLedgeFront(GameTestHelper h) {
         for (int x=5;x<=19;x++) h.setBlock(new BlockPos(x,7,14),Blocks.STONE);

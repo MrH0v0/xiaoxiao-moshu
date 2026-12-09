@@ -4,13 +4,17 @@ import dev.cleavetime.CleaveTime;
 import dev.cleavetime.explosion.ExplosionCast;
 import dev.cleavetime.explosion.ExplosionScene;
 import dev.cleavetime.explosion.ExplosionView;
+import dev.cleavetime.world.TerrainDestruction;
 import io.netty.buffer.Unpooled;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.AfterBatch;
+import net.minecraft.gametest.framework.BeforeBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
@@ -23,6 +27,55 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder("cleavetime")
 @PrefixGameTestTemplate(false)
 public final class ExplosionGameTests {
+    private static final String TERRAIN_RULE_BATCH = "cleavetime_explosion_terrain_rule";
+    private static boolean previousTerrainRule;
+
+    @BeforeBatch(batch=TERRAIN_RULE_BATCH)
+    public static void saveTerrainRule(ServerLevel level) {
+        previousTerrainRule = TerrainDestruction.allowed(level);
+    }
+
+    @AfterBatch(batch=TERRAIN_RULE_BATCH)
+    public static void restoreTerrainRule(ServerLevel level) {
+        level.getGameRules().getRule(TerrainDestruction.RULE).set(previousTerrainRule, level.getServer());
+    }
+
+    @GameTest(template="arena",batch=TERRAIN_RULE_BATCH,timeoutTicks=320)
+    public static void explosionHitsWithoutExcavatingWhenTerrainIsDisabled(GameTestHelper test) {
+        var level = test.getLevel();
+        var rule = level.getGameRules().getRule(TerrainDestruction.RULE);
+        var target = test.absolutePos(new BlockPos(2,170,2));
+        level.setBlockAndUpdate(target, Blocks.STONE.defaultBlockState());
+        var player = aim(test,target);
+        var pig = EntityType.PIG.create(level);
+        pig.setNoGravity(true);
+        pig.setNoAi(true);
+        pig.setPos(Vec3.atCenterOf(target.above(2)));
+        level.addFreshEntity(pig);
+        SpellNet.handle(player,SpellNet.Action.EXPLOSION_PRESS);
+
+        test.runAfterDelay(ExplosionCast.PROJECTION+ExplosionCast.CHARGE+2, () -> {
+            rule.set(false, level.getServer());
+            SpellNet.handle(player,SpellNet.Action.EXPLOSION_RELEASE);
+            test.runAfterDelay(ExplosionCast.IMPACT+1, () -> {
+                test.assertTrue(!pig.isAlive(), "Explosion lost its damage with terrain destruction disabled");
+                test.assertTrue(level.getBlockState(target).is(Blocks.STONE), "Disabled explosion excavated the impact block");
+                rule.set(true, level.getServer());
+                test.runAfterDelay(3, () -> {
+                    try {
+                        test.assertTrue(level.getBlockState(target).is(Blocks.STONE), "Disabled explosion resumed excavation");
+                    } finally {
+                        restoreTerrainRule(level);
+                        level.removeBlock(target,false);
+                        pig.discard();
+                        player.discard();
+                    }
+                    test.succeed();
+                });
+            });
+        });
+    }
+
     @GameTest(template="arena",batch="cleavetime_explosion")
     public static void localChantFollowsConfirmationNotClockCorrections(GameTestHelper test) {
         var viewer=test.makeMockServerPlayerInLevel();

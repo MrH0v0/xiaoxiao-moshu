@@ -2,6 +2,7 @@ package dev.cleavetime.cleave;
 
 import dev.cleavetime.time.LocalTime;
 import dev.cleavetime.time.HourStructures;
+import dev.cleavetime.world.TerrainDestruction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -231,6 +232,7 @@ public class FlyingStructure extends Entity {
 
     /** Reserve the moving entity before taking ownership of the actual blocks and their current inventories. */
     public static FlyingStructure reclaim(ServerLevel level,BlockPos origin,Map<BlockPos,BlockState> oldShape) {
+        if(!TerrainDestruction.allowed(level)) return null;
         Set<BlockPos> cells=new LinkedHashSet<>();
         cells.add(origin);
         for(var e:oldShape.entrySet()) {

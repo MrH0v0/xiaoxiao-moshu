@@ -2,6 +2,7 @@ package dev.cleavetime.sword;
 
 import dev.cleavetime.CleaveTime;
 import dev.cleavetime.world.LoadedBlockView;
+import dev.cleavetime.world.TerrainDestruction;
 import java.util.HashSet;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.core.SectionPos;
@@ -264,7 +265,7 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
                 landing.strikeBlast(caster,touched,tornCover);
                 landing.column(caster,touched,0,tornCover);
                 tornCover = null;
-                crater = new SwordTerrain.Crater(caster,landing);
+                if (TerrainDestruction.allowed(caster.serverLevel())) crater = new SwordTerrain.Crater(caster,landing);
             }
             int elapsed=age-burstTick;
             int life=beam.form==SwordForm.MORGAN ? 65 : 80;

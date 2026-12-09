@@ -39,6 +39,8 @@
 
 涉及 `SpellNet`、`StaffControls`、`CleaveTime`、轮盘、语言文件、Mixin 注册表或符文母谱时，提前标明需要修改的接口或条目，由主会话协调合入。插件版本、主线标签和 GitHub 试玩包统一由主会话处理。专项交接时注明基线、分支、提交号、共享文件改动、测试和仍需真人确认的内容。
 
+新增法术如果会移除或覆盖地形，统一通过 `TerrainDestruction.allowed(ServerLevel)` 查询世界规则。持续或分批执行的效果在每次写入前重新检查，伤害、击退和演出单独结算。普通批量移除可复用已有保护的 `TerrainCut.apply`。直接写区块的路径也要遵守同一规则。
+
 ## 建立快照
 
 需要 JDK 21、Python 3.11+、Node.js 和 Git。新机器由项目自带 Gradle Wrapper 下载构建依赖。
