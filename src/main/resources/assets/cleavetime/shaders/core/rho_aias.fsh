@@ -4,6 +4,7 @@ uniform vec4 Surface, Motion;
 uniform vec3 Contact, Bloom;
 in vec2 p;
 in float edgeRadius;
+in vec3 viewPosition;
 out vec4 fragColor;
 const float PI=3.14159265, TAU=6.28318531, PITCH=6.28318531/7.0;
 float hash(vec2 n){return fract(sin(dot(n,vec2(127.1,311.7)))*43758.5453);}
@@ -61,6 +62,11 @@ void main(){
         color+=vec3(.68,.32,.43)*turning*pow(max(0.0,cos(a*7.0-r*5.5)),4.0);
     } else if(layer>8.5 && layer<15.5){
         float i=layer-9.0, lip=r-edgeRadius;
+        // Local grazing angles trace the silhouette of the actual displaced surface.
+        vec3 normal=cross(dFdx(viewPosition),dFdy(viewPosition));
+        float facingEye=abs(dot(normal,normalize(viewPosition)))/max(length(normal),1e-8);
+        float tangent=exp(-19.0*facingEye);
+        float width=max(.007,.80*fwidth(lip));
         if(lip>.065)discard;
         float skin=1.0-smoothstep(-.028,.012,lip);
         float facing=Surface.w, grazing=1.0-abs(facing);
@@ -68,17 +74,20 @@ void main(){
         float oblique=clamp(grazing*1.2+.64*exposed,0.0,1.0);
         vec4 ink=paint(p*.93);
         float gleam=ink.g*ink.a;
-        float width=max(.007,.80*fwidth(lip));
-        float rim=line(lip,width)+.28*line(lip,.025);
+        float rim=.58*line(lip,width)+.21*line(lip,.025);
         float shoulder=exp(-abs(lip+.061)*10.0)*(.68+.32*sin(a*2.0-t*.028+i*.43));
         float fold=ink.a*max(ink.r,ink.b);
         float rosy=.5+.5*sin(a*1.8+r*2.5-i*.28);
         color=mix(vec3(.32,.14,.90),vec3(.94,.25,.73),rosy);
         color=mix(color,ink.rgb,.54*ink.a);
         color=mix(color,vec3(1.0,.80,.98),clamp(.91*rim+.36*shoulder+.22*gleam,0.0,1.0));
-        float body=(.045+.18*fold+.085*gleam+.27*shoulder)*skin;
+        // Side views can see both halves of each arch. Keep the seven folds distinct.
+        float body=(.032+.105*fold+.05*gleam+.17*shoulder)*skin;
         coverage=(.009*skin+(body+rim*(.72+.22*gleam))*(.035+.965*oblique))*mix(1.0,.34,pov);
-        transmit=.54;
+        float arc=skin*(.56*tangent+.09*exp(-4.5*facingEye))*oblique;
+        color=mix(color,vec3(1.0,.78,1.0),min(1.0,arc*1.6));
+        coverage+=arc*(1.0-.94*pov);
+        transmit=.76;
     } else if(layer<7.5){
         vec2 v=p*vec2(.85,1.05);
         float silk=calyx(v,t),r2=dot(v,v);

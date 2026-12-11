@@ -29,8 +29,9 @@ public final class WardGeometry {
         for(float edge:COROLLA_EDGE) max=Math.max(max,edge);
         return Math.hypot(AXIS_LIFT+FULL_RADIUS*max/HALO_UV_SCALE,depth(LAYERS-1)+bow(LAYERS-1));
     }
-    public static double depth(double layer) { return 1.45 + .34*layer; }
-    public static double bow(double layer) { return .38 + .035*layer; }
+    // Keep the rim clear of the hand. The crown advances farther than the rim on each successive sheet.
+    public static double depth(double layer) { return 1.19 + .25*layer; }
+    public static double bow(double layer) { return 1.25 + .095*layer; }
     public static double edgeAt(double angle) {
         double sample=angle*(COROLLA_EDGE.length/(2*Math.PI));
         int low=(int)Math.floor(sample), n=COROLLA_EDGE.length, i=Math.floorMod(low,n);

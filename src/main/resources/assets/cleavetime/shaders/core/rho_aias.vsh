@@ -6,6 +6,7 @@ uniform vec4 Surface, Motion;
 uniform vec3 Contact, Bloom;
 out vec2 p;
 out float edgeRadius;
+out vec3 viewPosition;
 void main() {
     p=Position.xy;
     edgeRadius=Position.z;
@@ -21,7 +22,7 @@ void main() {
         if(petal) spiral+=.019*breath*tip*opening;
         float c=cos(spiral),s=sin(spiral);
         placed=mat2(c,s,-s,c)*p;
-        if(petal) axial+=Surface.x*tip*(.65*curl+.045*breath*opening);
+        if(petal) axial+=Surface.x*tip*(.46*curl+.022*breath*opening);
         if(petal && Motion.y>=0.0) {
             float loss=smoothstep(1.0,12.0,Motion.y);
             placed+=normalize(p+vec2(.0001))*tip*loss*.12;
@@ -31,8 +32,12 @@ void main() {
     if(Motion.z>=0.0 && Contact.z>0.0){
         float t=Motion.z, dist=length(p-Contact.xy);
         float wave=dist-t*.088;
-        axial-=Contact.z*(.60*exp(-dist*dist*13.0-t*.21)+.20*exp(-wave*wave*74.0-t*.18));
+        // Fast compression, a small elastic rebound, then a travelling ripple.
+        float dent=.40*cos(t*.53)*exp(-dist*dist*15.0-t*.32);
+        float ripple=.10*exp(-wave*wave*86.0-t*.17);
+        axial-=Contact.z*(dent+ripple);
     }
     vec3 pos=Center+Surface.x*(Across*placed.x+Up*placed.y)+Facing*axial;
+    viewPosition=pos;
     gl_Position=WorldToClip*vec4(pos,1.0);
 }

@@ -137,6 +137,24 @@ public final class RhoAiasGameTests {
     }
 
     @GameTest(template="arena",batch="cleavetime_aias")
+    public static void aiasInterceptsAtTheCurvedFace(GameTestHelper test) {
+        var s=Setup.open(test,119);
+        test.runAfterDelay(WardGeometry.FULLY_OPEN+1,()->{
+            try {
+                var center=s.arrow(6,0,-7,.25);
+                var first=SpellNet.ward(s.caster);
+                var rim=s.arrow(6,3.7,-7,.25);
+                var second=SpellNet.ward(s.caster);
+                test.assertTrue(center.isRemoved() && rim.isRemoved() && first.hitLayer()==6 && second.hitLayer()==6,
+                        "Both incoming arrows must meet the same outer sheet");
+                test.assertTrue(first.impact().x-second.impact().x>1.1,
+                        "The outer crown must intercept more than one block ahead of the shoulder");
+                test.succeed();
+            } finally { s.close(); }
+        });
+    }
+
+    @GameTest(template="arena",batch="cleavetime_aias")
     public static void aiasKeepsPetalWidthAsLayersSeparate(GameTestHelper test) {
         var s=Setup.open(test,105);
         var axis=WardGeometry.axisOrigin(SpellNet.ward(s.caster).origin(),new Vec3(1,0,0));

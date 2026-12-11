@@ -41,11 +41,11 @@ public record WardSurface(Vec3 center, Vec3 across, Vec3 up, Vec3 normal, float 
             double intact=tick<0 ? 1 : 1-WardGeometry.ease(age-tick,0,2.5);
             front+=Math.max(0,crest-front)*intact*spread;
             if(broken>14) continue;
-            float strain=strike<0 ? 0 : 1f/(1+Math.abs(i-f.hitLayer()));
+            float strain=strike<0 ? 0 : 1f/(1+2*Math.abs(i-f.hitLayer()));
             if(petal>.005){
                 // The corolla opens at one root. The seven ruled skins then leave it along the attack axis.
                 var middle=flower.add(normal.scale(.018*(i-3)));
-                add(out,f,eye,middle,right,up,normal,radius,.37*petal,i,now,broken,strike,fade,
+                add(out,f,eye,middle,right,up,normal,radius,WardGeometry.bow(0)*opening,i,now,broken,strike,fade,
                         strain,age,petal,first,i);
             }
             if(spread>.012){
