@@ -38,9 +38,9 @@ public final class WardCapture {
         return WardGeometry.axisOrigin(origin,normal).add(normal.scale(WardGeometry.depth(layer)+WardGeometry.bow(layer)*(1-radial)))
                 .add(across.scale(hitX)).add(up.scale(hitY));
     }
-    static final Vec3 hit=contact(0), outer=contact(6);
+    static final Vec3 hit=contact(6);
     static final UUID owner=new UUID(0,1);
-    static int program,lightProgram,grid,count,stone,planks,bark,wool,steel,hair,staff,scene,corolla,worldDepth;
+    static int program,lightProgram,grid,count,stone,planks,bark,wool,steel,hair,scene,corolla,worldDepth;
     static ByteBuffer pixels=BufferUtils.createByteBuffer(W*H*3);
     static final Map<String,Integer> locations=new HashMap<>();
     static int uniform(String key) { return locations.computeIfAbsent(key,k->{
@@ -84,7 +84,6 @@ public final class WardCapture {
             corolla=texture(mod,"assets/cleavetime/textures/effect/rho_aias_corolla.png");clampTexture(GL_LINEAR);
             stone=material(assets,"cobbled_deepslate");planks=material(assets,"dark_oak_planks");bark=material(assets,"spruce_log");
             wool=material(assets,"white_wool");steel=material(assets,"polished_andesite");hair=material(assets,"calcite");
-            staff=texture(mod,"assets/cleavetime/textures/item/staff.png");
         }
         worldDepth=glGenTextures();glBindTexture(GL_TEXTURE_2D,worldDepth);clampTexture(GL_NEAREST);
         glTexImage2D(GL_TEXTURE_2D,0,GL_DEPTH_COMPONENT24,W,H,0,GL_DEPTH_COMPONENT,GL_UNSIGNED_INT,0L);
@@ -142,7 +141,6 @@ public final class WardCapture {
         block(-.103,-.65,-.10,.206,.17,.216,wool,.95,.77,.70);glPopMatrix();
         block(.255,.76,-.06,.19,.62,.22,wool,.65,.11,.18);
         block(.26,.66,-.06,.18,.13,.20,wool,.83,.65,.57);
-        block(.30,.64,-.34,.045,.055,.49,0,.80,.53,.21);
     }
     static void orient(Vec3 from, Vec3 to){
         Vec3 d=to.subtract(from).normalize();
@@ -162,11 +160,7 @@ public final class WardCapture {
         glPushMatrix();glTranslated(.09*b,-.14*b,.035*b);glRotated(-9*b+3*pose.pressure(),0,0,1);
         glPushMatrix();glTranslated(.38,-.48,-.55);glRotated(22,1,0,1);
         block(-.071,-.09,-.08,.142,.33,.15,wool,.90,.68,.59);glPopMatrix();
-        glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,staff);
-        glColor4f(1,.90f,.97f,1);glBegin(GL_QUADS);
-        glTexCoord2f(0,1);glVertex3d(.22,-.51,-.62);glTexCoord2f(1,1);glVertex3d(.60,-.51,-.62);
-        glTexCoord2f(1,0);glVertex3d(.60,-.13,-.62);glTexCoord2f(0,0);glVertex3d(.22,-.13,-.62);glEnd();
-        glDisable(GL_BLEND);glPopMatrix();
+        glPopMatrix();
     }
     static void sky(){
         glDisable(GL_DEPTH_TEST);glDisable(GL_TEXTURE_2D);glMatrixMode(GL_PROJECTION);glLoadIdentity();glMatrixMode(GL_MODELVIEW);glLoadIdentity();
@@ -181,9 +175,8 @@ public final class WardCapture {
         if(time<HIT-15||time>HIT+15)return;
         Vec3 axis=normal.add(across.scale(.95)).add(up.scale(.46)).normalize();
         double dt=time-HIT;
-        Vec3 tip=dt< -1 ? outer.add(axis.scale((-1-dt)*.60))
-                : dt<0 ? outer.lerp(hit,dt+1)
-                : hit.add(axis.scale(dt*.10)).add(0,-.012*dt*dt,0);
+        Vec3 tip=dt<0 ? hit.add(axis.scale(-dt*.60))
+                : hit.add(normal.scale(.04+.12*dt)).add(0,-.08*dt-.025*dt*dt,0);
         glPushMatrix();glTranslated(tip.x,tip.y,tip.z);
         var rotation=new Quaternionf().rotationTo(0,0,-1,(float)axis.x,(float)axis.y,(float)axis.z);
         glMultMatrixf(new Matrix4f().rotation(rotation).get(new float[16]));
@@ -216,12 +209,13 @@ public final class WardCapture {
         glEnable(GL_DEPTH_TEST);glDepthMask(true);glDisable(GL_BLEND);glUseProgram(0);
     }
     static WardFrame frame(double age) {
-        int mask=age>=HIT?1:127;boolean released=age>=RELEASE;
-        List<Integer> ticks=age>=HIT?List.of(-1,HIT+10,HIT+8,HIT+6,HIT+4,HIT+2,HIT):Collections.nCopies(7,-1);
+        // The outer sheet has 8 HP left when the trident arrives.
+        int mask=age>=HIT?63:127;boolean released=age>=RELEASE;
+        List<Integer> ticks=age>=HIT?List.of(-1,-1,-1,-1,-1,-1,HIT):Collections.nCopies(7,-1);
         var uv=new ArrayList<Vec3>();
         for(int i=0;i<7;i++)uv.add(new Vec3(hitX/WardGeometry.FULL_RADIUS,hitY/WardGeometry.FULL_RADIUS,0));
         return new WardFrame(owner,origin,normal,0,released?RELEASE:(long)age,mask,ticks,uv,
-                age>=HIT?HIT:-1000,hit,age>=HIT?0:-1,released);
+                age>=HIT?HIT:-1000,hit,age>=HIT?6:-1,released);
     }
     static void render(int shot,double age){
         var f=frame(age);var pose=WardPose.at(f,age);
@@ -232,7 +226,7 @@ public final class WardCapture {
             dir=normal.lerp(rear.look(),pose.cast()).normalize();
             fov=pose.fov(70,false,1);roll=.72*pose.pressure();
         } else if(shot==1){
-            eye=new Vec3(10.4,3.75,-.65);dir=new Vec3(0,2.45,-1.87).subtract(eye).normalize();fov=45;
+            eye=new Vec3(10.4,3.75,-.65);dir=new Vec3(0,2.45,-1.87).subtract(eye).normalize();fov=60;
         } else roll=.90*pose.pressure();
         if(shot!=1)dir=dir.add(WardGeometry.across(dir).cross(dir).scale(Math.toRadians((shot==0?1:1.35)*pose.pressure()))).normalize();
         Vec3 target=eye.add(dir);
