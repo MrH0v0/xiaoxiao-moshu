@@ -4,7 +4,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 
-/** Render-camera offsets only. The target and the player's rotation stay in world space. */
+/** Camera and hand poses only. The target and the player's rotation stay in world space. */
 public record ExplosionView(double lift, double zoom, double pitch, double yaw, double roll) {
     public static final ExplosionView STILL = new ExplosionView(0,1,0,0,0);
 
@@ -52,8 +52,15 @@ public record ExplosionView(double lift, double zoom, double pitch, double yaw, 
         public static final Arms REST=new Arms(0,0,0,0,Resonance.IDLE);
         public Arms solid() { return material==1?this:new Arms(lift,drive,brace,1,resonance); }
         public Vec3 grip(int hand) {
-            return new Vec3(hand*(.78-.062*lift+.034*drive+.059*brace),
-                    -.65+.15*lift+.014*drive+.19*brace,-1.065-.015*lift-.012*drive+.05*brace);
+            return new Vec3(hand*(.78-.062*lift-.025*drive+.059*brace),
+                    -.65+.15*lift-.020*drive+.19*brace,-1.065-.015*lift-.045*drive+.05*brace);
+        }
+        /** Pitch about the fist, keeping the hook in the forward plane of both cameras. */
+        public Vec3 shaft(int hand) {
+            double tilt=resonance.tilt();
+            Vec3 raised=new Vec3(hand*(.085-.17*lift-.153*drive+.073*brace+.35*tilt),
+                    .96,-.22-.097*drive-.10*brace+tilt);
+            return raised.xRot((float)Math.toRadians(53*drive)).normalize();
         }
         // Match the projected relic's actual orb through the hand and world cameras.
         public Vec3 glow(Vec3 tip,Vec3 eye,Matrix4fc clipToWorld,double aspect) {
@@ -72,7 +79,7 @@ public record ExplosionView(double lift, double zoom, double pitch, double yaw, 
             return new Arms(ExplosionScene.ease(material*1.68)*hold,0,0,material>=1 ? 1 : material*hold,resonance(cast,now,0));
         }
         double arrival=cast.waveAge(eye,now);
-        return new Arms(1-ramp(t,44,64),pulse(t,0,6,36,55),pulse(arrival,-3.1,1.4,4,19),1,resonance(cast,now,arrival));
+        return new Arms(1-ramp(t,44,64),pulse(t,0,4.5,ExplosionScene.LINK_END,61),pulse(arrival,-3.1,1.4,4,19),1,resonance(cast,now,arrival));
     }
     public static ExplosionView sample(ExplosionCast cast, Vec3 eye, Vec3 gaze, double now) {
         Vec3 aim=cast.target().subtract(eye);

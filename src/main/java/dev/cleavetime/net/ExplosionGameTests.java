@@ -206,6 +206,31 @@ public final class ExplosionGameTests {
         test.succeed();
     }
     @GameTest(template="arena",batch="cleavetime_explosion")
+    public static void explosionPointsTheStaffForwardUntilTheLinkCloses(GameTestHelper test) {
+        var eye=new Vec3(0,1.62,32);
+        var cast=new ExplosionCast(UUID.randomUUID(),eye,eye.reverse().normalize(),Vec3.ZERO,0,
+                ExplosionCast.Stage.RELEASE,ExplosionCast.CHARGE);
+        var ready=ExplosionView.arms(cast,eye,cast.changed());
+        Vec3 raised=ready.shaft(1),prev=raised;
+        test.assertTrue(raised.y>.94,"The staff should still be raised at the end of the chant");
+        for(int frame=1;frame<=64*3;frame++){
+            double t=frame/3.;
+            var pose=ExplosionView.arms(cast,eye,cast.changed()+t);
+            var axis=pose.shaft(1);
+            test.assertTrue(axis.y>0 && axis.z<0 && axis.dot(prev)>Math.cos(Math.toRadians(9))
+                            && pose.shaft(-1).equals(axis.multiply(-1,1,1)),
+                    "The pointing arc jumped, flipped or did not mirror at frame "+frame);
+            if(t>=5 && t<=ExplosionScene.LINK_END) {
+                test.assertTrue(-axis.z>.87 && axis.dot(raised)<Math.cos(Math.toRadians(50))
+                                && pose.grip(1).distanceTo(ready.grip(1))<.06,
+                        "The wrist lunged or the staff stayed upright during the link at frame "+frame);
+            }
+            prev=axis;
+        }
+        test.assertTrue(prev.equals(ExplosionView.Arms.REST.shaft(1)),"The staff did not return to rest");
+        test.succeed();
+    }
+    @GameTest(template="arena",batch="cleavetime_explosion")
     public static void explosionConnectsTheRubyAndDropsTheColumnOnTheLockedPoint(GameTestHelper test) {
         Vec3 point=new Vec3(0,0,-9);
         Vec3 seed=point.add(0,ExplosionScene.SPARK_HEIGHT,0);

@@ -92,9 +92,7 @@ public final class ExplosionCaster {
         return new SwordRelic.Pose(hand.add(axis.normalize().scale(.135*units)),axis,edge,units);
     }
     static SwordRelic.Pose inHand(ExplosionView.Arms p,int sign) {
-        double tilt=p.resonance().tilt();
-        Vec3 axis=new Vec3(sign*(.085-.17*p.lift()-.153*p.drive()+.073*p.brace()+.35*tilt),
-                .96,-.22-.097*p.drive()-.10*p.brace()+tilt);
+        Vec3 axis=p.shaft(sign);
         // Local +X opens towards the ruby. Tilt that direction with the shaft, keeping it
         // in the forward plane of the camera for either hand and the player layer.
         return heldAt(p.grip(sign),axis,new Vec3(0,axis.z,-axis.y));
@@ -106,7 +104,8 @@ public final class ExplosionCaster {
         var hand=left?m.leftArm:m.rightArm;
         double hold=Math.max(p.lift(),p.drive());
         if (hold+p.brace()<.001) return;
-        hand.xRot+=(float)((-1.53+m.head.xRot-hand.xRot)*hold-.10*p.drive()-.79*p.brace());
+        // Lower the fist as the shaft tips, so the butt clears the forearm.
+        hand.xRot+=(float)((-1.53+m.head.xRot-hand.xRot)*hold+.14*p.drive()-.79*p.brace());
         hand.zRot+=(float)((left?1:-1)*(.22*p.lift()-.10*p.drive()-.32*p.brace()));
         m.leftSleeve.copyFrom(m.leftArm); m.rightSleeve.copyFrom(m.rightArm);
     }
