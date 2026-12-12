@@ -2,7 +2,15 @@
 
 Minecraft Java **1.21.1** · NeoForge **21.1.268** · 生存与创造 · [主线 0.9.8-dev](src/main/resources/META-INF/neoforge.mods.toml)
 
-**[安装](#安装) · [创造物品栏](#创造物品栏) · [选法术](#选法术) · [刻刻帝](#刻刻帝) · [法术图鉴](docs/showcase/README.md) · [版本记录](https://github.com/MrH0v0/xiaoxiao-moshu/releases)**
+**[更新日志](CHANGELOG.md) · [安装](#安装) · [创造物品栏](#创造物品栏) · [选法术](#选法术) · [刻刻帝](#刻刻帝) · [法术图鉴](docs/showcase/README.md) · [历史下载](https://github.com/MrH0v0/xiaoxiao-moshu/releases)**
+
+## 0.9.8-dev 更新亮点
+
+- **王之财宝与乖离剑EA**　轮盘左下内圈的金色钥匙可切换齐射、天之锁和完全解放。外圈可拔出乖离剑EA，升空蓄力后解放「天地乖离开辟之星」。
+- **刻刻帝十二刻**　现在可以用第六刻留影归家、第七刻召回遗物、第九刻修补炸坑。每一刻的用法见[钟盘说明](#刻刻帝)。
+- **创造栏新增 28 件物品**　在「小小魔术」取出四件施法物品，在「王之财宝」收藏 24 件宝具。[查看物品说明对照图](docs/showcase/item-tooltips.png)
+
+这次还调整了双圣剑、爆裂魔法、炽天覆七重圆环、禁式·天渊折界和相位切割。[查看完整更新与升级注意事项](CHANGELOG.md)
 
 [![小小魔术 · 炽天覆七重圆环与双圣剑 · 0.6.0 实机宣传片](docs/showcase/cover.jpg)](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/ward-twin-swords-1080p60.mp4)
 
