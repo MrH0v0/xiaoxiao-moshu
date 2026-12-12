@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -18,7 +19,16 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 /** A release commits world coordinates once. Only actual contacts need a subsequent update. */
 public record VaultSignal(int actor, long opened, long stamp, Stage stage, List<Shot> shots,
-                          Horizon horizon) implements CustomPacketPayload {
+                          Horizon horizon, Anchor anchor) implements CustomPacketPayload {
+    public record Anchor(Vec3 feet, boolean queued) {
+        public double remaining(Vec3 position) {
+            return Math.max(0,VaultPattern.STATION_RANGE-position.distanceTo(feet));
+        }
+    }
+
+    public VaultSignal(int actor,long opened,long stamp,Stage stage,List<Shot> shots,Horizon horizon) {
+        this(actor,opened,stamp,stage,shots,horizon,null);
+    }
     /** The server selects the clear slots. Their geometry is deterministic in this frozen frame. */
     public record Horizon(Frame frame, Vec3 aim) {
         public Vec3 eye() { return frame.eye(); }
@@ -32,11 +42,13 @@ public record VaultSignal(int actor, long opened, long stamp, Stage stage, List<
 
     public VaultSignal {
         if (stage.hasFrame()!=(horizon!=null)) throw new IllegalArgumentException("vault horizon");
+        if (stage.hasAnchor()!=(anchor!=null)) throw new IllegalArgumentException("vault anchor");
     }
 
     public enum Stage {
         OPEN, FLANK, SALVO, CANCEL, DISMISS, AIM_CHAIN, AIM_SKY, RELEASE_SKY, WITHDRAW,
-        PARK, PARK_SKY, FIRE, FIRE_SKY, UNPARK;
+        PARK, PARK_SKY, FIRE, FIRE_SKY, UNPARK, PULSE;
+        boolean hasAnchor() { return parked() || this==PULSE; }
         public boolean parked() { return this==PARK || this==PARK_SKY; }
         public boolean detached() { return this==FIRE || this==FIRE_SKY; }
         boolean hasFrame() { return this==RELEASE_SKY || this==PARK_SKY || this==FIRE_SKY; }
@@ -87,8 +99,34 @@ public record VaultSignal(int actor, long opened, long stamp, Stage stage, List<
                 && viewer.connection.hasChannel(packet.type())) PacketDistributor.sendToPlayer(viewer, packet);
     }
 
+    // The sender remembers only entity ids, never player objects. A new viewer receives
+    // the complete frozen frame. Established viewers reuse their immutable shot lists.
+    void syncStation(ServerLevel level,Vec3 eye,Set<Integer> viewers) {
+        var pulse=new VaultSignal(actor,opened,stamp,Stage.PULSE,List.of(),null,anchor);
+        var present=new java.util.HashSet<Integer>();
+        for (var viewer:level.players()) {
+            if (viewer.position().distanceToSqr(eye)>=168*168 || !viewer.connection.hasChannel(TYPE)) continue;
+            int id=viewer.getId();
+            present.add(id);
+            PacketDistributor.sendToPlayer(viewer,viewers.contains(id) ? pulse : this);
+        }
+        viewers.retainAll(present);
+        viewers.addAll(present);
+    }
+
+    public VaultSignal refresh(VaultSignal update) {
+        if (update.stage!=Stage.PULSE || !stage.parked() || actor!=update.actor
+                || opened!=update.opened || update.stamp<stamp) return this;
+        return new VaultSignal(actor,opened,update.stamp,stage,shots,horizon,update.anchor);
+    }
+
     public static final StreamCodec<FriendlyByteBuf, VaultSignal> CODEC = StreamCodec.of((b, v) -> {
         b.writeVarInt(v.actor).writeVarLong(v.opened).writeVarLong(v.stamp).writeEnum(v.stage);
+        if (v.anchor!=null) {
+            b.writeVec3(v.anchor.feet);
+            b.writeBoolean(v.anchor.queued);
+            if (v.stage==Stage.PULSE) return;
+        }
         if (v.horizon!=null) {
             var f=v.horizon.frame;
             b.writeVec3(f.eye());
@@ -110,14 +148,16 @@ public record VaultSignal(int actor, long opened, long stamp, Stage stage, List<
         int owner=b.readVarInt();
         long opened=b.readVarLong(), stamp=b.readVarLong();
         var stage=b.readEnum(Stage.class);
+        Anchor anchor=stage.hasAnchor()?new Anchor(b.readVec3(),b.readBoolean()):null;
+        if (stage==Stage.PULSE) return new VaultSignal(owner,opened,stamp,stage,List.of(),null,anchor);
         if (stage.hasFrame()) {
             Frame f=new Frame(b.readVec3(),b.readVec3(),b.readVec3(),b.readVec3(),b.readBoolean()?1:-1);
             Vec3 aim=b.readVec3();
             var shots=b.readList(buf -> f.skyShot(buf.readVarInt(),aim));
-            return new VaultSignal(owner,opened,stamp,stage,shots,new Horizon(f,aim));
+            return new VaultSignal(owner,opened,stamp,stage,shots,new Horizon(f,aim),anchor);
         }
         var shots=b.readList(buf -> new Shot(buf.readVarInt(),buf.readVec3(),buf.readVec3(),buf.readUnsignedByte()));
-        return new VaultSignal(owner,opened,stamp,stage,shots);
+        return new VaultSignal(owner,opened,stamp,stage,shots,null,anchor);
     });
     public static final StreamCodec<FriendlyByteBuf, Contacts> HIT_CODEC = StreamCodec.of((b, v) -> {
         b.writeVarInt(v.actor).writeVarLong(v.stamp).writeVarLong(v.when);
@@ -147,6 +187,8 @@ public record VaultSignal(int actor, long opened, long stamp, Stage stage, List<
     private static Level world;
     private static final Map<Integer, VaultSignal> held = new HashMap<>();
     private static final Map<Integer,VaultSignal> stations=new HashMap<>();
+    private static final List<VaultSignal> retiring=new ArrayList<>();
+    public static Iterable<VaultSignal> retiring() { return retiring; }
     public static VaultSignal station(int actor) { return stations.get(actor); }
     public static Iterable<VaultSignal> stations() { return stations.values(); }
     private static final Map<Integer,Tether> tethers=new HashMap<>();
@@ -161,19 +203,26 @@ public record VaultSignal(int actor, long opened, long stamp, Stage stage, List<
         waves.clear();
         held.clear();
         stations.clear();
+        retiring.clear();
         tethers.clear();
         impacts.clear();
     }
 
     private static void receive(Level level, VaultSignal v) {
         bind(level);
+        if (v.stage==Stage.PULSE) {
+            stations.computeIfPresent(v.actor,(id,bank)->bank.refresh(v));
+            return;
+        }
         if (v.stage.parked()) {
             // Heartbeats let a later observer see a standing bank without restarting the opening.
             stations.put(v.actor,v);
             return;
         }
         if (v.stage.detached() || v.stage==Stage.UNPARK) {
-            stations.remove(v.actor);
+            var bank=stations.remove(v.actor);
+            if (v.stage==Stage.UNPARK && bank!=null && bank.opened==v.opened)
+                retiring.add(new VaultSignal(v.actor,v.opened,v.stamp,bank.stage,bank.shots,bank.horizon,bank.anchor));
             if (v.stage.detached() && !v.shots.isEmpty()) waves.add(v);
             return;
         }
@@ -202,6 +251,7 @@ public record VaultSignal(int actor, long opened, long stamp, Stage stage, List<
         if (level == null) return;
         long t = level.getGameTime();
         stations.values().removeIf(v -> t-v.stamp>50);
+        retiring.removeIf(v -> t-v.stamp>6);
         held.values().removeIf(v -> t-v.stamp > 36);
         tethers.values().removeIf(v -> t-v.end > 6);
         waves.removeIf(v -> t-v.stamp > (v.canopy()?120:71));

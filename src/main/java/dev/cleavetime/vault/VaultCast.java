@@ -146,7 +146,8 @@ public final class VaultCast {
         private final ServerLevel level;
         private final Vec3 feet,eye;
         private final VaultSignal bank;
-        private boolean requested;
+        private final java.util.Set<Integer> viewers=new java.util.HashSet<>();
+        private boolean requested, notified;
 
         public static Station place(ServerPlayer owner,boolean sky) {
             Frame f=Frame.of(owner,1);
@@ -156,7 +157,7 @@ public final class VaultCast {
             if (shots.isEmpty()) return null;
             long now=owner.serverLevel().getGameTime();
             var bank=new VaultSignal(owner.getId(),now,now,sky?Stage.PARK_SKY:Stage.PARK,shots,
-                    sky?new VaultSignal.Horizon(f,aim):null);
+                    sky?new VaultSignal.Horizon(f,aim):null,new VaultSignal.Anchor(owner.position(),false));
             return new Station(owner,f.eye(),bank);
         }
 
@@ -165,19 +166,16 @@ public final class VaultCast {
             this.feet=owner.position();
             this.eye=eye;
             this.bank=bank;
-            bank.broadcast(level,eye);
+            bank.syncStation(level,eye,viewers);
             sound(level,eye,CleaveTime.VAULT_OPEN.get(),.62f,1);
         }
 
         public void trigger() { requested=true; }
 
-        private void send(Stage stage) {
-            boolean clear=stage==Stage.UNPARK;
-            new VaultSignal(bank.actor(),bank.opened(),level.getGameTime(),stage,
-                    clear?List.of():bank.shots(),clear?null:bank.horizon()).broadcast(level,eye);
+        public void close() {
+            new VaultSignal(bank.actor(),bank.opened(),level.getGameTime(),Stage.UNPARK,List.of())
+                    .broadcast(level,eye);
         }
-
-        public void close() { send(Stage.UNPARK); }
 
         // Remember an early command, but never bypass the normal opening time.
         public Volley tick(ServerPlayer owner) {
@@ -191,7 +189,13 @@ public final class VaultCast {
                 wave.broadcast(level,eye);
                 return new Volley(level,wave,eye);
             }
-            if (age>0 && age%20==0) send(bank.stage());
+            if ((age>0 && age%20==0) || (requested && !notified)) {
+                // Refresh even a reloaded client with the same entity id every ten seconds.
+                if (age%200==0) viewers.clear();
+                new VaultSignal(bank.actor(),bank.opened(),now,bank.stage(),bank.shots(),bank.horizon(),
+                        new VaultSignal.Anchor(feet,requested)).syncStation(level,eye,viewers);
+                notified=requested;
+            }
             if (age==full || (sky ? age==10 || age==26 : age==17))
                 sound(level,eye,CleaveTime.VAULT_OPEN.get(),age==full?.77f:.45f,.88f);
             return null;
@@ -237,7 +241,7 @@ public final class VaultCast {
         private final List<Shot> flying;
         private long lastTick = Long.MIN_VALUE;
         private boolean sounded;
-        private long lastHit = Long.MIN_VALUE;
+        private long nextImpact = Long.MIN_VALUE;
 
         private Volley(ServerLevel level, VaultSignal wave, Vec3 eye) {
             this.level = level;
@@ -259,6 +263,8 @@ public final class VaultCast {
             long previous = lastTick;
             lastTick = tick;
             var hits = new ArrayList<Hit>();
+            Hit firstImpact = null;
+            int landings = 0;
             var it = flying.iterator();
             while (it.hasNext()) {
                 Shot shot = it.next();
@@ -283,16 +289,25 @@ public final class VaultCast {
                 it.remove();
                 hits.add(hit);
                 if (hit.surface() == Surface.END || hit.surface() == Surface.SHIELD) continue;
-                if (tick >= lastHit + 5) {
-                    float gain = shot.flank() ? .29f : lastHit==Long.MIN_VALUE ? .65f : .46f;
-                    sound(level, hit.position(), CleaveTime.VAULT_HIT.get(), gain,
-                            (float)(.91+.15*VaultPattern.noise(shot.slot()+(int)tick)));
-                    lastHit = tick;
-                }
+                if (firstImpact==null) firstImpact=hit;
+                landings++;
             }
+            if (firstImpact!=null && tick>=nextImpact) impactSound(firstImpact,landings,tick);
             if (!hits.isEmpty()) new Contacts(wave.actor(), wave.stamp(), tick, hits)
-                    .broadcast(level, wave.shots().getFirst().gate());
+                    .broadcast(level, eye);
             return flying.isEmpty();
+        }
+
+        // Group simultaneous landings at an actual contact, never at a predicted
+        // endpoint. Let adjacent clusters overlap at irregular intervals.
+        private void impactSound(Hit hit,int count,long tick) {
+            int seed=hit.slot()+(int)tick;
+            boolean cluster=count>=3;
+            float pitch=(float)(.91+.17*VaultPattern.noise(seed));
+            float gain=wave.stage()==Stage.FLANK ? .29f : cluster ? .51f+.20f*Math.min(1,count/22f)
+                    : nextImpact==Long.MIN_VALUE ? .62f : .39f;
+            sound(level,hit.position(),cluster?CleaveTime.VAULT_CASCADE.get():CleaveTime.VAULT_HIT.get(),gain,pitch);
+            nextImpact=tick+(cluster ? 6+Math.round(3*VaultPattern.noise(seed+313)) : 4);
         }
 
         private Hit step(ServerPlayer owner, Shot shot, Vec3 start, Vec3 end, boolean limit) {

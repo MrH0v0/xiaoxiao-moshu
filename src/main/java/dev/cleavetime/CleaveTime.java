@@ -41,6 +41,7 @@ public final class CleaveTime {
     public static final DeferredHolder<SoundEvent, SoundEvent> VAULT_FLY = rangedSound("vault_fly", 72);
     public static final DeferredHolder<SoundEvent, SoundEvent> VAULT_RAIN = rangedSound("vault_rain", 108);
     public static final DeferredHolder<SoundEvent, SoundEvent> VAULT_HIT = rangedSound("vault_hit", 104);
+    public static final DeferredHolder<SoundEvent, SoundEvent> VAULT_CASCADE = rangedSound("vault_cascade", 104);
     public static final DeferredHolder<SoundEvent, SoundEvent> EA_DRAW = rangedSound("ea_draw", 156);
     public static final DeferredHolder<SoundEvent, SoundEvent> EA_VAULT = rangedSound("ea_vault", 168);
     public static final DeferredHolder<SoundEvent, SoundEvent> EA_GRASP = sound("ea_grasp");

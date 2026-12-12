@@ -49,7 +49,7 @@ public final class SpellNet {
                          SELECT_RHO_AIAS, WARD_PRESS, WARD_RELEASE,
                          SELECT_EXPLOSION, EXPLOSION_PRESS, EXPLOSION_RELEASE, HOUR_CUT, SELECT_UNBOUND, SELECT_SKY,
                          SELECT_EA, EA_PRESS, EA_RELEASE, EA_RISE, SELECT_VAULT, VAULT_PRESS, VAULT_RELEASE,
-                         SELECT_CHAIN, SELECT_VAULT_SKY, VAULT_PARK, VAULT_FIRE }
+                         SELECT_CHAIN, SELECT_VAULT_SKY, VAULT_PARK, VAULT_FIRE, VAULT_RECALL }
     public enum Mode {
         CLEAVE(Action.SELECT_CLEAVE, null), TIME(Action.SELECT_TIME, null),
         EXCALIBUR(Action.SELECT_EXCALIBUR, SwordForm.EXCALIBUR), MORGAN(Action.SELECT_MORGAN, SwordForm.MORGAN),
@@ -310,7 +310,7 @@ public final class SpellNet {
 
     public static void register(RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar("hand-4");
-        VaultSignal.register(registrar.versioned("vault-4"));
+        VaultSignal.register(registrar.versioned("vault-5"));
         EaSignal.register(registrar.versioned("ea-7"));
         MindMenu.register(registrar.versioned("mind-1"));
         HourField.register(registrar.versioned("hour-1"));
@@ -510,6 +510,13 @@ public final class SpellNet {
                         control.aimForward = player.getLookAngle();
                         control.slot = player.getInventory().selected;
                         control.lastHurt = player.hurtTime;
+                    }
+                }
+                case VAULT_RECALL -> {
+                    if ((selected==Mode.VAULT || selected==Mode.VAULT_SKY) && control.station!=null) {
+                        control.station.close();
+                        control.station=null;
+                        player.displayClientMessage(Component.translatable("hud.cleavetime.vault_recalled"),true);
                     }
                 }
                 case VAULT_PARK, VAULT_FIRE, VAULT_PRESS -> {

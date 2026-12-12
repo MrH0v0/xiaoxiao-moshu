@@ -265,8 +265,9 @@ public final class StaffControls {
             if (mode != Mode.EA) return;
         }
         if (heldMode==null && (mode==Mode.VAULT || mode==Mode.VAULT_SKY)) {
-            if (VaultSignal.station(game.player.getId())!=null) {
-                SpellNet.send(Action.VAULT_FIRE);
+            boolean recall=(event.getModifiers() & GLFW.GLFW_MOD_ALT)!=0;
+            if (recall || VaultSignal.station(game.player.getId())!=null) {
+                SpellNet.send(recall ? Action.VAULT_RECALL : Action.VAULT_FIRE);
                 return;
             }
             if (game.options.keyShift.isDown() || game.player.isShiftKeyDown()) {
@@ -408,12 +409,36 @@ public final class StaffControls {
         }
     }
 
+    private static void stationMeter(GuiGraphics gui, Minecraft game, VaultSignal station) {
+        // This stays visible while the player uses other items. Measure from the original
+        // feet position, just as the server does, so crouching cannot shift the boundary.
+        double left=station.anchor().remaining(game.player.position());
+        boolean queued=station.anchor().queued();
+        int tint=queued?0xffedb1:left<=4?0xff8758:0xffd680;
+        int x=8, y=8;
+        Component label=queued ? Component.translatable("hud.cleavetime.vault_pending")
+                : Component.translatable("hud.cleavetime.vault_distance", (int)Math.ceil(left));
+        int width=game.font.width(label)+12;
+        gui.fill(x-3,y-3,x+width+3,y+13,0x92200f10);
+        gui.fill(x-3,y+11,x+width+3,y+12,0x80513620);
+        double ratio=queued?1:left/dev.cleavetime.vault.VaultPattern.STATION_RANGE;
+        gui.fill(x-3,y+11,x-3+(int)Math.ceil((width+6)*ratio),y+12,0xff000000|tint);
+        for(int row=-3;row<=3;row++) {
+            int d=3-Math.abs(row);
+            gui.fill(x+3-d,y+4+row,x+4+d,y+5+row,0xff000000|tint);
+        }
+        gui.fill(x+3,y+3,x+4,y+6,0xff804021);
+        gui.drawString(game.font,label,x+12,y,tint);
+    }
+
     @SubscribeEvent
     public static void hud(RenderGuiEvent.Post event) {
         Minecraft game = Minecraft.getInstance();
         if (game.player == null || game.screen != null || game.options.hideGui) return;
         FoldField fold = FoldField.active(game.player);
         if (fold != null) FoldControls.timer(event.getGuiGraphics(),game,fold);
+        var station=VaultSignal.station(game.player.getId());
+        if (station!=null) stationMeter(event.getGuiGraphics(),game,station);
         if (!holding(game)) return;
         Mode mode = activeMode(game);
         if (mode.cleave() && (awaitingReveal || pendingCutResult != null || now() - revealTime < RESULT_DELAY_MS
@@ -422,12 +447,12 @@ public final class StaffControls {
         GuiGraphics gui = event.getGuiGraphics();
         int cx = gui.guiWidth()/2, y = gui.guiHeight()-55;
         Component status;
-        var station=VaultSignal.station(game.player.getId());
         if ((mode==Mode.VAULT || mode==Mode.VAULT_SKY) && station!=null) {
             long age=game.level.getGameTime()-station.opened();
             int full=station.canopy()?dev.cleavetime.vault.VaultPattern.SKY_READY:dev.cleavetime.vault.VaultPattern.FULL;
-            status=Component.translatable(age>=full?"hud.cleavetime.vault_parked":"hud.cleavetime.vault_parking",
-                    station.shots().size(),dev.cleavetime.vault.VaultPattern.STATION_RANGE);
+            status=station.anchor().queued() ? Component.translatable("hud.cleavetime.vault_committed")
+                    : Component.translatable(age>=full?"hud.cleavetime.vault_parked":"hud.cleavetime.vault_parking",
+                            station.shots().size());
         } else if (mode == Mode.CHAIN) {
             var lock=VaultSignal.tether(game.player.getId());
             long now=game.level.getGameTime();

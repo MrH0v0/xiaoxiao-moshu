@@ -94,12 +94,42 @@ def mass(t):
 
 
 def contact(t, hz):
-    v = .86*air(t,130,1720)*envelope(t,.0008,.026)
-    v += .73*air(t,3150,13550)*envelope(t,.0003,.012)
-    v += .59*air(t,71,245)*envelope(t,.005,.068)
-    v += .102*metal(t-.002,hz,.094,.001,0)
-    for d in (.017,.034,.055,.095,.116):
-        v += .23*air(t,710,5690)*envelope(t-d,.0006,.009)
+    # A narrow scrape seats the edge. The ground answers below it and the
+    # remaining steel keeps vibrating after the grit has fallen silent.
+    u = np.maximum(0,t)
+    v = .39*air(t,1500,9600)*envelope(t,.0008,.024)
+    v += .47*air(t,310,1800)*envelope(t,.001,.039)
+    v += .56*air(t,83,270)*envelope(t,.003,.096)
+    v += .77*np.sin(2*np.pi*(72*u + 3.4*(1-np.exp(-u*33))))*envelope(t,.002,.088)
+    v += .19*metal(t,hz,.275,.002,.028)
+    v += .13*metal(t-.012,hz*.71,.34,.018,.021)
+    v += .19*air(t,650,5900)*envelope(t-.014,.035,.096)
+    v += .30*rush(t,hz*.8,53,.22)*envelope(t,.024,.128)
+    for d in rng.uniform(.018,.18,6):
+        v += rng.uniform(.07,.16)*air(t,1100,7300)*envelope(t-d,.0008,.013)
+    return v
+
+
+def cascade(t, hz):
+    # Spread the arriving edges across a whole cluster. The overlapping air
+    # carries through to the next one without restarting a heavy downbeat.
+    v = contact(t,hz)*.49
+    times = rng.uniform(.006,.39,11)
+    for delay in times:
+        u = t-delay
+        weight = rng.uniform(.43,1.)*(1-.82*delay)
+        steel = rng.uniform(205,428)
+        v += weight*(.094*metal(u,steel,.245,.006,.035)
+                     + .29*air(t,1160,8100)*envelope(u,.0009,.027)
+                     + .31*air(t,94,580)*envelope(u,.003,.079))
+    v += .54*air(t,48,188)*envelope(t,.026,.25)
+    v += .34*air(t,138,645)*envelope(t,.033,.21)
+    v += .20*air(t,1150,8000)*envelope(t,.038,.21)
+    v += .32*rush(t,hz*.79,63,.31)*envelope(t,.025,.30)
+    v += .22*rush(t,hz*1.65,82,.27)*envelope(t,.039,.27)
+    u = np.maximum(0,t-.036)
+    for ratio in (1,1.013,2.42):
+        v += .21*np.sin(2*np.pi*hz*ratio*(u+.006*(1-np.exp(-u*13))))*envelope(u,.079,.32)
     return v
 
 
@@ -116,10 +146,18 @@ def bake(name, v, peak):
     print(name,round(20*np.log10(v.std()),2),'dBFS')
 
 
+def bake_impacts():
+    # Independent of which of the older cues were baked in this process.
+    rng.bit_generator.state = np.random.default_rng(473154).bit_generator.state
+    bake('hit',contact(time(1.13),361),.76)
+    bake('hit_b',contact(time(1.13),285),.72)
+    bake('cascade',cascade(time(1.56),318),.72)
+    bake('cascade_b',cascade(time(1.56),263),.70)
+
+
 if __name__ == '__main__':
     bake('open',gate(time(1.4)),.44)
     for name,hz,speed in [('fly',307,1.),('fly_b',258,.9),('fly_c',362,1.12)]:
         bake(name,pass_by(time(.95),hz,speed),.84)
     bake('rain',mass(time(1.43)),.97)
-    bake('hit',contact(time(.71),371),.73)
-    bake('hit_b',contact(time(.71),295),.68)
+    bake_impacts()

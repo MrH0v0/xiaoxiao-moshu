@@ -8,21 +8,52 @@ import net.minecraft.world.phys.Vec3;
 /** Solid projections. Longitudinal coordinates run from the tip (0) to the pommel (1). */
 final class VaultMetal {
     // Material ids shared with vault.fsh. The profile changes before the first half is exposed.
-    private static final int SILVER=0, GOLD=1, NIGHT=2, JADE=3, RUBY=4, GRIP=5;
+    private static final int SILVER=0, GOLD=1, NIGHT=2, JADE=3, RUBY=4, GRIP=5, PEARL=6, LAPIS=7;
     private record Station(double z, double x, double width, double height) {}
-    private static final Station[][] BLADES = {
-        {new Station(0,0,0,0), new Station(.126,0,.136,.046), new Station(.28,0,.128,.052),
-         new Station(.348,0,.158,.052), new Station(.375,0,.117,.051), new Station(.71,0,.102,.046)},
-        {new Station(0,0,0,0), new Station(.16,0,.098,.04), new Station(.252,0,.153,.049),
-         new Station(.273,0,.082,.054), new Station(.35,0,.052,.042)},
-        {new Station(0,0,0,0), new Station(.21,0,.167,.052), new Station(.34,0,.149,.057),
-         new Station(.373,0,.111,.058), new Station(.41,0,.145,.058), new Station(.69,0,.133,.051)},
-        {new Station(0,0,0,0), new Station(.135,-.081,.093,.034), new Station(.27,-.107,.104,.041),
-         new Station(.48,-.068,.078,.043), new Station(.73,0,.094,.036)},
-        {new Station(0,0,0,0), new Station(.112,0,.13,.045), new Station(.19,0,.156,.056),
-         new Station(.234,0,.103,.052), new Station(.3,0,.132,.049), new Station(.365,0,.049,.039)}
+    private enum Crest { WING, LOTUS, FORK, FIN, HALO, SPIRE }
+    private record Design(int finish, Crest crest, Station[] blade) {}
+
+    // Each silhouette has its own sweep and taper. Coordinates are axial fraction, lateral
+    // offset and half-width. Split tips and openwork are separate solid facets below.
+    private static Design form(int finish, Crest crest, double... outline) {
+        Station[] blade=new Station[1+outline.length/3];
+        blade[0]=new Station(0,0,0,0);
+        for (int i=0;i<outline.length;i+=3) {
+            double w=outline[i+2];
+            blade[i/3+1]=new Station(outline[i],outline[i+1],w,Math.min(.064,.016+w*.29));
+        }
+        return new Design(finish,crest,blade);
+    }
+
+    private static final Design[] TREASURES = {
+        // The eight nearest mouths have deliberately different silhouettes.
+        form(SILVER,Crest.WING, .12,0,.153, .28,0,.128, .34,0,.184, .38,0,.117, .71,0,.102),
+        form(JADE,Crest.FORK, .105,0,.082, .21,0,.058, .31,0,.115, .36,0,.049),
+        form(NIGHT,Crest.HALO, .16,0,.186, .24,0,.196, .32,0,.13, .41,0,.176, .69,0,.142),
+        form(PEARL,Crest.FIN, .11,-.112,.08, .23,-.155,.12, .42,-.103,.103, .68,0,.064),
+        form(GOLD,Crest.SPIRE, .09,0,.092, .175,0,.186, .205,0,.158, .31,0,.066, .39,0,.046),
+        form(LAPIS,Crest.LOTUS, .12,0,.116, .165,0,.073, .33,0,.161, .45,0,.08, .62,0,.057),
+        form(RUBY,Crest.WING, .072,.034,.082, .19,.092,.155, .24,.086,.061, .47,.018,.111, .73,0,.084),
+        form(SILVER,Crest.HALO, .19,0,.069, .28,0,.17, .305,0,.069, .39,0,.095, .48,0,.043),
+        // Broken shoulders, recurved spines, lozenges and long needles.
+        form(PEARL,Crest.FORK, .08,0,.052, .27,0,.091, .38,0,.075, .63,0,.095),
+        form(GOLD,Crest.LOTUS, .17,0,.134, .19,0,.08, .26,0,.056, .32,0,.129, .48,0,.045),
+        form(NIGHT,Crest.FIN, .14,.15,.1, .23,.155,.175, .31,.097,.13, .52,-.032,.055, .68,0,.09),
+        form(LAPIS,Crest.SPIRE, .20,0,.042, .31,0,.069, .42,0,.118, .56,0,.051, .75,0,.037),
+        form(JADE,Crest.HALO, .065,0,.12, .19,0,.19, .225,0,.063, .3,0,.087, .405,0,.05),
+        form(RUBY,Crest.FORK, .14,0,.057, .22,0,.038, .31,0,.083, .49,0,.056),
+        form(SILVER,Crest.LOTUS, .16,-.068,.11, .265,.014,.128, .38,.057,.087, .56,-.025,.076, .71,0,.089),
+        form(PEARL,Crest.WING, .095,0,.2, .27,0,.155, .285,0,.204, .44,0,.134, .66,0,.134),
+        form(NIGHT,Crest.SPIRE, .13,.08,.088, .21,.105,.137, .34,.067,.071, .46,0,.04),
+        form(GOLD,Crest.FIN, .07,-.125,.09, .18,-.20,.133, .27,-.12,.108, .47,0,.041),
+        form(JADE,Crest.LOTUS, .13,.042,.115, .28,.053,.128, .38,.038,.097, .52,0,.126, .72,0,.065),
+        form(SILVER,Crest.SPIRE, .15,0,.12, .24,0,.104, .28,0,.139, .32,0,.092, .66,0,.048),
+        form(PEARL,Crest.HALO, .16,0,.145, .235,0,.075, .38,0,.134, .42,0,.096, .58,0,.056),
+        form(LAPIS,Crest.WING, .16,-.024,.112, .18,0,.167, .21,0,.088, .34,.029,.138, .67,0,.077),
+        form(GOLD,Crest.FORK, .13,0,.091, .25,0,.12, .33,0,.071, .51,0,.073),
+        form(RUBY,Crest.FIN, .08,.095,.058, .23,.105,.122, .38,.094,.18, .53,.043,.083, .67,0,.07)
     };
-    private static final int[] FINISH = {SILVER, SILVER, NIGHT, SILVER, GOLD};
+    private final Design design;
     private static final double[] WIDTH = {0,.16,.69,1};
     private static final double[] HEIGHT = {1,.71,.49,0};
 
@@ -39,7 +70,10 @@ final class VaultMetal {
         this.axis=s.axis().scale(-length);
         this.exposed=exposed/length;
         this.waterline=waterline;
-        shape=s.slot()%BLADES.length;
+        int index=s.sky()?s.slot()-VaultPattern.SKY_FIRST:s.slot();
+        // Keep identity stable from first glimpse through impact, permuting successive ranks.
+        shape=(index+7*(index/TREASURES.length))%TREASURES.length;
+        design=TREASURES[shape];
         var x=VaultPattern.tangent(s.axis());
         var y=s.axis().cross(x);
         double a=roll+4.8*VaultPattern.noise(s.slot()+2);
@@ -51,14 +85,16 @@ final class VaultMetal {
     }
 
     void draw() {
-        Station[] profile=BLADES[shape];
+        Station[] profile=design.blade;
+        double root=profile[profile.length-1].z;
+        boolean distant=tip.lengthSqr()>22*22;
+        ornament(root,distant);
         // At long range the whole blade is only a couple of pixels across. Keep
         // the actual tip, taper and hilt, without drawing subpixel engraving.
-        if (tip.lengthSqr()>26*26) {
-            double root=profile[profile.length-1].z;
-            double mid=Math.min(.18,root*.46);
-            section(0,0,0,0,0,mid,0,0,.12,.047,GOLD);
-            section(mid,0,0,.12,.047,root,0,0,.074,.043,shape%2==0?SILVER:GOLD);
+        if (distant) {
+            Station mid=profile[2];
+            section(0,0,0,0,0,mid.z,mid.x,0,mid.width,mid.height,GOLD);
+            section(mid.z,mid.x,0,mid.width,mid.height,root,0,0,.074,.043,design.finish);
             section(root-.04,0,0,.22,.055,root+.04,0,0,.086,.046,GOLD);
             section(root,0,0,.047,.047,1,0,0,.038,.038,NIGHT);
             return;
@@ -71,13 +107,12 @@ final class VaultMetal {
             }
             blade(a,b);
         }
-        double root=profile[profile.length-1].z;
-        boolean pole=shape==1 || shape==4;
-        int stone=(shape&1)==0 ? JADE : RUBY;
+        boolean pole=root<.52;
+        int stone=shape%3==0 ? JADE : shape%3==1 ? RUBY : LAPIS;
         if (exposed<root-.17) return;
         for (int side=-1;side<=1;side+=2) {
             double wing=side*(pole?.195:shape==2?.268:.33);
-            if (shape==1 || shape==2) {
+            if (design.crest==Crest.FORK || design.crest==Crest.HALO || design.crest==Crest.SPIRE) {
                 // Split fins with a dark inner facet.
                 section(root-.16,wing,0,0,0,root-.047,wing*.79,0,.045,.027,GOLD);
                 section(root-.047,wing*.79,0,.045,.027,root+.032,0,0,.062,.039,GOLD);
@@ -104,9 +139,56 @@ final class VaultMetal {
         section(.968,0,0,.079,.063,1,0,0,0,0,stone);
     }
 
+    // The same longitudinal clip is used on the curved vanes as on the blade.
+    private void ornament(double root, boolean distant) {
+        double join=Math.min(.41,root-.04);
+        if (exposed<.054 || design.crest==Crest.WING) return;
+        int jewel=switch (design.finish) {
+            case RUBY, NIGHT -> RUBY;
+            case LAPIS, JADE -> JADE;
+            default -> LAPIS;
+        };
+        for (int side=-1;side<=1;side+=2) {
+            switch (design.crest) {
+                case FORK -> {
+                    double tine=side*(shape==13?.28:.219);
+                    section(.054,tine*.83,0,0,0, .18,tine,0,.048,.026,GOLD);
+                    section(.18,tine,0,.048,.026,join,0,0,.08,.043,design.finish);
+                    if (!distant) section(.16,tine,.01,.04,.018,.23,tine*1.17,.01,0,0,GOLD);
+                }
+                case HALO -> {
+                    double rim=side*.254;
+                    section(.155,0,0,.05,.032,.256,rim,0,.031,.03,GOLD);
+                    section(.256,rim,0,.031,.03,join,0,0,.076,.038,GOLD);
+                    if (!distant) {
+                        section(.202,0,side*.064,0,0,.259,0,side*.064,.071,.032,jewel);
+                        section(.259,0,side*.064,.071,.032,.33,0,side*.064,0,0,jewel);
+                    }
+                }
+                case FIN -> {
+                    if (side!=(shape==3 || shape==17 ? -1 : 1)) continue;
+                    section(.13,side*.16,0,.064,.018,.233,side*.326,0,.082,.032,GOLD);
+                    section(.233,side*.326,0,.082,.032,.365,side*.32,0,0,0,design.finish);
+                }
+                case LOTUS -> {
+                    for (int i=0;i<(distant?1:2);i++) {
+                        double z=.12+i*.088;
+                        section(z,side*(.263-.025*i),0,0,0,z+.066,side*.176,0,.048,.027,i==0?GOLD:jewel);
+                        section(z+.066,side*.176,0,.048,.027,join,side*.024,0,.071,.04,GOLD);
+                    }
+                }
+                case SPIRE -> {
+                    section(.18,side*.037,0,.044,.03,.278,side*.211,0,0,0,GOLD);
+                    section(.236,side*.06,0,.056,.035,.354,side*.159,0,0,0,jewel);
+                }
+                default -> {}
+            }
+        }
+    }
+
     private void blade(Station a, Station b) {
         Vec3 start=point(a.z,a.x,0), end=point(b.z,b.x,0);
-        int ca=colour(FINISH[shape],a.z), cb=colour(FINISH[shape],b.z);
+        int ca=colour(design.finish,a.z), cb=colour(design.finish,b.z);
         for (int face=-1;face<=1;face+=2) {
             for (int side=-1;side<=1;side+=2) {
                 Vec3 v=start.add(ridge.scale(face*a.height)), w=end.add(ridge.scale(face*b.height));

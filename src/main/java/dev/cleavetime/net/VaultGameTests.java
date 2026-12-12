@@ -255,6 +255,25 @@ public final class VaultGameTests {
             p.setYRot(97);
             t.assertTrue(buf.readableBytes()<12288 && v.equals(VaultSignal.CODEC.decode(buf)) && !buf.isReadable()
                     && horizon.forward().dot(VaultPattern.Frame.of(p,1).forward())<0,"truncated or redirected canopy");
+            var anchor=new VaultSignal.Anchor(p.position(),false);
+            var parked=new VaultSignal(8,20,20,VaultSignal.Stage.PARK_SKY,shots,horizon,anchor);
+            VaultSignal.CODEC.encode(buf,parked);
+            int whole=buf.readableBytes();
+            var frozen=VaultSignal.CODEC.decode(buf);
+            t.assertTrue(frozen.equals(parked) && !buf.isReadable(),"first viewer missed sky or foot position");
+            var queued=new VaultSignal.Anchor(p.position(),true);
+            var pulse=new VaultSignal(8,20,40,VaultSignal.Stage.PULSE,List.of(),null,queued);
+            VaultSignal.CODEC.encode(buf,pulse);
+            int bytes=buf.readableBytes();
+            var cached=frozen.refresh(VaultSignal.CODEC.decode(buf));
+            t.assertTrue(!buf.isReadable() && cached.anchor().queued() && cached.stamp()==40
+                    && cached.shots()==frozen.shots() && cached.horizon()==frozen.horizon()
+                    && bytes<48 && bytes*30<whole,"heartbeat rebuilt, lost or resent the bank");
+            t.assertTrue(cached.refresh(new VaultSignal(8,19,45,VaultSignal.Stage.PULSE,List.of(),null,anchor))==cached
+                    && cached.refresh(new VaultSignal(8,20,30,VaultSignal.Stage.PULSE,List.of(),null,anchor))==cached,
+                    "stale refresh overwrote a different placement");
+            t.assertTrue(Math.abs(anchor.remaining(p.position().add(0,12,16))-12)<.001,
+                    "station meter must measure 3D distance");
             var h=new VaultSignal.Contacts(8,73,103,List.of(new VaultSignal.Hit(shots.getLast().slot(),
                     f.eye(),f.up(),VaultSignal.Surface.SHIELD)));
             VaultSignal.HIT_CODEC.encode(buf,h);
@@ -338,6 +357,35 @@ public final class VaultGameTests {
                 t.assertTrue(a.getHealth()<75 && b.getHealth()==100,"lost early trigger or fired after leaving");
                 t.succeed();
             } finally { finish(p,a); finish(other,b); }
+        });
+    }
+
+    @GameTest(template="arena",batch="cleavetime_stations",timeoutTicks=156)
+    public static void recallCancelsQueuedAndReadyBanks(GameTestHelper t) {
+        var p=choose(t,112);
+        var target=dummy(p,0,15);
+        SpellNet.handle(p,Action.SELECT_VAULT_SKY);
+        SpellNet.handle(p,Action.VAULT_PARK);
+        SpellNet.handle(p,Action.VAULT_FIRE);
+        t.runAfterDelay(13,()->{
+            SpellNet.handle(p,Action.VAULT_RECALL);
+            SpellNet.handle(p,Action.VAULT_FIRE);
+        });
+        t.runAfterDelay(66,()->{
+            t.assertTrue(target.getHealth()==100,"queued sky fired after recall");
+            SpellNet.handle(p,Action.SELECT_VAULT);
+            SpellNet.handle(p,Action.VAULT_PARK);
+        });
+        t.runAfterDelay(111,()->{
+            SpellNet.handle(p,Action.VAULT_RECALL);
+            SpellNet.handle(p,Action.VAULT_RECALL);
+            p.setPos(p.position().add(34,0,0));
+        });
+        t.runAfterDelay(149,()->{
+            try {
+                t.assertTrue(target.getHealth()==100,"a recalled bank survived the radius trigger");
+                t.succeed();
+            } finally { finish(p,target); }
         });
     }
 

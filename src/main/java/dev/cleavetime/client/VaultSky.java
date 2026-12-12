@@ -15,10 +15,15 @@ final class VaultSky {
     private final Horizon sky;
     private final Vec3 forward;
     private final boolean[] open=new boolean[VaultPattern.SKY_COUNT];
-    private final double age,flight;
+    private final double age,flight,opacity;
     private int count;
 
     VaultSky(Horizon sky,double age,double flight) {
+        this(sky,age,flight,1);
+    }
+
+    VaultSky(Horizon sky,double age,double flight,double opacity) {
+        this.opacity=opacity;
         this.sky=sky;
         this.forward=sky.forward();
         this.age=age;
@@ -88,12 +93,12 @@ final class VaultSky {
     // A world-space shell sits behind the gold. It cannot darken the HUD, player model,
     // terrain or a ceiling between the camera and the sky.
     void ambient(VaultEffects pass, Vec3 eye) {
-        double strength=fade((age-5)/32)*fade(count/96.)*(1-fade((flight-27)/24));
+        double strength=opacity*fade((age-5)/32)*fade(count/96.)*(1-fade((flight-41)/22));
         if (strength<.004) return;
         Vec3 center=sky.eye().subtract(eye);
         if (center.lengthSqr()>72*72) strength*=1-fade((center.length()-72)/48.);
         if (strength<.004) return;
-        int color=VaultEffects.pack((age/168.)%1,0,0,.86*strength);
+        int color=VaultEffects.pack((age/168.)%1,0,0,.92*strength);
         for (int row=0;row<6;row++) {
             double a=(row-.18)*Math.PI/11.64, b=(row+1-.18)*Math.PI/11.64;
             for (int i=0;i<SEGMENTS;i++) {
@@ -118,6 +123,9 @@ final class VaultSky {
         Vec3 right=sky.right();
         double reach=Math.min(1,eye.distanceTo(sky.eye())/110);
         int stride=reach>.87 ? 3 : reach>.69 ? 2 : 1;
+        // Cull static mouths before computing normals, caustics or any vertices.
+        // A launched streak can enter from outside the view, so keep its path.
+        double tanX=pass.tanX(), tanY=pass.tanY();
         for (int n=0;n<open.length;n++) {
             if (!open[n]) continue;
             for (int k=n*MOUTHS;k<(n+1)*MOUTHS;k+=stride) {
@@ -125,28 +133,34 @@ final class VaultSky {
                 double born=age-m.start, t=flight-m.send;
                 if (born<=0 || t>32) continue;
                 Vec3 p=base.add(m.x*right.x+m.z*forward.x,m.y,m.x*right.z+m.z*forward.z);
-                double range=p.length(), facing=p.dot(look);
-                if (t<0 && facing<range*.22) continue;
+                double facing=p.dot(look);
+                double margin=m.radius*3.2;
+                boolean onScreen=facing>0 && Math.abs(p.dot(across))<facing*tanX+margin
+                        && Math.abs(p.dot(up))<facing*tanY+margin;
+                if (!onScreen && (t<=0 || m.seed<.21)) continue;
+                double range=p.length();
                 Vec3 delta=aim.subtract(p);
                 double distance=delta.length();
                 if (distance<2) continue;
                 Vec3 axis=delta.scale(1/distance);
-                double strength=fade((range-2.5)/6);
-                double pulse=age*(.145+.054*m.seed)+m.drift*6.283;
-                double open=fade(born/3.3);
-                double hot=Math.exp(-Math.abs(t)*1.48)+.62*Math.exp(-Math.abs(born-2.4));
+                double strength=opacity*fade((range-2.5)/6);
+                double pulse=age*(.083+.031*m.seed)+m.drift*6.283;
+                double rise=born/(7.2+2.2*m.drift);
+                double open=fade(rise);
+                double hot=Math.exp(-Math.abs(t)*1.48)+.46*Math.exp(-Math.abs(rise-.81)*5.2);
                 double r=m.radius*open*(1+.42*hot);
-                if (t<9 && facing>0 && strength>.002) {
+                if (onScreen && t<9 && strength>.002) {
                     double alpha=strength*open*(1-fade((t-.5)/8.5));
                     Vec3 x=VaultPattern.tangent(axis),y=axis.cross(x);
                     // A thin luminous surface and its diffuse halo have different silhouettes.
-                    double turn=(age/(23+11*m.seed)+m.seed)%1;
+                    double turn=(age/(47+13*m.seed)+m.seed)%1;
                     double brightness=.42+.33*m.drift+.117*m.seed+.14*Math.sin(pulse)+.064*Math.sin(2*pulse);
                     // Preserve depth in dense oblique views. Distant light mixes with the warm sky.
-                    brightness*=1-.37*fade((range-34)/72);
+                    brightness*=1-.46*fade((range-32)/70);
                     pass.quad(p,x.scale(r),y.scale(r),16,turn,Math.min(1,hot),m.seed,alpha*brightness);
                     double haze=r*(1.35+.59*m.seed+.34*hot);
-                    pass.quad(p,across.scale(haze),up.scale(haze),24,turn,Math.min(1,hot),m.drift,alpha*brightness*.82);
+                    double halo=alpha*brightness*.69*(1-.48*fade((range-47)/55));
+                    pass.quad(p,across.scale(haze),up.scale(haze),24,turn,Math.min(1,hot),m.drift,halo);
                 }
                 if (t<=0 || m.seed<.21) continue;
                 // Fly on the same bearing. End the light in the air and leave the ground
@@ -163,7 +177,7 @@ final class VaultSky {
                 double len=Math.min(pos,5+23*m.drift);
                 Vec3 side=axis.cross(head).normalize();
                 Vec3 tail=head.subtract(axis.scale(len));
-                double width=(.035+.134*m.seed)*Math.clamp(head.length()*.028,.59,1.75);
+                double width=(.033+.109*m.seed)*Math.clamp(head.length()*.028,.59,1.63);
                 pass.streak(head,tail,side,width,intensity,m.seed,t);
                 if (m.drift>.59) pass.flare(head,width*3.7,intensity*.78,.24);
             }

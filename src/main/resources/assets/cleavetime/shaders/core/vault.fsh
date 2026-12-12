@@ -59,6 +59,10 @@ vec3 metal(float material) {
         shade=vec3(.042,.023,.067); light=vec3(.21,.135,.20);
         shine*=.18;
         glint*=.14;
+    } else if (material==6.) {
+        shade=vec3(.195,.123,.21); light=vec3(1.,.903,.778);
+    } else if (material==7.) {
+        shade=vec3(.037,.061,.169); light=vec3(.29,.625,1.02);
     }
     vec3 col = mix(shade,light,sky) + ivory*(.43*shine+.28*glint);
     if (flow.x > -6.) {
@@ -69,11 +73,18 @@ vec3 metal(float material) {
         float diamond = max(0.,1.-abs(z-.255)*16.);
         float fork = max(0.,1.-abs(z-.345)*29.);
         float crest = .068+.204*diamond+.13*fork;
+        if (material==3. || material==7.) {
+            crest=.095+.245*max(0.,1.-abs(z-.23)*8.)+.11*bell((z-.34)*62.);
+        } else if (material==1. || material==6.) {
+            crest=.044+.265*max(0.,1.-abs(z-.19)*15.)+.18*max(0.,1.-abs(z-.31)*19.);
+        }
         float line = min(abs(x-.69),abs(x-crest));
         float ink = (1.-smoothstep(.008,.024+pixel*.52,line))*detail;
         float trim = 1.-smoothstep(crest-.01,crest+.012+pixel*.42,x);
         float high = smoothstep(.695,.73,x);
-        vec3 enamel = material==2. ? vec3(.18,.91,.99) : vec3(1.13,.722,.18);
+        vec3 enamel = material==2. ? vec3(.24,.84,.95) : vec3(1.13,.722,.18);
+        if (material==1.) enamel=vec3(.47,.093,.023);
+        if (material==6.) enamel=vec3(.44,.167,.293);
         vec3 edge = mix(vec3(.72,.36,.083),vec3(1.17,.963,.62),sky);
         float gold = .44+.46*sky+.16*shine;
         col = mix(col,enamel*gold,trim*smoothstep(.05,.14,z)*detail);
@@ -108,14 +119,19 @@ vec4 pool(vec2 p) {
     if (r>1.) discard;
     float t=TAU*pigment.r;
     float flash=pigment.g;
-    float born=clamp((pigment.b-step(.5,pigment.b)*.51)/.49,0.,1.);
+    float release=step(.5,pigment.b);
+    float born=clamp((pigment.b-release*.51)/.49,0.,1.);
     float px=max(.001,fwidth(r));
     float a=atan(p.y,p.x+.00001);
     float y=sin(a*2.+.45*sin(t+r*12.)+.72+.5*r);
     float drift=sin(a*3.-t-6.*r)+.64*sin(5.*a-2.*t+9.*r)+.25*sin(9.*a+t+24.*r);
-    float u=r+smoothstep(.04,.32,r)*(.01*drift+.006*y);
+    float wavefront=.048+.716*born;
+    float wake=r-wavefront;
+    float wakeMask=bell(wake/.103)*(1.-smoothstep(.46,1.,born));
+    float u=r+smoothstep(.035,.35,r)*(.016*drift+.01*y)
+           +(.016+.024*release)*wakeMask*sin(53.*wake-.38*drift);
     float fine=1.-smoothstep(.02,.087,px);
-    float phase=TAU*u*(4.08+.58*u)-2.*t+.17*drift;
+    float phase=TAU*u*(3.48+1.06*u)-2.*t+.31*drift;
     float curl=sin(phase*.5);
     float window=smoothstep(.035,.145,u)*(1.-smoothstep(.49,.82,u));
     float arc=smoothstep(-.31,.84,y+.23*sin(a*5.+t+u*14.));
@@ -131,16 +147,31 @@ vec4 pool(vec2 p) {
     c+=vec3(.19,.61,.115)*well+vec3(.12,.25,.36)*bell(u*8.);
     c+=vec3(.25,.19,.054)*bell(u*2.95);
     float wet=window*fine;
-    c*=1.-wet*(.24*trough+.18*(1.-arc)*soft);
+    // Split specular arcs by the slope of the liquid. The lee of a crest
+    // stays copper-dark even when the lip reflects the pale sky.
+    // The phase is a wrapped turn. Oscillate the tilt so the highlight
+    // and its derivative agree at both ends of the cycle.
+    float tilt=sin(t);
+    float slope=sin(phase+.32*sin(3.*a-t))+.24*cos(2.*phase+a+.55*tilt);
+    float spec=bell((slope-.41+.24*cos(a-.32*tilt))/.26);
+    float facing=.5+.5*cos(a*2.+1.17-.27*sin(t));
+    c*=1.-wet*(.49*trough+.21*(1.-arc)*soft);
+    c+=wet*spec*(.21+.79*facing)*vec3(1.,.81,.39);
+    c+=wet*bell((slope+.81)/.21)*vec3(.31,.09,.006);
     c+=wet*(vec3(.41,.26,.065)*soft*(.33+arc)+ivory*(crest*arc*1.03+.55*caustic*arc2));
     float broken=sin(phase+.45*sin(7.*a+2.*t+phase)+.26*cos(4.*a-13.*u));
     float line=bell(broken/(.082+5.*px))*smoothstep(.06,.94,sin(5.*a-t+17.*u));
     c+=vec3(1.,.84,.45)*line*wet*.41;
-    float glint=bell((u-.052-.72*born)/(.023+px))*(1.-born);
-    c+=ivory*(1.33*bell(u*18.)+.72*glint+.15*(1.-fine)*disc);
+    float glint=bell((wake+.008*drift)/(.014+px))*(1.-born);
+    c+=ivory*(1.05*bell(u*18.)+(.96+.54*release)*glint+.13*(1.-fine)*disc);
+    c+=window*wakeMask*(.34+.56*release)*arc2*sun;
+    // A capillary meniscus at the submerged root of the relic.
+    float neck=.114+.011*sin(4.*a-t)+.014*sin(2.*t+2.*a);
+    c+=fine*bell((r-neck)/(.011+px))*ivory*(.3+.64*arc);
+    c*=1.-.34*fine*bell((r-neck-.027)/.027)*(.28+.72*arc2);
     // As the projected ridges approach a pixel, merge the fine rings into
     // split arcs with a diffuse copper edge. Keep the dark gap between crests.
-    float distant=smoothstep(.012,.042,px);
+    float distant=smoothstep(.019,.055,px);
     float glow=bell(u*2.37);
     float lip=sin(u*10.5-t+.11*drift);
     float band=bell(lip/(.30+min(.23,px*3.)));
@@ -151,11 +182,11 @@ vec4 pool(vec2 p) {
     amber+=crescent*gleam*vec3(.84,.79,.6)*(1.-smoothstep(.06,.16,px));
     amber*=1.-.18*band*(1.-gleam);
     c=mix(c,amber,distant);
-    c+=flash*(sun*.61*halo+ivory*.49*disc+ivory*.52*bell((u-.38)/.073));
+    c+=flash*(sun*.46*halo+ivory*.34*disc+ivory*.56*bell((u-.32)/.053));
     c*=1.+.054*drift*window;
     // Compress the shoulder per channel, leaving detail in the luminous heart.
     c=min(c,vec3(.75))+.30*(1.-exp(-max(vec3(0.),c-.75)*3.15));
-    float opacity=clamp(disc*.79+halo*.22+.16*crest*wet,0.,.99);
+    float opacity=clamp(disc*.86+halo*.25+.14*crest*wet,0.,.99);
     return vec4(c,opacity)*pigment.a*(1.-smoothstep(.72,1.,r));
 }
 
@@ -196,7 +227,7 @@ vec4 vaultLight(vec2 tex) {
     float density=haze(band*4.+vec2(.13*cos(t),.08*sin(t)));
     density+=.52*haze(band*9.7+.24*vec2(cos(t),sin(t)))+.18*haze(band*28.);
     float fire=smoothstep(.38,1.62,density);
-    vec3 sky=mix(vec3(.036,.027,.073),vec3(.317,.115,.086),fire);
+    vec3 sky=mix(vec3(.051,.026,.071),vec3(.351,.097,.057),fire);
     sky+=vec3(.141,.068,.032)*bell((h-.26)*3.);
     float m=pigment.a*smoothstep(-.035,.24,h);
     return vec4(sky*m,m);
@@ -209,9 +240,15 @@ vec4 shower(vec2 p) {
     float phase=TAU*pigment.g;
     float fleck=grain(floor(vec2(x*161.,p.y*12.)) + floor(pigment.r*50.));
     float dust=smoothstep(.68,.995,fleck)*bell(p.y*2.53)*(.68+.32*cos(x*19.+phase));
-    float core=bell(p.y*7.4);
-    vec3 c=vec3(1.,.78,.22)*bell(y*2.46)*.58+vec3(1.,.99,.68)*(core*1.42+dust*1.69);
-    return vec4(c,.42*core)*pigment.a*f;
+    float core=bell(p.y*9.1);
+    float glow=bell(y*2.88);
+    // Give the tail appreciable coverage so crossing rays resolve to warm
+    // gold. The brightest specular flecks only survive around the head.
+    float spark=bell((x-.13)*14.)*(.48+.52*cos(phase+7.*pigment.r));
+    float streak=.66+.34*pigment.r;
+    vec3 c=vec3(1.,.584,.092)*(.44*glow+.64*dust)
+          +vec3(1.,.931,.524)*core*(.96+.69*spark);
+    return vec4(c*streak,.62*core+.31*glow+.23*dust)*pigment.a*f;
 }
 
 void main() {

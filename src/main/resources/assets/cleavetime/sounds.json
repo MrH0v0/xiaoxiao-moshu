@@ -27,6 +27,13 @@
     "subtitle": "subtitles.cleavetime.vault_rain",
     "sounds": [{"name": "cleavetime:vault_rain", "preload": true, "attenuation_distance": 108}]
   },
+  "vault_cascade": {
+    "subtitle": "subtitles.cleavetime.vault_hit",
+    "sounds": [
+      {"name": "cleavetime:vault_cascade", "preload": true, "attenuation_distance": 104},
+      {"name": "cleavetime:vault_cascade_b", "preload": true, "attenuation_distance": 104}
+    ]
+  },
   "vault_hit": {
     "subtitle": "subtitles.cleavetime.vault_hit",
     "sounds": [

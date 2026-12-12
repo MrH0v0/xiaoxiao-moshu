@@ -117,10 +117,12 @@ public final class VaultEffects {
         if (mc.level==null) return;
         VaultSignal.bind(mc.level);
         if (VaultSignal.waves().isEmpty() && !VaultSignal.banks().iterator().hasNext()
-                && !VaultSignal.tethers().iterator().hasNext() && !VaultSignal.stations().iterator().hasNext()) return;
+                && !VaultSignal.tethers().iterator().hasNext() && !VaultSignal.stations().iterator().hasNext()
+                && !VaultSignal.retiring().iterator().hasNext()) return;
         var pass = new VaultEffects(event);
         for (var v : VaultSignal.banks()) pass.bank(v,0);
-        for (var v : VaultSignal.stations()) pass.station(v);
+        for (var v : VaultSignal.stations()) pass.station(v,0);
+        for (var v : VaultSignal.retiring()) pass.station(v,ease((pass.now-v.stamp())/6));
         for (var v : VaultSignal.waves()) {
             if (v.stage()==Stage.CANCEL) pass.bank(v,pass.now-v.stamp());
             else {
@@ -149,6 +151,10 @@ public final class VaultEffects {
     private final List<Item> items = new ArrayList<>();
     private BufferBuilder out;
     private double nearImpactGain = 1;
+    private double skyImpactGain = 1;
+
+    double tanX() { return 1.08/Math.abs(event.getProjectionMatrix().m00()); }
+    double tanY() { return 1.08/Math.abs(event.getProjectionMatrix().m11()); }
 
     private VaultEffects(RenderLevelStageEvent event) {
         this.event=event;
@@ -177,7 +183,7 @@ public final class VaultEffects {
                 double u=j/14.;
                 links.add(start.add(axis.scale(reach*u)).add(0,-.085*reach*Math.sin(Math.PI*u),0));
             }
-            chains.add(new Strand(start,axis,links,i,age,ease((age-i*.68)/3.4),0,1.04,-1));
+            chains.add(new Strand(start,axis,links,i,age,ease((age-i*.68)/6.4),0,1.04,-1));
         }
     }
 
@@ -208,6 +214,10 @@ public final class VaultEffects {
         double catchTime=HeavenChain.TRAVEL;
         double snap=Math.exp(-Math.abs(age-catchTime-.19)*.94);
         double ring=Math.max(0,age-catchTime);
+        // Sample actual motion. A strand going taut and one going slack respond
+        // differently even if both are attached to the same moving target.
+        Vec3 motion=victim==null?Vec3.ZERO:victim.getPosition(1).subtract(victim.getPosition(0));
+        double bound=ease(ring/1.6)*(1-ease(release/3));
         for (int i=0,index=0;i<6;i++) {
             if ((binding.mask() & (1<<i))==0) continue;
             boolean lead=i<2;
@@ -223,8 +233,12 @@ public final class VaultEffects {
             if (alive<=0) continue;
             double slack=1-ease((age-4.1)/3.2);
             double wrap=ease((age-4.43-.21*(i%3))/3.78)*(1-ease(release/2.7));
-            double tension=Math.sin(3.14*ring)*Math.exp(-ring*.34);
-            double stretch=1+.32*(1-wrap)+.024*(i%3)-.038*tension;
+            double pull=Math.clamp(motion.dot(axis)*4.5,-1,1)*bound;
+            double sway=Math.clamp(motion.dot(lateral)*3.2,-1,1)*bound;
+            double tension=Math.sin(2.63*ring)*Math.exp(-ring*.31);
+            double strain=Math.min(1,Math.abs(pull)+.48*Math.abs(sway));
+            double catchLight=Math.min(1,snap+.7*strain);
+            double stretch=1+.32*(1-wrap)+.024*(i%3)-.038*tension-.032*Math.max(0,pull);
             double r=radius*stretch;
             Vec3 along=shoulder.scale(r), deep=front.scale(depth*stretch);
             // Solve the tangent on a unit circle, then stretch it back to the body.
@@ -239,20 +253,22 @@ public final class VaultEffects {
             double loose=Math.min(2.17,distance*.27);
             double bow=loose*(lag+.42*slack*u)+.08*tension;
             double head=(lead?.91:.62)*(1-(lead?.48:.71)*wrap);
-            var links=new ChainLinks(i,age,snap,slack,head);
+            var links=new ChainLinks(i,age,catchLight,slack,head);
             // Bend the leading segment outwards first. A transverse pulse then travels
             // backwards from the clasp to the gate, decaying along the tightened length.
             int samples=Math.clamp((int)(distance*5),18,68);
             for (int j=0;j<=samples;j++) {
                 double v=(double)j/samples;
                 double envelope=Math.sin(Math.PI*v)*(1-depart);
-                double pulse=ring-2.85*(1-v);
+                double pulse=ring-(2.1+Math.min(4.6,.27*distance))*(1-v);
                 double kick=Math.exp(-Math.abs(pulse)*.84)*Math.sin(3.72*pulse)*u;
                 double twist=.14*Math.sin(8*v-age*1.45+i)*lag;
                 double breathe=.014*Math.sin(.27*age+6*v+i);
-                double x=(bow*(.56+.52*Math.sin(4*v-age*.61+i))+.17*kick+twist+u*breathe)*side;
-                double y=-Math.min(.42,.022*distance)*u-.13*(1-u)*(lead?1:0)
-                        +(.51*loose*Math.sin(5*v-age*.86+i)+.45*side)*lag+.22*kick;
+                double recoil=Math.sin(Math.PI*depart)*Math.min(.67,distance*.12);
+                double x=(bow*(.56+.52*Math.sin(4*v-age*.61+i))+.24*kick+twist+u*breathe)*side
+                        -.36*sway*(.4+v)+side*recoil*Math.sin(4.7*v+depart*3.4);
+                double y=-Math.min(.52,.027*distance)*u*(1-.81*pull)-.13*(1-u)*(lead?1:0)
+                        +(.51*loose*Math.sin(5*v-age*.86+i)+.45*side)*lag+.26*kick-.62*recoil;
                 links.add(gate.lerp(tip,v).add(lateral.scale(envelope*x)).add(0,envelope*y,0));
             }
             // Carry the same chain around the target. The contact is tangent to the turn.
@@ -265,7 +281,7 @@ public final class VaultEffects {
                 Vec3 arc=center.add(along.scale(Math.cos(a))).add(deep.scale(Math.sin(a))).add(0,y,0);
                 links.add(tip.add(arc.subtract(catchAt).scale(1-depart)));
             }
-            chains.add(new Strand(gate,axis,links,i,age,alive,snap,lead?1.04:1.13+.34*noise(i+17),u));
+            chains.add(new Strand(gate,axis,links,i,age,alive,catchLight,lead?1.04:1.13+.34*noise(i+17),u));
         }
         if (snap>.02) {
             flashes.add(new Flash(center,radius,snap));
@@ -283,10 +299,10 @@ public final class VaultEffects {
         for (var c:chains) {
             double size=c.size*Math.sqrt(c.fade)*ease((c.gate.length()-.44)/1.15);
             if (size<.01) continue;
-            double phase=(c.time/31+noise(c.id))%1;
+            double phase=poolPhase(c.time,c.id);
             Vec3 x=tangent(c.axis), y=c.axis.cross(x);
             quad(c.gate,x.scale(size),y.scale(size),0,phase,
-                    c.tension,.51+.49*ease(c.time/7),.93*c.fade);
+                    c.tension,.51+.49*ease(c.time/11),.93*c.fade);
             quad(c.gate,across.scale(size*1.56),up.scale(size*1.44),24,phase,c.tension,.36,.41*c.fade);
             double length=c.links.length();
             if (length<.01) continue;
@@ -320,20 +336,23 @@ public final class VaultEffects {
         }
     }
 
-    private void station(VaultSignal v) {
-        double age=now-v.opened();
+    private void station(VaultSignal v, double closing) {
+        if (closing>=1) return;
+        // Freeze the set of open gates at recall. Winding their ages back would
+        // replay the ignition and jump to a different ripple on a long-held bank.
+        double age=(closing>0 ? v.stamp() : now)-v.opened();
         VaultSky sky=null;
         if (v.canopy()) {
-            sky=new VaultSky(v.horizon(),age,-100);
+            sky=new VaultSky(v.horizon(),age,-100,1-closing);
             skies.add(sky);
         }
         for (var shot:v.shots()) {
-            double a=age-VaultPattern.opens(shot.slot());
+            double a=gateAge(shot,age);
             if (a<0) continue;
             if (sky!=null) sky.admit(shot.slot());
             if (!visible(shot.gate(),3)) continue;
-            double lead=VaultCast.clearLength(Minecraft.getInstance().level,shot,shot.ready()*ease((a-1)/4));
-            items.add(new Item(shot,shot.gate().subtract(eye),shot.point(lead).subtract(eye),lead,a,-100,1,null,-1));
+            double lead=VaultCast.clearLength(Minecraft.getInstance().level,shot,emerge(shot,a)*(1-closing));
+            items.add(new Item(shot,shot.gate().subtract(eye),shot.point(lead).subtract(eye),lead,a,-100,1-closing,null,-1));
         }
     }
 
@@ -369,14 +388,27 @@ public final class VaultEffects {
             if (sky!=null) sky.admit(i);
             if (!visible(origin,2.8)) continue;
             Shot s=new Shot(i,origin,frame.destination(i,aim).subtract(origin).normalize(),0);
-            double a=age-VaultPattern.opens(i);
+            double a=gateAge(s,age);
             double lead=VaultCast.clearLength(p.level(),s,lead(s,a)*fade);
             items.add(new Item(s,origin.subtract(eye),s.point(lead).subtract(eye),lead,a,-100,fade,null,-1));
         }
     }
 
+    // The front eight are already reserved on the server. Stagger their visible
+    // ignition in the same frozen order before and after parking or release.
+    private static double gateAge(Shot s,double elapsed) {
+        int n=s.slot()-VaultPattern.SKY_FIRST;
+        double stagger=n>=0 && n<8 ? (n<2 ? n*2.35 : (n-2)*.94) : 0;
+        return elapsed-VaultPattern.opens(s.slot())-stagger;
+    }
+
+    private static double emerge(Shot s,double age) {
+        // Normal taps and flanks can leave after five ticks. Keep their tip on time.
+        return s.ready()*(s.sky() ? ease((age-2.35)/8) : ease((age-1)/4));
+    }
+
     private static double lead(Shot s, double age) {
-        return s.ready()*ease((age-1)/4) + .035*Math.sin(.27*age+s.slot())*ease((age-6)/6);
+        return emerge(s,age) + .035*Math.sin(.16*age+s.slot())*ease((age-9)/7);
     }
 
     private boolean visible(Vec3 p, double radius) {
@@ -385,7 +417,7 @@ public final class VaultEffects {
 
     private void project(VaultSignal v, Shot s) {
         double flight=now-v.stamp()-s.delay();
-        double a=s.flank() ? now-v.stamp()+1 : now-v.opened()-VaultPattern.opens(s.slot());
+        double a=s.flank() ? now-v.stamp()+1 : gateAge(s,now-v.opened());
         var impact=v.impact(s.slot());
         // Render one simulation step behind in flight, so the confirmed surface wins over extrapolation.
         double landed=impact==null ? -1 : now-impact.when();
@@ -393,7 +425,7 @@ public final class VaultEffects {
         var hit=impact==null || landed<0 ? null : impact.hit();
         boolean block=hit!=null && hit.surface()==Surface.BLOCK;
         if (hit!=null && !block && landed>10 && flight>9) return;
-        double dist=flight<0 ? (v.stage().detached()?s.ready():lead(s,a)) : s.distance(Math.max(0,flight-1));
+        double dist=flight<0 ? (v.stage().detached()?emerge(s,a):lead(s,a)) : s.distance(Math.max(0,flight-1));
         if (hit==null && flight<=1) dist=VaultCast.clearLength(Minecraft.getInstance().level,s,dist);
         Vec3 tip=s.point(dist);
         if (hit!=null) {
@@ -406,9 +438,14 @@ public final class VaultEffects {
         items.add(new Item(s,s.gate().subtract(eye),tip.subtract(eye),Math.min(dist,s.length())*show,a,flight,1,hit,landed));
     }
 
+    // The liquid shader emits two crests per turn. Use the same clock for
+    // reflections on the metal; the short discharge pulse has its own clock.
+    private static double poolPhase(double age,int slot) {
+        return (Math.max(0,age)/(50+10*noise(slot+41))+noise(slot))%1;
+    }
+
     private static double phase(Item item) {
-        int slot=item.shot.slot();
-        return (Math.max(0,item.age)/(27+6*noise(slot+41))+noise(slot))%1;
+        return poolPhase(item.age,item.shot.slot());
     }
 
     private void metal(Item item, double reveal) {
@@ -453,9 +490,15 @@ public final class VaultEffects {
         boolean blend=GL11.glIsEnabled(GL11.GL_BLEND), write=GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
         int sr=GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB), dr=GL11.glGetInteger(GL14.GL_BLEND_DST_RGB);
         int sa=GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA), da=GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA);
-        int nearImpacts = 0;
-        for (var item : items)
-            if (item.hit!=null && item.hit.surface()!=Surface.END && item.landed<8 && item.tip.lengthSqr()<25) nearImpacts++;
+        int nearImpacts=0;
+        double skyImpacts=0;
+        for (var item : items) {
+            if (item.hit==null || item.hit.surface()==Surface.END || item.landed>=8) continue;
+            if (item.tip.lengthSqr()<25) nearImpacts++;
+            if (item.shot.sky()) skyImpacts+=1-ease(item.landed/8);
+        }
+        // Keep single contacts crisp and ease off as successive ranks hit the same patch.
+        skyImpactGain=1/Math.sqrt(1+skyImpacts/25);
         if (nearImpacts>1) nearImpactGain = 1./Math.pow(nearImpacts,.84);
         try {
             RenderSystem.enableDepthTest();
@@ -511,15 +554,15 @@ public final class VaultEffects {
         var s=item.shot;
         int i=s.slot();
         double a=item.age, t=item.flight, flash=Math.exp(-Math.abs(t-.27)*1.65);
-        double open=ease((a+.35)/3.55), end=1-ease((t-1.4)/6.6);
-        double pulse=open*(1+.29*Math.exp(-Math.pow((a-3.6)/1.85,2))+.18*flash);
+        double span=s.sky()?10:s.flank()?5:7.4;
+        double rise=(a+.2)/span, open=ease(rise), end=1-ease((t-1.4)/6.6);
+        double pulse=open*(1+.14*Math.exp(-Math.pow((rise-1.02)/.4,2))+.18*flash);
         boolean lead=s.sky() && i<VaultPattern.SKY_FIRST+8;
         double scale=lead ? .82+.37*noise(i+39) : i<4 ? .72+.15*noise(i+39) : 1.13+.59*noise(i+84);
         double size=scale*pulse*Math.sqrt(end*item.fade)
                 *ease((item.gate.length()-.48)/1.16);
         if (size<.01) return;
         Vec3 x=tangent(s.axis()), y=s.axis().cross(x);
-        boolean rear=item.gate.dot(s.axis())>0;
         double alpha=end*item.fade;
         if (s.sky() && !lead) {
             double far=ease((item.gate.length()-9)/22);
@@ -532,9 +575,12 @@ public final class VaultEffects {
         }
         double wash=alpha*(.5+.19*Math.sin(phase(item)*Math.PI*2)+.25*flash);
         quad(item.gate,across.scale(size*1.52),up.scale(size*1.35),24,phase(item),flash,noise(i),wash*.44);
-        // Pack the viewing side and the first travelling wave in blue. Phase wraps at a full turn.
-        quad(item.gate,x.scale(size),y.scale(size),0,phase(item),flash,(rear?0:.51)+.49*ease(a/9),alpha);
-        double ignite=Math.exp(-Math.abs(a-1.55)*1.7);
+        // The first swell follows emergence. A second front rolls out on launch.
+        double front=t<0 ? .49*ease((a-1.5)/13) : .51+.49*ease(t/7.5);
+        quad(item.gate,x.scale(size),y.scale(size),0,phase(item),flash,front,alpha);
+        if (item.gate.lengthSqr()<12*12 && (t>=0 || rise<1.55))
+            spray(item,x,y,size,t<0 ? a-.54*span : t,alpha,t>=0);
+        double ignite=Math.exp(-Math.abs(rise-.67)*6.2);
         flare(item.gate,size*(.92+.5*flash),.12*alpha,.24);
         if (flash>.014 || ignite>.02) flare(item.gate,size*(1.48+.83*flash),(.69*flash+.55*ignite)*item.fade,1);
         // A few lights leave the liquid at different depths. Their positions follow the gate,
@@ -542,7 +588,7 @@ public final class VaultEffects {
         if (a>3 && t<1 && item.gate.lengthSqr()<256) {
             for (int j=0;j<5;j++) {
                 int seed=i*37+j;
-                double u=(a/(18+10*noise(seed+6))+noise(seed+89))%1;
+                double u=(a/(33+15*noise(seed+6))+noise(seed+89))%1;
                 double az=noise(seed+42)*Math.PI*2+.31*u, d=(.32+.45*u)*size;
                 Vec3 p=item.gate.add(x.scale(d*Math.cos(az))).add(y.scale(d*Math.sin(az)))
                         .add(s.axis().scale((.05+.42*u)*noise(seed+15)));
@@ -550,8 +596,8 @@ public final class VaultEffects {
                 flare(p,size*(.036+.063*noise(seed+23)),alpha*light*light*.82,.79);
             }
         }
-        if (a<9 || t>=0) {
-            double k=t>=0?t:a;
+        if (rise<1.5 || t>=0) {
+            double k=t>=0?t:rise*6;
             for (int j=0;j<7;j++) {
                 double az=noise(i+19*j)*Math.PI*2, d=(.18+.077*k)*size;
                 Vec3 p=item.gate.add(x.scale(d*Math.cos(az))).add(y.scale(d*Math.sin(az)))
@@ -561,21 +607,46 @@ public final class VaultEffects {
         }
     }
 
+    private void spray(Item item, Vec3 x, Vec3 y, double size, double time, double alpha, boolean launch) {
+        if (time<0 || time>6) return;
+        for (int k=0;k<(launch?12:6);k++) {
+            int seed=239*item.shot.slot()+k*17;
+            double t=time-noise(seed)*1.16;
+            if (t<=0) continue;
+            double angle=k*2.4+noise(seed+1);
+            Vec3 radial=x.scale(Math.cos(angle)).add(y.scale(Math.sin(angle)));
+            Vec3 velocity=radial.scale(size*(.047+.074*noise(seed+2)))
+                    .add(item.shot.axis().scale((launch?.215:.082)*(.62+noise(seed+3))));
+            Vec3 drop=item.gate.add(radial.scale(.108*size)).add(velocity.scale(t)).add(0,-.012*t*t,0);
+            double strength=alpha*ease(t/.55)*(1-ease((t-1)/3.9));
+            if (strength<.01) continue;
+            Vec3 tail=drop.subtract(velocity.add(0,-.024*t,0).scale(.54));
+            ribbon(drop,tail,drop.cross(velocity).normalize(),.046*size,strength);
+            flare(drop,.085*size,strength,.29);
+        }
+    }
+
     private void fly(Item item) {
         var s=item.shot;
         double t=item.flight, fade=(1-ease((t-(s.sky()?50:32))/4))*(1-ease(item.landed/4))*ease((item.tip.length()-.55)/1.2);
         if (fade<.01) return;
         double dist=item.tip.distanceTo(item.gate);
-        if (s.sky()) fade*=.69+.24*noise(s.slot()+416);
+        if (s.sky()) fade*=.64+.3*noise(s.slot()+416);
         double len=s.visibleLength(item.tip,Math.min(dist,(s.sky()?17.:9.6)+noise(s.slot())*4));
         Vec3 behind=s.axis().reverse();
         Vec3 side=behind.cross(item.tip).normalize();
         if (side.lengthSqr()<.5) side=across;
         double width=.145+.095*noise(s.slot())+Math.min(.18,item.tip.length()*.0026);
         Vec3 tail=item.tip.add(behind.scale(len));
-        if (s.sky()) streak(item.tip,tail,side,width*1.32,fade,noise(s.slot()),t);
-        else ribbon(item.tip,tail,side,width,fade);
-        flare(item.tip,.55+width,.84*fade,.27);
+        if (s.sky()) {
+            // Leave the leading facets legible where thousands of tails converge.
+            Vec3 neck=item.tip.add(behind.scale(Math.min(.45*len,.64*s.length())));
+            streak(neck,tail,side,width*(.84+.32*noise(s.slot()+126)),fade,noise(s.slot()),t);
+            flare(neck,.31+width,.56*fade,.31);
+        } else {
+            ribbon(item.tip,tail,side,width,fade);
+            flare(item.tip,.55+width,.84*fade,.27);
+        }
         Vec3 lift=side.cross(behind);
         for (int j=0;j<(s.sky()?(item.tip.lengthSqr()>256?2:6):20);j++) {
             int seed=23*j+s.slot();
@@ -599,7 +670,7 @@ public final class VaultEffects {
         double distance=p.length();
         double scale=Math.min(1,distance/3.8);
         double gain=(.22+.78*ease((distance-.28)/2.55))*(distance<5 ? nearImpactGain : 1);
-        if (item.shot.sky()) gain*=.39;
+        if (item.shot.sky()) gain*=.47*skyImpactGain;
         double fade=(1-ease((age-.5)/7))*gain;
         if (age<9 && fade>.001) {
             double size=(.38+1.56*ease(age/7))*scale;
@@ -648,10 +719,14 @@ public final class VaultEffects {
     }
     void quad(Vec3 origin, Vec3 x, Vec3 y, int u, double r,double g,double b,double a) {
         int color=pack(r,g,b,a);
-        vertex(origin.subtract(x).subtract(y),u-1,-1,color);
-        vertex(origin.add(x).subtract(y),u+1,-1,color);
-        vertex(origin.add(x).add(y),u+1,1,color);
-        vertex(origin.subtract(x).add(y),u-1,1,color);
+        // Hot path for thousands of pools. Avoid eight temporary vectors per quad.
+        float ox=(float)origin.x,oy=(float)origin.y,oz=(float)origin.z;
+        float dx=(float)x.x,dy=(float)x.y,dz=(float)x.z;
+        float ex=(float)y.x,ey=(float)y.y,ez=(float)y.z;
+        out.addVertex(ox-dx-ex,oy-dy-ey,oz-dz-ez).setUv(u-1,-1).setColor(color);
+        out.addVertex(ox+dx-ex,oy+dy-ey,oz+dz-ez).setUv(u+1,-1).setColor(color);
+        out.addVertex(ox+dx+ex,oy+dy+ey,oz+dz+ez).setUv(u+1,1).setColor(color);
+        out.addVertex(ox-dx+ex,oy-dy+ey,oz-dz+ez).setUv(u-1,1).setColor(color);
     }
     static int pack(double r,double g,double b,double a) {
         return (int)(255*Math.clamp(a,0,1))<<24 | (int)(r*255)<<16 | (int)(g*255)<<8 | (int)(b*255);
