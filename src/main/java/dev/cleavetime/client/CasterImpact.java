@@ -49,7 +49,9 @@ public final class CasterImpact {
         end=b;
         contact=hit;
         presented=-1;
-        holdMillis=unavailable?0:Math.round((sky?60:INK_MS)*mc.options.screenEffectScale().get().floatValue());
+        // In F5 the character is between the camera and the cut. Leave occlusion to world depth.
+        boolean inBodyView=sky && !mc.options.getCameraType().isFirstPerson();
+        holdMillis=unavailable || inBodyView?0:Math.round((sky?60:INK_MS)*mc.options.screenEffectScale().get().floatValue());
         heldInk=null;
         ax=ay=bx=by=0;
         contactSubmitted=revealSubmitted=revealed=false;

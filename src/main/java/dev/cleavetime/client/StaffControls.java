@@ -49,6 +49,15 @@ public final class StaffControls {
     private static int gestureSlot = -1;
     private static PalmRelief relief;
     static PalmRelief relief() { return relief; }
+    private static PalmEclipse eclipse;
+    static PalmEclipse eclipse() { return eclipse; }
+
+    // A large cut can take several ticks. Hold the split sun until the real world cue arrives.
+    static double eclipseEnd() {
+        if (releasedAt == 0) return -1;
+        long time = now();
+        return Math.min(time - releasedAt, 110 + (awaitingReveal ? 0 : time - revealTime)) / 50.0;
+    }
     private static float strokeX, strokeY, preparation;
     private static Component cutResult = Component.empty(), pendingCutResult;
     private static Object level;
@@ -81,6 +90,7 @@ public final class StaffControls {
         preparation = 0;
         gestureSlot = -1;
         relief = null;
+        eclipse = null;
         awaitingReveal = swingFramePending = contactPose = false;
         pendingCutResult = null;
         resultTicks = 0;
@@ -549,6 +559,10 @@ public final class StaffControls {
             return true;
         }
         private void prepare(List<SwipePath.Point> points) {
+            if (mode == Mode.SKY) {
+                if (eclipse == null) eclipse = new PalmEclipse();
+                eclipse.trace(points, height);
+            }
             if (mode == Mode.UNBOUND && projectionReady) {
                 if (relief == null) relief = PalmRelief.sample(minecraft, cameraEye, (u,v) -> ray(u,v,1,1));
                 relief.trace(points, width, height);

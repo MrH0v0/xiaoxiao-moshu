@@ -55,6 +55,10 @@ public final class PalmCasting {
         if(mode==null || slot!=game.player.getInventory().selected || state.mode()!=mode || !SpellNet.canCast(game.player))return null;
         double age=now-opened;
         double end=closed<0?-1:now-closed;
+        if(mode==Mode.SKY && closed>=0){
+            if(StaffControls.eclipse()==null)return null;
+            end=StaffControls.eclipseEnd();
+        }
         if(mode==Mode.TIME && MindMenu.clientHour()==12){
             if(state.phase()==SpellNet.Phase.CANCELLED || state.phase()==SpellNet.Phase.IDLE && age>6)return null;
             if(state.phase()==SpellNet.Phase.RELEASED){
@@ -96,10 +100,13 @@ public final class PalmCasting {
         if(s.type.cleave())StaffControls.transformGesture(mat,p.getMainArm());
         double a=s.alpha;
         Vec3 palm=new Vec3(sign*(.55-.05*a-.10*s.drive),-.58+.29*a+.046*s.drive,-.68-.19*a-.10*s.drive);
-        if(s.phase()) palm=palm.add(.145*sign,-.137,0);
+        if(s.type.cleave()) palm=palm.add(.145*sign,-.137,0);
         SwordArms.drawViewArm(mat,out,SwordRelic.lit(e.getPackedLight(),a*.68),p,p.getMainArm(),palm);
         Vec3 origin=palm.add(-.018*sign,.13,-.14);
-        if(s.phase()) {
+        if(s.type==Mode.SKY){
+            var sun=StaffControls.eclipse();
+            if(sun!=null)sun.draw(mat,out,palm.add(.055*sign,.278,-.096),.124,s.alpha,s.age);
+        }else if(s.phase()) {
             s.phaseAt(mat,out,palm.add(.026*sign,s.type==Mode.UNBOUND?.202:.279,-.064),
                     new Vec3(.96,0,.28*sign),new Vec3(0,1,0),false);
         } else new Pattern(mat,out,s,origin,new Vec3(.97,.02,-.24*sign),new Vec3(0,1,.07)).draw();
@@ -111,7 +118,7 @@ public final class PalmCasting {
         int side=side(p);
         var arm=side>0?m.rightArm:m.leftArm;
         arm.xRot+=(float)((m.head.xRot-1.50-arm.xRot)*s.alpha-.16*s.drive);
-        double spread=s.phase()?.40:.09;
+        double spread=s.type.cleave()?.40:.09;
         arm.yRot+=(float)((m.head.yRot+spread*side-arm.yRot)*s.alpha);
         (side>0?m.rightSleeve:m.leftSleeve).copyFrom(arm);
     }
@@ -131,6 +138,9 @@ public final class PalmCasting {
             var pose=ExplosionCaster.heldAt(grip,axis,edge);
             ProjectedRelic.drawStaff(mat,out,pose,staff);
             if(staff.lift()>0) ExplosionEffects.bodyTip(p.getUUID(),mat.last().pose(),pose);
+        }else if(s.type==Mode.SKY){
+            var sun=StaffControls.eclipse();
+            if(sun!=null)sun.draw(mat,out,grip.add(up.scale(.34)).add(right.scale(.055*side)),.176,s.alpha,s.age);
         }else if(s.phase()){
             s.phaseAt(mat,out,grip.add(up.scale(s.type==Mode.UNBOUND?.19:.32)).add(right.scale(.04*side)),right,up,true);
         }else{
@@ -150,7 +160,7 @@ public final class PalmCasting {
             scale=.238*(.46+.54*s.alpha+.18*s.drive);
             x=across.scale(scale);y=up.scale(scale);
             color=switch(s.type){case TIME -> 0xffbe46; case RHO_AIAS -> 0xff4bbb;
-                case SKY -> 0xffbd56; default -> 0x62cfff;};
+                default -> 0x62cfff;};
         }
         Vec3 point(double angle,double radius){return center.add(x.scale(Math.cos(angle)*radius)).add(y.scale(Math.sin(angle)*radius));}
         void line(Vec3 a,Vec3 b,double w){lines.stroke(a,b,w*scale,w*scale,color,s.alpha);}
@@ -167,21 +177,6 @@ public final class PalmCasting {
             for(int j=0;j<4;j++)line(p[j],p[(j+1)%4],.012);
         }
         void draw(){
-            if(s.type==Mode.SKY){
-                double a=StaffControls.strokeAngle();
-                for(int half=0;half<2;half++){
-                    double t=a+half*Math.PI;
-                    Vec3 shift=point(t,.087+.17*s.drive).subtract(center);
-                    arc(1,t+.052,Math.PI-.104,shift,.015);
-                    arc(.935,t+.16,Math.PI-.31,shift,.007);
-                    jewel(t+Math.PI/2,1,.085);
-                    Vec3 wedge=point(t,.94);
-                    lines.stroke(point(t,.03),wedge,0,.039*scale,color,s.alpha);
-                    lines.stroke(wedge,point(t,1.62),.039*scale,0,color,s.alpha);
-                    lines.star(wedge,.057,color,s.alpha);
-                }
-                return;
-            }
             arc(1,0,TAU,Vec3.ZERO,.013);
             arc(.953,0,TAU,Vec3.ZERO,.006);
             if(s.type==Mode.TIME){
