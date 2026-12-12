@@ -12,6 +12,9 @@ import dev.cleavetime.explosion.ExplosionCast;
 import dev.cleavetime.explosion.ExplosionScene;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
@@ -22,9 +25,10 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
+import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
 import org.lwjgl.opengl.GL30;
@@ -37,6 +41,13 @@ public final class ExplosionEffects {
     private static ShaderInstance shader;
     private static VertexBuffer quad;
     private static TextureTarget sceneDepth;
+    private static final Map<UUID,Vec3> bodyTips=new HashMap<>();
+
+    // Entity layers receive camera-relative model coordinates before the world effects pass.
+    static void bodyTip(UUID owner,Matrix4fc model,SwordRelic.Pose staff) {
+        Vec3 orb=ProjectedRelic.relative(staff,ProjectedRelic.ORB);
+        bodyTips.put(owner,new Vec3(model.transformPosition((float)orb.x,(float)orb.y,(float)orb.z,new Vector3f())));
+    }
 
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e) {
         if (sceneDepth!=null) { sceneDepth.destroyBuffers(); sceneDepth=null; }
@@ -102,6 +113,7 @@ public final class ExplosionEffects {
     }
     private static void vector(String name, Vec3 v) { shader.getUniform(name).set((float)v.x,(float)v.y,(float)v.z); }
     @SubscribeEvent public static void render(RenderLevelStageEvent e) {
+        if (e.getStage()==RenderLevelStageEvent.Stage.AFTER_SKY) bodyTips.clear();
         if (shader==null || e.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
         var game=Minecraft.getInstance();
         if (game.level==null) return;
@@ -126,16 +138,23 @@ public final class ExplosionEffects {
             Vec3 gaze=cast.stage()==ExplosionCast.Stage.CHANT && actor!=null ? actor.getViewVector(partial) : cast.forward();
             int hand=actor!=null && actor.getMainArm()==HumanoidArm.LEFT ? -1 : 1;
             Vec3 glow=null;
-            if (cast==held && actor!=null && (cast.stage()!=ExplosionCast.Stage.RELEASE || now-cast.changed()<18)) {
-                var pose=ExplosionCaster.pose(actor,partial);
-                if (pose!=null && pose.material()>0) {
-                    Vec3 tip=ProjectedRelic.relative(ExplosionCaster.inHand(pose,hand),ProjectedRelic.ORB);
-                    double aspect=(double)game.getWindow().getWidth()/game.getWindow().getHeight();
-                    glow=pose.glow(tip,eye,clipToWorld,aspect);
+            boolean releasing=cast.stage()==ExplosionCast.Stage.RELEASE;
+            if ((!releasing || now-cast.changed()<ExplosionScene.LINK_END)
+                    && actor!=null && !actor.isInvisible() && cast==ExplosionCast.get(game.level,cast.owner())) {
+                if (cast!=held) {
+                    var tip=bodyTips.get(cast.owner());
+                    if (tip!=null) glow=eye.add(tip);
+                } else if (!releasing || direction.dot(cast.target().subtract(eye).normalize())>.18) {
+                    var pose=ExplosionCaster.pose(actor,partial);
+                    if (pose!=null && pose.material()>0) {
+                        Vec3 tip=ProjectedRelic.relative(ExplosionCaster.inHand(pose,hand),ProjectedRelic.ORB);
+                        double aspect=(double)game.getWindow().getWidth()/game.getWindow().getHeight();
+                        glow=pose.glow(tip,eye,clipToWorld,aspect);
+                    }
                 }
             }
             planes.addAll(ExplosionScene.collect(cast,feet,eye,gaze,hand,now,glow));
-            double tint=ExplosionScene.exposure(cast,feet,eye,now);
+            double tint=ExplosionScene.exposure(cast,feet,eye,direction,now);
             if (Math.abs(tint)>Math.abs(exposure)) exposure=tint;
             var effect=ExplosionScene.lens(cast,eye,direction,now);
             if (effect!=null && (lens==null || effect.alpha()>lens.alpha())) lens=effect;
@@ -184,21 +203,6 @@ public final class ExplosionEffects {
             if (!blend) RenderSystem.disableBlend();
             if (depth) RenderSystem.enableDepthTest(); else RenderSystem.disableDepthTest();
             if (cull) RenderSystem.enableCull();
-        }
-    }
-    @SubscribeEvent public static void whiteout(RenderGuiEvent.Pre e) {
-        var game=Minecraft.getInstance();
-        if (game.level==null || game.screen!=null) return;
-        var camera=game.gameRenderer.getMainCamera();
-        for (var c:ExplosionCast.visible(game.level)) {
-            if (c.stage()!=ExplosionCast.Stage.RELEASE) continue;
-            double frame=(game.level.getGameTime()+e.getPartialTick().getGameTimeDeltaPartialTick(false)-c.changed()-ExplosionCast.POINT)*1.5;
-            if (frame<11 || frame>=13) continue;
-            Vec3 toward=c.target().add(0,ExplosionScene.SPARK_HEIGHT,0).subtract(camera.getPosition()).normalize();
-            var look=camera.getLookVector();
-            double facing=toward.x*look.x+toward.y*look.y+toward.z*look.z;
-            int alpha=(int)(102*ExplosionScene.ease((facing-.55)/.4)*game.options.screenEffectScale().get());
-            if (alpha>0) e.getGuiGraphics().fill(0,0,e.getGuiGraphics().guiWidth(),e.getGuiGraphics().guiHeight(),alpha<<24|0xfffbff);
         }
     }
 }

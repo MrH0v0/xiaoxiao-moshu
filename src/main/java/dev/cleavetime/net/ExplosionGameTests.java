@@ -3,6 +3,7 @@ package dev.cleavetime.net;
 import dev.cleavetime.CleaveTime;
 import dev.cleavetime.explosion.ExplosionCast;
 import dev.cleavetime.explosion.ExplosionScene;
+import dev.cleavetime.explosion.ExplosionSpell;
 import dev.cleavetime.explosion.ExplosionView;
 import dev.cleavetime.world.TerrainDestruction;
 import io.netty.buffer.Unpooled;
@@ -124,13 +125,145 @@ public final class ExplosionGameTests {
                 "Completed projection did not open the array");
         var cancel=new ExplosionCast(owner,eye,gaze,Vec3.ZERO,open,ExplosionCast.Stage.CANCEL,open-1);
         test.assertTrue(ExplosionScene.collect(cancel,eye,eye,gaze,1,open+2).isEmpty()
-                && ExplosionScene.exposure(cancel,eye,eye,open+2)==0
+                && ExplosionScene.exposure(cancel,eye,eye,cast.forward(),open+2)==0
                 && ExplosionView.arms(cancel,eye,open+ExplosionCast.CANCEL_TAIL).material()==0,
                 "A cancelled projection must not flash the array at the scheduled chant");
         var release=new ExplosionCast(owner,eye,gaze,Vec3.ZERO,open,ExplosionCast.Stage.RELEASE,open+ExplosionCast.CHARGE);
         var wave=ExplosionView.arms(release,eye,release.changed()+ExplosionCast.IMPACT+25.5);
         test.assertTrue(wave.brace()>.9 && wave.material()==1 && wave.lift()==0 && wave.drive()==0,
                 "The wave must brace the still-solid staff without lifting the other hand");
+        test.succeed();
+    }
+    @GameTest(template="arena",batch="cleavetime_explosion")
+    public static void explosionStaffChargesFromBindingToRubyAndCancelsCleanly(GameTestHelper test) {
+        var eye=new Vec3(0,1.62,32);
+        var owner=UUID.randomUUID();
+        int open=ExplosionCast.PROJECTION;
+        var chant=new ExplosionCast(owner,eye,eye.reverse(),Vec3.ZERO,open,ExplosionCast.Stage.CHANT,0);
+        var idle=ExplosionView.Resonance.IDLE;
+        test.assertTrue(ExplosionView.arms(null,eye,0).solid().resonance().equals(idle)
+                && ExplosionView.arms(chant,eye,open-.5).resonance().equals(idle),
+                "The solid staff or unfinished projection reacted before the chant");
+        var rise=ExplosionView.arms(chant,eye,open+40).resonance();
+        test.assertTrue(rise.heat(.1)>rise.heat(.35) && rise.heat(.35)>0 && rise.heat(.752)==0,
+                "The ruby lit before the charge travelled through the binding");
+        var refresh=new ExplosionCast(owner,eye,chant.forward(),Vec3.ZERO,open,ExplosionCast.Stage.CHANT,open+80);
+        var turning=ExplosionView.arms(chant,eye,open+86.5).resonance();
+        test.assertTrue(turning.equals(ExplosionView.arms(refresh,eye,open+86.5).solid().resonance())
+                && turning.heat(.752)>.6 && turning.spin()>0 && turning.spin()<2*Math.PI && turning.orbit()>0,
+                "The chant refresh or solid item reset the glowing, turning ruby");
+        var held=ExplosionView.arms(refresh,eye,open+ExplosionCast.CHARGE+30).resonance();
+        test.assertTrue(held.power()==1 && held.flash()==0 && held.orbit()>0,
+                "Holding a fully charged staff produced a false release");
+        var cancel=new ExplosionCast(owner,eye,chant.forward(),Vec3.ZERO,open,ExplosionCast.Stage.CANCEL,open+87);
+        var fading=ExplosionView.arms(cancel,eye,cancel.changed()+4).resonance();
+        test.assertTrue(fading.power()>0 && fading.power()<turning.power() && fading.flash()==0
+                && ExplosionView.arms(cancel,eye,cancel.changed()+ExplosionCast.CANCEL_TAIL).resonance().equals(idle),
+                "Cancelled staff failed to fade back to rest");
+        test.succeed();
+    }
+    @GameTest(template="arena",batch="cleavetime_explosion")
+    public static void explosionStaffFlashesOnReleaseAndEchoesOnlyAtWaveArrival(GameTestHelper test) {
+        var far=new Vec3(0,0,82);
+        var near=new Vec3(0,0,9);
+        int fire=ExplosionCast.CHARGE;
+        var cast=new ExplosionCast(UUID.randomUUID(),far,new Vec3(0,0,-1),Vec3.ZERO,0,ExplosionCast.Stage.RELEASE,fire);
+        var start=ExplosionView.arms(cast,far,fire).resonance();
+        var kick=ExplosionView.arms(cast,far,fire+2).resonance();
+        var settle=ExplosionView.arms(cast,far,fire+6).resonance();
+        test.assertTrue(start.flash()==0 && kick.flash()==1 && kick.tilt()>start.tilt() && settle.tilt()<start.tilt()
+                && start.orbit()>kick.orbit() && settle.orbit()==0,"The blocks must converge as the shaft recoils");
+        var rest=ExplosionView.Resonance.IDLE;
+        double impact=fire+ExplosionCast.IMPACT;
+        test.assertTrue(ExplosionView.arms(cast,far,fire+ExplosionScene.LINK_END).resonance().equals(rest)
+                && ExplosionView.arms(cast,far,impact+5).resonance().equals(rest)
+                && ExplosionView.arms(cast,near,impact+5).resonance().flash()>0,
+                "The far staff reacted to the nearby front or kept glowing after discharge");
+        double arrival=impact+far.length()/ExplosionCast.WAVE_SPEED;
+        var echo=ExplosionView.arms(cast,far,arrival+2).resonance();
+        test.assertTrue(echo.flash()>0 && echo.flash()<kick.flash() && echo.power()==0 && echo.orbit()==0
+                && ExplosionView.arms(cast,far,arrival+12).resonance().equals(rest),
+                "The distant front should briefly light the gem without starting another charge");
+        test.succeed();
+    }
+    @GameTest(template="arena",batch="cleavetime_explosion")
+    public static void explosionKeepsTheWristPlantedDuringRelease(GameTestHelper test) {
+        var eye=new Vec3(0,1.62,32);
+        var gaze=eye.reverse().normalize();
+        var cast=new ExplosionCast(UUID.randomUUID(),eye,gaze,Vec3.ZERO,0,ExplosionCast.Stage.RELEASE,160);
+        var held=ExplosionView.arms(cast,eye,cast.changed()).grip(1);
+        for (int tick=0;tick<=36;tick++) {
+            double now=cast.changed()+tick;
+            var arm=ExplosionView.arms(cast,eye,now);
+            var hand=arm.grip(1);
+            test.assertTrue(arm.lift()==1 && hand.distanceTo(held)<.06 && hand.x>.6
+                            && arm.grip(-1).equals(hand.multiply(-1,1,1)),
+                    "The casting wrist thrust forward, dropped or crossed the sight line at tick "+tick);
+            if (tick>=6) test.assertTrue(arm.drive()==1,"The staff returned before the seal was established");
+            var view=ExplosionView.sample(cast,eye,gaze,now);
+            test.assertTrue(view.pitch()==0 && view.roll()==0,"Early throw recoil before ignition");
+        }
+        test.succeed();
+    }
+    @GameTest(template="arena",batch="cleavetime_explosion")
+    public static void explosionPointsTheStaffForwardUntilTheLinkCloses(GameTestHelper test) {
+        var eye=new Vec3(0,1.62,32);
+        var cast=new ExplosionCast(UUID.randomUUID(),eye,eye.reverse().normalize(),Vec3.ZERO,0,
+                ExplosionCast.Stage.RELEASE,ExplosionCast.CHARGE);
+        var ready=ExplosionView.arms(cast,eye,cast.changed());
+        Vec3 raised=ready.shaft(1),prev=raised;
+        test.assertTrue(raised.y>.94,"The staff should still be raised at the end of the chant");
+        for(int frame=1;frame<=64*3;frame++){
+            double t=frame/3.;
+            var pose=ExplosionView.arms(cast,eye,cast.changed()+t);
+            var axis=pose.shaft(1);
+            test.assertTrue(axis.y>0 && axis.z<0 && axis.dot(prev)>Math.cos(Math.toRadians(9))
+                            && pose.shaft(-1).equals(axis.multiply(-1,1,1)),
+                    "The pointing arc jumped, flipped or did not mirror at frame "+frame);
+            if(t>=5 && t<=ExplosionScene.LINK_END) {
+                test.assertTrue(-axis.z>.87 && axis.dot(raised)<Math.cos(Math.toRadians(50))
+                                && pose.grip(1).distanceTo(ready.grip(1))<.06,
+                        "The wrist lunged or the staff stayed upright during the link at frame "+frame);
+            }
+            prev=axis;
+        }
+        test.assertTrue(prev.equals(ExplosionView.Arms.REST.shaft(1)),"The staff did not return to rest");
+        test.succeed();
+    }
+    @GameTest(template="arena",batch="cleavetime_explosion")
+    public static void explosionConnectsTheRubyAndDropsTheColumnOnTheLockedPoint(GameTestHelper test) {
+        Vec3 point=new Vec3(0,0,-9);
+        Vec3 seed=point.add(0,ExplosionScene.SPARK_HEIGHT,0);
+        Vec3 eye=new Vec3(0,1.62,0);
+        Vec3 gaze=point.subtract(eye).normalize();
+        var cast=new ExplosionCast(UUID.randomUUID(),Vec3.ZERO,gaze,point,0,ExplosionCast.Stage.RELEASE,160);
+        double last=0;
+        for (int i=1;i<ExplosionCast.POINT;i++) {
+            double now=cast.changed()+i;
+            Vec3 tip=eye.add(.6+.01*i,.46,-1.2);
+            var planes=ExplosionScene.collect(cast,cast.feet(),eye,gaze,1,now,tip);
+            var links=planes.stream().filter(p->p.kind()==ExplosionScene.Kind.LINK).toList();
+            test.assertTrue(links.size()==(i<ExplosionScene.LINK_END?1:0),"Link cut early or lingered at tick "+i);
+            for(var line:links) {
+                test.assertTrue(line.center().subtract(line.up()).distanceTo(tip)<1e-6 &&
+                                line.center().add(line.up()).distanceTo(seed)<1e-6,
+                        "Link slipped off the moving ruby or retargeted the cast");
+            }
+            for (var p:planes) {
+                if (p.kind()==ExplosionScene.Kind.CORE)
+                    test.assertTrue(p.center().equals(tip) || p.center().equals(seed),"A loose projectile reappeared");
+            }
+            if (i==25) test.assertTrue(planes.stream().anyMatch(p->p.kind()==ExplosionScene.Kind.PILLAR &&
+                            p.center().subtract(p.up()).distanceTo(point)<1e-6 && p.up().y>0),
+                    "No downward column reached the locked point");
+            double lift=ExplosionView.sample(cast,eye,gaze,now).lift();
+            test.assertTrue(Math.abs(lift-last)<4.4,"Close framing snapped at tick "+i);
+            last=lift;
+        }
+        var detached=ExplosionScene.collect(cast,cast.feet(),eye,gaze,1,cast.changed()+25);
+        test.assertTrue(detached.stream().noneMatch(p->p.kind()==ExplosionScene.Kind.LINK)
+                        && detached.stream().anyMatch(p->p.kind()==ExplosionScene.Kind.PILLAR),
+                "Switching away must release only the connection to the staff");
         test.succeed();
     }
     @GameTest(template="arena",batch="cleavetime_explosion")
@@ -142,8 +275,14 @@ public final class ExplosionGameTests {
         double point=cast.changed()+ExplosionCast.POINT, fire=cast.changed()+ExplosionCast.IMPACT;
         var focus=ExplosionView.sample(cast,far,gaze,point);
         var away=ExplosionView.sample(cast,far,gaze.scale(-1),point);
-        test.assertTrue(focus.zoom()<.55 && focus.lift()>6 && away.zoom()==1 && away.lift()==0,
-                "Ignition should fill the view only while looking at the locked target");
+        test.assertTrue(focus.zoom()>.76 && focus.zoom()<.9 && away.zoom()==1 && away.lift()==0
+                        && Math.abs(Math.tan(Math.toRadians(focus.lift()))*82-ExplosionScene.SPARK_HEIGHT)<.01,
+                "Frame the spark above the ground and leave room for the expanding crown");
+        for(int i=0;i<=32;i++)
+            test.assertTrue(Math.abs(ExplosionView.sample(cast,far,gaze,fire+i).zoom()-focus.zoom())<.001,
+                    "Pulling back during recoil cancels the expansion at tick "+i);
+        var close=ExplosionView.sample(cast,new Vec3(0,0,9),gaze,fire+14);
+        test.assertTrue(close.lift()<=27 && close.zoom()>1.1,"Keep the near horizon visible under the fire");
         test.assertTrue(ExplosionView.sample(cast,near,gaze,fire+11).pitch()<-3
                         && ExplosionView.sample(cast,far,gaze,fire+11).pitch()==0
                         && ExplosionView.arms(cast,far,fire+11).brace()==0,
@@ -156,6 +295,31 @@ public final class ExplosionGameTests {
         test.assertTrue(clear.zoom()==1 && clear.lift()==0 && clear.pitch()==0 && clear.roll()==0
                         && clear.yaw()==0 && ExplosionView.arms(cast,far,fire+61).brace()==0,
                 "The spell must restore the view and arm");
+        test.succeed();
+    }
+    @GameTest(template="arena",batch="cleavetime_explosion")
+    public static void explosionGrowsInWorldSpaceAndLetsTheViewerTurnAway(GameTestHelper test) {
+        var gaze=new Vec3(0,0,-1);
+        var far=new Vec3(0,0,82);
+        var cast=new ExplosionCast(UUID.randomUUID(),far,gaze,Vec3.ZERO,0,ExplosionCast.Stage.RELEASE,160);
+        int fire=160+ExplosionCast.IMPACT;
+        double previous=0;
+        for (int i : new int[]{1,6,12,18,24,47,90,133}) {
+            var planes=ExplosionScene.collect(cast,far,far,gaze,1,fire+i);
+            var clouds=planes.stream().filter(p->p.kind()==ExplosionScene.Kind.CLOUD).toList();
+            test.assertTrue(clouds.size()==1 && clouds.getFirst().progress()>previous,
+                    "The expanding fireball must turn into a single rising cap at tick "+i);
+            var cap=clouds.getFirst();
+            previous=cap.progress();
+            var close=ExplosionScene.collect(cast,far,new Vec3(0,0,9),gaze,1,fire+i);
+            test.assertTrue(close.contains(cap),"Moving the camera changed the size of the blast");
+            if (i==133) test.assertTrue(cap.progress()>ExplosionSpell.RADIUS && cap.seed()>60,
+                    "The mushroom should rise above the trees and spread beyond the crater");
+        }
+        test.assertTrue(ExplosionScene.lens(cast,far,gaze.reverse(),fire+24)==null
+                        && ExplosionScene.exposure(cast,far,far,gaze.reverse(),fire)==0
+                        && ExplosionScene.exposure(cast,far,far,gaze,fire+90)==0,
+                "The flash must not follow the viewer or darken the remainder of the smoke tail");
         test.succeed();
     }
     private static ServerPlayer aim(GameTestHelper test, BlockPos target) {
@@ -194,6 +358,7 @@ public final class ExplosionGameTests {
             SpellNet.handle(player,SpellNet.Action.EXPLOSION_RELEASE);
             var staff=player.getMainHandItem();
             test.assertTrue(staff.is(CleaveTime.EXPLOSION_STAFF.get()),"First release consumed the projected staff");
+            test.assertTrue(!player.swinging,"A vanilla swing was layered over the channelled release");
             player.getInventory().selected=1;
             SpellNet.handle(player,SpellNet.Action.SELECT_CLEAVE);
             player.getInventory().selected=0;
@@ -204,8 +369,14 @@ public final class ExplosionGameTests {
                 test.assertTrue(level.getBlockState(target).isAir(), "The released blast missed its locked surface");
                 test.assertTrue(level.getBlockState(floor).isAir(), "The crater did not reach the floor below its center");
                 test.assertTrue(!pig.isAlive(), "The released blast missed its inner target");
-                test.assertTrue(outer.getHealth()<outer.getMaxHealth(), "The blast missed the cow 55 blocks from impact");
                 test.assertTrue(!level.getBlockState(inside).isAir(),"Outside of the bowl excavated before the wave arrived");
+            });
+            test.runAfterDelay(ExplosionCast.IMPACT+14,()->{
+                test.assertTrue(level.getEntity(outer.getUUID())==outer && outer.getHealth()==outer.getMaxHealth(),
+                        "The observer 55 blocks away must remain unharmed until the front arrives");
+            });
+            test.runAfterDelay(ExplosionCast.IMPACT+18,()->{
+                test.assertTrue(outer.getHealth()<outer.getMaxHealth(),"The front missed the target 55 blocks away");
             });
             test.runAfterDelay(ExplosionCast.CHARGE+2,()->{
                 test.assertTrue(level.getBlockState(inside).isAir(),"Bowl did not reach the 47th column");
