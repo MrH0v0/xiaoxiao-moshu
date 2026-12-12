@@ -16,8 +16,10 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -28,6 +30,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class ExplosionGameTests {
     private static final String TERRAIN_RULE_BATCH = "cleavetime_explosion_terrain_rule";
+    private static final TicketType<BlockPos> OUTER_TARGET = TicketType.create("cleavetime_crater_test", BlockPos::compareTo, 642);
     private static boolean previousTerrainRule;
 
     @BeforeBatch(batch=TERRAIN_RULE_BATCH)
@@ -170,6 +173,9 @@ public final class ExplosionGameTests {
         var target=test.absolutePos(new BlockPos(2,170,2));
         BlockPos protectedRock=target.east(), chest=target.west(), deep=target.below(17), rim=target.east(49);
         BlockPos inside=target.east(47), floor=target.below(15), second=target.above(75);
+        // The 55-block target can be outside the entity-ticking chunks of the 24-block test arena.
+        var outerChunk = new ChunkPos(target.east(55));
+        level.getChunkSource().addRegionTicket(OUTER_TARGET, outerChunk, 2, target);
         for (var p:List.of(target,floor,deep,inside,rim,second)) level.setBlockAndUpdate(p,Blocks.STONE.defaultBlockState());
         level.setBlockAndUpdate(protectedRock,Blocks.BEDROCK.defaultBlockState());
         level.setBlockAndUpdate(chest,Blocks.CHEST.defaultBlockState());
@@ -183,6 +189,7 @@ public final class ExplosionGameTests {
             player.setYRot(90); SpellNet.handle(player,SpellNet.Action.EXPLOSION_PRESS);
         });
         test.runAfterDelay((ExplosionCast.PROJECTION+ExplosionCast.CHARGE)+2,()->{
+            test.assertTrue(level.getEntity(outer.getUUID()) == outer, "The outer blast target must be loaded before release");
             test.assertTrue(!level.getBlockState(target).isAir() && pig.isAlive(),"Holding a ready spell struck early");
             SpellNet.handle(player,SpellNet.Action.EXPLOSION_RELEASE);
             var staff=player.getMainHandItem();
@@ -194,8 +201,10 @@ public final class ExplosionGameTests {
             SpellNet.handle(player,SpellNet.Action.EXPLOSION_PRESS);
             test.runAfterDelay(ExplosionCast.IMPACT-1,()-> test.assertTrue(!level.getBlockState(target).isAir(),"White point or gold ring struck early"));
             test.runAfterDelay(ExplosionCast.IMPACT+1,()->{
-                test.assertTrue(level.getBlockState(target).isAir() && level.getBlockState(floor).isAir()
-                        && !pig.isAlive() && outer.getHealth()<outer.getMaxHealth(),"Released blast missed its locked surface or extended reach");
+                test.assertTrue(level.getBlockState(target).isAir(), "The released blast missed its locked surface");
+                test.assertTrue(level.getBlockState(floor).isAir(), "The crater did not reach the floor below its center");
+                test.assertTrue(!pig.isAlive(), "The released blast missed its inner target");
+                test.assertTrue(outer.getHealth()<outer.getMaxHealth(), "The blast missed the cow 55 blocks from impact");
                 test.assertTrue(!level.getBlockState(inside).isAir(),"Outside of the bowl excavated before the wave arrived");
             });
             test.runAfterDelay(ExplosionCast.CHARGE+2,()->{
@@ -215,6 +224,7 @@ public final class ExplosionGameTests {
             test.runAfterDelay((ExplosionCast.PROJECTION+ExplosionCast.CHARGE)+ExplosionCast.IMPACT+89,()->{
                 test.assertTrue(level.getBlockState(second).is(Blocks.STONE),"Repeated release struck twice");
                 for (var p:List.of(second,deep,rim,protectedRock,chest)) level.removeBlock(p,false);
+                level.getChunkSource().removeRegionTicket(OUTER_TARGET, outerChunk, 2, target);
                 outer.discard(); pig.discard(); player.discard(); test.succeed();
             });
         });
