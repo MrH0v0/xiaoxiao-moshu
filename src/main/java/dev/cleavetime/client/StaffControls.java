@@ -202,7 +202,7 @@ public final class StaffControls {
         if(event.getButton()==GLFW.GLFW_MOUSE_BUTTON_LEFT && event.getAction()==GLFW.GLFW_PRESS
                 && mode==Mode.TIME && MindMenu.clientHour()==10) {
             var game=Minecraft.getInstance();
-            if(game.screen==null && holding(game) && available(game) && dev.cleavetime.time.HourField.in(game.level).stream()
+            if(game.screen==null && holding(game) && available(game) && game.player.isShiftKeyDown() && dev.cleavetime.time.HourField.in(game.level).stream()
                     .anyMatch(f->f.hour()==10 && f.owner().equals(game.player.getUUID()) && f.end()>game.level.getGameTime())) {
                 sendCurrentRotation(game);
                 SpellNet.send(Action.HOUR_CUT);

@@ -70,7 +70,7 @@ public final class HourSpellTests {
         var lit=Blocks.REDSTONE_LAMP.defaultBlockState().setValue(RedstoneLampBlock.LIT,true);
         l.setBlock(inside,lit,18); l.setBlock(outside,lit,18);
         var p=caster(t,Vec3.atCenterOf(inside).add(-4,0,0),Vec3.atCenterOf(inside));
-        HourSpells.press(p,2);
+        HourField.cast(p,2,null,Vec3.atCenterOf(inside),100,5);
         l.scheduleTick(inside,Blocks.REDSTONE_LAMP,2); l.scheduleTick(outside,Blocks.REDSTONE_LAMP,2);
         t.runAfterDelay(5,()->t.assertTrue(l.getBlockState(inside).getValue(RedstoneLampBlock.LIT)
                 && !l.getBlockState(outside).getValue(RedstoneLampBlock.LIT),"same pulse ends earlier outside the slow circle"));
@@ -83,7 +83,7 @@ public final class HourSpellTests {
         var outside=mob(l,EntityType.PIG,base.add(0,0,8));
         Vec3 eye=base.add(-6,.7,0);
         var p=caster(t,eye,base.add(0,.7,0));
-        HourSpells.press(p,2);
+        HourField.cast(p,2,null,inside.position(),100,5);
         int before=inside.tickCount,normal=outside.tickCount;
         inside.ignite();
         t.runAfterDelay(15,()->{
@@ -120,7 +120,7 @@ public final class HourSpellTests {
         }
         HistoryFixture.start(l,origin);
         for(int i=0;i<5;i++) { for(var a:arrows)a.tick(); LocalTime.tickEnd(l); }
-        HourSpells.press(p,5);
+        p.setShiftKeyDown(true); HourSpells.press(p,5);
         t.assertTrue(arrows.stream().allMatch(a->a.getOwner()==p),"both projectiles must be reflected");
         for(int i=0;i<13;i++) { HourSpells.before(l); for(var a:arrows) if(!a.isRemoved()) a.tick(); }
         t.assertTrue(archer.getHealth()<archer.getMaxHealth() && archer2.getHealth()<archer2.getMaxHealth(),"volley returned to both shooters");
@@ -182,7 +182,7 @@ public final class HourSpellTests {
         var wolf=mob(l,EntityType.WOLF,a); float full=wolf.getMaxHealth();
         HistoryFixture.start(l,origin); HistoryFixture.advance(l,62);
         wolf.setPos(a.add(4,0,0)); wolf.setHealth(2); wolf.igniteForSeconds(6); LocalTime.tickEnd(l);
-        var eye=a.add(-2,.5,0); var p=caster(t,eye,wolf.position().add(0,.4,0)); HourSpells.press(p,7);
+        var eye=a.add(-2,.5,0); var p=caster(t,eye,wolf.position().add(0,.4,0)); p.setShiftKeyDown(true); HourSpells.press(p,7);
         t.assertTrue(wolf.distanceToSqr(a)<.01 && wolf.getHealth()==full && !wolf.isOnFire(),"body, position and fire returned together");
         wolf.discard();
         HourSpells.remember(p,eye,List.of(new Vec3(1,0,0)),5);
