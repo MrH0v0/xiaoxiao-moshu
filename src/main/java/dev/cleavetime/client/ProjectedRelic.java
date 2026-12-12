@@ -25,7 +25,10 @@ final class ProjectedRelic {
     private static final ResourceLocation PIXEL=CleaveTime.id("textures/effect/projection_cell.png");
     private static final ResourceLocation GOLD=CleaveTime.id("textures/effect/excalibur_sword.png"),
             BLACK=CleaveTime.id("textures/effect/morgan_sword.png");
-    private static final int[] SHADES={0xffffff,0xa35227,0xffcd56,0xffeed1,0xee1230};
+    private static final int WOOD=1, BRASS=2, CLOTH=3, RUBY=4;
+    private static final int[] SHADES={0xffffff,0x9f5532,0xffce67,0xffeed1,0xef1d35};
+    private static final int SIDES=12;
+    static final double GEM_FLARE=.115;
     private static final class Shapes {
         static final ProjectedRelic SWORD=new ProjectedRelic(false), STAFF=new ProjectedRelic(true);
     }
@@ -51,7 +54,7 @@ final class ProjectedRelic {
     }
     private double snap(Vec3 p,int material){
         double y=Math.abs(p.y-.095);
-        if(staff) y=material==4?1.32-.32*p.distanceTo(ORB):p.y<0?-p.y*.62:p.y+.34*Math.max(p.x,0);
+        if(staff) y=material==RUBY?1.32-.32*p.distanceTo(ORB):p.y<0?-p.y*.62:p.y+.34*Math.max(p.x,0);
         else if(p.y<.33)y=.84*y+.54*Math.abs(p.x);
         return .23+.66*Math.clamp(y/1.4,0,1);
     }
@@ -85,59 +88,123 @@ final class ProjectedRelic {
         }
     }
     private static Vertex plain(Vec3 p){return new Vertex(p,.016,.016);}
+    // Tints are baked once into the solid mesh and its projection strips. The darker
+    // bevels keep the wood, polished bands and cloth separate even at full brightness.
+    private static int shade(int material,Vec3 n,int side){
+        double rim=Math.abs(n.z);
+        double key=Math.clamp(.38-.29*n.x+.52*n.y+.38*rim,0,1);
+        if(material==CLOTH)return blend(0x957e76,0xfff3da,key);
+        if(material==BRASS){
+            double reflection=Math.max(0,.73*rim-.62*n.x+.28*n.y);
+            int gold=blend(0x773018,0xffbf34,key);
+            return blend(gold,0xfff8c2,Math.pow(reflection,12));
+        }
+        double grain=switch(side){
+            case 2,8 -> -.105;
+            case 3,7 -> .075;
+            default -> 0;
+        };
+        int bark=blend(0x49202a,0xbe6533,key+grain);
+        return blend(bark,0xffb466,.52*Math.pow(Math.max(0,.56*rim-.65*n.x+.50*n.y),10));
+    }
+    private static int ruby(Vec3 facet){
+        // The lower crescent refracts warm light. Keep facets on both sides of the sphere.
+        double x=Math.abs(facet.x),z=Math.abs(facet.z),y=facet.y;
+        double depth=.73*x+.68*z;
+        int color=blend(0x84052c,0xf41623,Math.clamp(depth-.28*y,0,1));
+        double crescent=Math.max(0,1-4*Math.abs(y+.69-.30*z));
+        color=blend(color,0xff912d,.88*crescent*depth);
+        double glint=Math.max(0,.56*x+.46*y+.69*z);
+        return blend(color,0xfff6d8,Math.pow(glint,28));
+    }
+    // Divide selected longitudinal facets in place. The tapered grain follows the
+    // changing cross-section through the crook without coplanar overlay geometry.
+    private void grain(Vec3 a,Vec3 b,Vec3 c,Vec3 d,int side,int color){
+        double lo=Math.sin(18*a.y+side*5),hi=Math.sin(18*d.y+side*5);
+        Vec3 p=a.lerp(b,.43+.22*lo),q=d.lerp(c,.43+.22*hi);
+        Vec3 r=a.lerp(b,.55+.28*lo),s=d.lerp(c,.55+.28*hi);
+        int line=side==5?blend(color,0xffc875,.32):blend(color,0x290f23,.38);
+        face(plain(a),plain(p),plain(q),plain(d),WOOD,color);
+        face(plain(p),plain(r),plain(s),plain(q),WOOD,line);
+        face(plain(r),plain(b),plain(c),plain(s),WOOD,color);
+    }
     private void section(int material,Vec3[] prev,Vec3[] next){
         for(int j=0;j<prev.length;j++){
             int k=(j+1)%prev.length;
-            Vec3 n=prev[j].subtract(next[j]).cross(next[k].subtract(prev[j])).normalize();
-            double highlight=Math.abs(n.dot(new Vec3(.46,.43,.76)));
-            int color=blend(0x180e21,SHADES[material],.57+.43*highlight);
-            if(material==4)color=blend(0x870f42,0xff563b,.18+.76*highlight);
-            if(material==2 || material==4)color=blend(color,0xffeedb,Math.pow(highlight,16)*.78);
-            face(plain(prev[j]),plain(prev[k]),plain(next[k]),plain(next[j]),material,color);
+            Vec3 a=prev[j],b=prev[k],c=next[k],d=next[j];
+            Vec3 n=d.subtract(a).cross(c.subtract(a)).normalize();
+            int color=material==RUBY?ruby(a.lerp(c,.5).subtract(ORB).normalize()):shade(material,n,j);
+            if(material==WOOD && (j==2 || j==4 || j==5 || j==6 || j==8))grain(a,b,c,d,j,color);
+            else face(plain(a),plain(b),plain(c),plain(d),material,color);
         }
     }
-    // Rows describe center, half-width, half-depth and tilt of an octagonal wood section.
-    private void wood(int material,double[][] rows){
+    // Local X points towards the target. Rows give the centre, half-width, half-depth
+    // and angle of each cut through the shaft, including the bevel at either end.
+    private void sweep(int material,double[][] rows){
         Vec3[] prev=null;
         for(var row:rows){
             double tilt=row.length>4?row[4]:0;
-            Vec3[] ring=new Vec3[8];
-            for(int k=0;k<8;k++){
-                double a=(k+.5)*Math.PI/4,r=Math.cos(a)*row[2];
+            Vec3[] ring=new Vec3[SIDES];
+            for(int k=0;k<SIDES;k++){
+                double a=(k+.5)*2*Math.PI/SIDES,r=Math.cos(a)*row[2];
                 ring[k]=new Vec3(row[0]+r*Math.cos(tilt),row[1]+r*Math.sin(tilt),row[3]*Math.sin(a));
             }
             if(prev!=null)section(material,prev,ring);
-            if(prev==null || row==rows[rows.length-1])
-                for(int k=1;k<7;k++)face(plain(ring[0]),plain(ring[k]),plain(ring[k+1]),plain(ring[0]),material,SHADES[material]);
+            if(prev==null || row==rows[rows.length-1]){
+                int cut=material==WOOD && prev!=null?0xcc7846:SHADES[material];
+                for(int k=1;k<SIDES-1;k+=2)
+                    face(plain(ring[0]),plain(ring[k]),plain(ring[k+1]),plain(ring[k+2]),material,cut);
+            }
             prev=ring;
         }
     }
+    private void band(double x,double y,double radius,double depth,double tilt,double half){
+        double dx=Math.sin(tilt),dy=Math.cos(tilt);
+        sweep(BRASS,new double[][]{
+            {x+half*dx,y-half*dy,radius-.005,depth-.005,tilt},
+            {x+(half-.004)*dx,y-(half-.004)*dy,radius,depth,tilt},
+            {x-(half-.004)*dx,y+(half-.004)*dy,radius,depth,tilt},
+            {x-half*dx,y+half*dy,radius-.005,depth-.005,tilt}});
+    }
     private void crook(){
-        wood(1,new double[][]{{0,-.82,.005,.005},{0,-.73,.026,.023},{0,-.48,.021,.02},{0,.28,.027,.027},
-            {0,.47,.034,.034},{.005,.57,.056,.042,.27},{-.13,.68,.045,.042,.72},{-.152,.84,.037,.036,-.10},
-            {-.092,.92,.042,.034,-.85},{.082,.925,.03,.031,-1.42}});
-        wood(1,new double[][]{{.07,.885,.012,.016},{.08,.939,.046,.033,.04},{.036,1.067,.064,.025,.38},{.007,1.085,.006,.012,.38}});
-        for(double y:new double[]{-.22,.245,.458,.507}){
-            double r=y>.5?.047:y>.4?.039:.035;
-            wood(2,new double[][]{{0,y-.013,r-.003,r-.003},{0,y-.009,r,r},{0,y+.009,r,r},{0,y+.013,r-.003,r-.003}});
-        }
-        for(double t:new double[]{.45,.73}){
-            double x=.005-.135*t,y=.57+.11*t;
-            wood(2,new double[][]{{x+.009,y-.008,.056,.046,.65},{x-.009,y+.008,.056,.046,.65}});
-        }
+        // Preserve the length and lower grip. The bent neck narrows behind the jewel.
+        sweep(WOOD,new double[][]{
+            {.003,-.82,.005,.006},{-.012,-.765,.024,.019,-.14},{0,-.718,.025,.022},
+            {0,-.48,.021,.020},{0,.27,.026,.026},{.002,.435,.031,.031},
+            {0,.494,.035,.033},{.002,.532,.038,.035,.16},{.003,.558,.045,.040,.54},
+            {-.014,.588,.047,.039,.81},{-.096,.665,.034,.031,.81},
+            {-.114,.686,.031,.030,.57},{-.131,.749,.027,.028,.09},
+            {-.132,.810,.026,.027,-.13},{-.121,.848,.029,.026,-.41},
+            {-.087,.897,.035,.029,-.75},{-.058,.922,.033,.029,-1.36},
+            {-.023,.922,.027,.026,-1.69},{.045,.909,.022,.024,-1.87},
+            {.072,.892,.016,.018,-2.21},{.083,.879,.007,.010,-2.38}});
+        // Flared crest with a flat cut and a thin chamfer catching the light.
+        sweep(WOOD,new double[][]{{.076,.884,.012,.014},{.068,.915,.021,.022,.05},
+            {.061,.947,.036,.028,.13},{.039,1.045,.060,.034,.34},
+            {.034,1.062,.063,.033,.38},{.033,1.069,.0556,.027,.38}});
+        band(0,-.22,.035,.034,0,.013);
+        band(0,.245,.036,.036,0,.014);
+        band(.001,.458,.0375,.037,0,.013);
+        band(0,.507,.042,.040,0,.014);
+        band(-.037,.610,.052,.044,.81,.014);
+        band(-.079,.649,.045,.040,.81,.014);
+        double[][] binding=new double[21][];
         for(int i=0;i<10;i++){
-            double y=-.21+.044*i;
-            wood(3,new double[][]{{0,y,.030,.030,-.17},{0,y+.044,.028,.028,-.17}});
+            double y=-.210+.044*i;
+            binding[i*2]=new double[]{0,y,.028,.028,-.23};
+            binding[i*2+1]=new double[]{0,y+.005,.032,.032,-.23};
         }
+        binding[20]=new double[]{0,.230,.028,.028,-.23};
+        sweep(CLOTH,binding);
         Vec3[] prev=null;
-        for(int j=0;j<=6;j++){
-            double lat=Math.PI*(j/6.-.5),r=.072*Math.cos(lat);
-            Vec3[] ring=new Vec3[10];
-            for(int i=0;i<10;i++){
-                double lon=(i+(j%2)*.5)*Math.PI/5;
+        for(int j=0;j<=12;j++){
+            double lat=Math.PI*(j/12.-.5),r=.073*Math.cos(lat);
+            Vec3[] ring=new Vec3[20];
+            for(int i=0;i<ring.length;i++){
+                double lon=i*2*Math.PI/ring.length;
                 ring[i]=ORB.add(r*Math.cos(lon),.073*Math.sin(lat),r*Math.sin(lon));
             }
-            if(prev!=null)section(4,prev,ring);
+            if(prev!=null)section(RUBY,prev,ring);
             prev=ring;
         }
     }
@@ -192,7 +259,7 @@ final class ProjectedRelic {
                 float size=(float)(STEP*smooth(t/.2)*(.45+.56*smooth((t-.14)/.74))*(1-smooth(age/.045)));
                 m.set(basis).translate((float)pos.x,(float)pos.y,(float)pos.z)
                         .rotateZ((float)(cell.twist*travel)).rotateX((float)((cell.seed-.5)*2*travel)).scale(size);
-                int highlight=cell.material==4?0xff1942:glow;
+                int highlight=cell.material==RUBY?0xff1942:glow;
                 int color=staff?SHADES[cell.material]:dark?0x501032:0xfff5d5;
                 double gleam=smooth((age+.038)/.043);
                 color=blend(color,cell.seed<.14 && t<.42?0x69cfff:highlight,.43+.34*cell.seed);
@@ -213,9 +280,9 @@ final class ProjectedRelic {
                 if(t<0 || t>1)continue;
                 double travel=1-smooth((t-.21)/.79);
                 Vec3 pos=cell.destination.add(cell.drift.yRot((float)(.39*travel)).scale(travel));
-                sparks.star(relative(pose,pos),.033*pose.units(),cell.material==4?0xff3844:glow,Math.sin(Math.PI*t)*.98);
+                sparks.star(relative(pose,pos),.033*pose.units(),cell.material==RUBY?0xff3844:glow,Math.sin(Math.PI*t)*.98);
             }
         }
-        if(staff && progress>.88)sparks.star(relative(pose,ORB),.145*pose.units(),0xff6833,smooth((progress-.88)/.10));
+        if(staff && progress>.88)sparks.star(relative(pose,ORB),GEM_FLARE*pose.units(),0xff5424,.73*smooth((progress-.88)/.10));
     }
 }
