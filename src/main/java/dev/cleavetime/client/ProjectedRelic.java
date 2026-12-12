@@ -184,10 +184,10 @@ final class ProjectedRelic {
         int color=blend(0xff5424,0xffeb8b,.36*heat+flash);
         sparks.star(relative(pose,ORB),radius*pose.units(),color,(.73+.18*heat+.3*flash)*smooth((progress-.88)/.10));
         if(r==Resonance.IDLE)return;
-        for(int i=0;i<3;i++){
-            double y=i==0?.24:i==1?.48:.65;
+        for(int i=0;i<2;i++){
+            double y=i==0?.48:.65;
             double light=r.beat(y)*r.heat(y)+flash;
-            if(light>.005)sparks.star(relative(pose,new Vec3(i==2?-.12:0,y,0)),.135*pose.units(),0xffad27,.65*light);
+            if(light>.005)sparks.star(relative(pose,new Vec3(i==0?0:-.12,y,0)),.135*pose.units(),0xffad27,.65*light);
         }
     }
 }

@@ -27,10 +27,9 @@ final class ExplosionStaff {
         box(WOOD,-2,2,-51,-48,2);
         box(WOOD,-3,3,-48,35,3);
         box(BRASS,-4,4,-47,-45,4);
-        // Thin wrap on the same six-pixel core, with a one-pixel lip at either end.
+        // The wrap meets the wood flush. Only the lower end has a brass lip.
         box(CLOTH,-3,3,-13,14,3);
         box(BRASS,-4,4,-14,-13,4);
-        box(BRASS,-4,4,14,15,4);
         box(BRASS,-4,4,27,29,4);
         box(BRASS,-4,4,31,33,4);
 
