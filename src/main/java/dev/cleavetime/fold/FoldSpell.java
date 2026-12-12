@@ -109,7 +109,7 @@ public final class FoldSpell {
                     turned |= FoldProjectiles.turn(shot, cast.field);
             }
         }
-        close(level, cast.field);
+        close(level, cast.field, turned);
         if (turned) level.playSound(null,BlockPos.containing(cast.field.origin()),SoundEvents.TRIDENT_RETURN,
                 SoundSource.PLAYERS,.68f,1.55f);
         return true;
@@ -196,8 +196,8 @@ public final class FoldSpell {
         }
     }
 
-    private static void close(ServerLevel level, FoldField field) {
-        publish(level, new FoldField(field.dimension(), field.owner(), -1, field.origin(), field.automatic(), List.of(), null, Map.of()));
+    private static void close(ServerLevel level, FoldField field, boolean turned) {
+        publish(level, field.closing(turned));
         level.playSound(null, BlockPos.containing(field.origin()), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, .8f, 1.35f);
     }
 
@@ -211,7 +211,7 @@ public final class FoldSpell {
             Cast cast = entry.getValue();
             FoldField old = cast.field;
             if (!old.live(now) || cast.caster.level() != level || !cast.caster.isAlive() || cast.caster.isRemoved()) {
-                close(level, old);
+                close(level, old, false);
                 it.remove();
             } else if ((now-old.opened()) % 4 == 0) {
                 boolean automatic = old.automatic();
@@ -223,7 +223,7 @@ public final class FoldSpell {
                     // Use the same eye ray as the cast, even after the caster takes the short exit.
                     LivingEntity target = selectedTarget(cast.caster, cast.aim.target, old.origin(), cast.sight);
                     if (target == null) {
-                        close(level, old);
+                        close(level, old, false);
                         it.remove();
                         continue;
                     }

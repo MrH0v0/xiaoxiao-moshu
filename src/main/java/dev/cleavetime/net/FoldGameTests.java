@@ -127,6 +127,13 @@ public final class FoldGameTests {
             try {
                 FoldField.CODEC.encode(buf,field);
                 test.assertTrue(field.equals(FoldField.CODEC.decode(buf)),"Visible paths and server paths differ on the wire");
+                var normal=field.closing(false);
+                var returned=field.closing(true);
+                FoldField.CODEC.encode(buf,normal);
+                FoldField.CODEC.encode(buf,returned);
+                test.assertTrue(normal.opened()!=returned.opened() && !normal.live(0) && !returned.live(0)
+                        && normal.equals(FoldField.CODEC.decode(buf)) && returned.equals(FoldField.CODEC.decode(buf))
+                        && !buf.isReadable(),"Client cannot distinguish closing from Star Return");
             } finally { buf.release(); }
             mine.act(Action.FOLD_PRESS);
             mine.act(Action.FOLD_RELEASE);

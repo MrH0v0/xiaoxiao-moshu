@@ -18,6 +18,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.Event;
+import net.neoforged.neoforge.common.NeoForge;
 
 /** The same finite lengths drive movement, arrows and the world-space refraction. */
 public record FoldField(ResourceLocation dimension, UUID owner, long opened, Vec3 origin, boolean automatic,
@@ -26,6 +28,13 @@ public record FoldField(ResourceLocation dimension, UUID owner, long opened, Vec
     public static final int RANGE = 16;
     public static final double RADIUS = 1.55;
     public static final double SCALE = 5;
+    // Negative opening times are close notices. Both forms close a field on older clients.
+    private static final long CLOSED = -1, RETURNED = -2;
+
+    public static final class StarReturn extends Event {
+        public final FoldField previous;
+        private StarReturn(FoldField previous) { this.previous = previous; }
+    }
     static final int MAX_ENDS = 96;
     private static final double EPS = 1e-7;
     private static final Map<Level, Map<UUID, FoldField>> FIELDS = new ConcurrentHashMap<>();
@@ -70,12 +79,18 @@ public record FoldField(ResourceLocation dimension, UUID owner, long opened, Vec
 
     public boolean live(long tick) { return opened >= 0 && tick < opened + DURATION; }
 
+    public FoldField closing(boolean turned) {
+        return new FoldField(dimension,owner,turned ? RETURNED : CLOSED,origin,automatic,List.of(),null,Map.of());
+    }
+
     public void apply(Level level) {
         if (!level.dimension().location().equals(dimension)) return;
         if (live(level.getGameTime())) FIELDS.computeIfAbsent(level, l -> new ConcurrentHashMap<>()).put(owner, this);
         else {
             var fields = FIELDS.get(level);
-            if (fields != null) fields.remove(owner);
+            FoldField previous = fields == null ? null : fields.remove(owner);
+            if (opened == RETURNED && previous != null && level.isClientSide())
+                NeoForge.EVENT_BUS.post(new StarReturn(previous));
         }
     }
 

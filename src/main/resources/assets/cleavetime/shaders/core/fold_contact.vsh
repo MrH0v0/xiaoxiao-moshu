@@ -3,6 +3,7 @@ in vec3 Position;
 uniform mat4 WorldToClip;
 uniform vec4 Contact;
 uniform vec4 Flight;
+uniform vec3 Star;
 out vec2 local;
 
 void main() {
@@ -12,7 +13,8 @@ void main() {
     vec3 across = normalize(cross(vertical,normal));
     vec3 up = cross(normal,across);
     local = Position.xy;
-    float radius = .68 * smoothstep(.35,1.3,length(Contact.xyz));
+    float radius = Star.z>.5 ? .48 : Star.y>=0.0 ? 1.02 : .68;
+    radius *= smoothstep(.35,1.3,length(Contact.xyz));
     vec3 point = Contact.xyz + radius * (local.x*across + local.y*up);
     gl_Position = WorldToClip * vec4(point,1);
 }
