@@ -154,6 +154,26 @@ public final class ExplosionGameTests {
         test.succeed();
     }
     @GameTest(template="arena",batch="cleavetime_explosion")
+    public static void explosionTurnsTheStaffAcrossItsPalm(GameTestHelper test) {
+        Vec3 eye=new Vec3(0,1.62,32);
+        var cast=new ExplosionCast(UUID.randomUUID(),eye,eye.reverse().normalize(),Vec3.ZERO,0,
+                ExplosionCast.Stage.RELEASE,160);
+        var upright=ExplosionView.arms(cast,eye,cast.changed());
+        var aimed=ExplosionView.arms(cast,eye,cast.changed()+6);
+        test.assertTrue(ExplosionView.Arms.REST.bodyAxis(1).y>.95 && upright.axis(1).y>.95,
+                "Carry and invocation should start with a tall staff");
+        test.assertTrue(aimed.bodyAxis(1).z<-.8 && aimed.bodyAxis(1).x<-.3 && aimed.axis(1).x<-.3,
+                "The head must turn towards the target and the heel away from the elbow");
+        for(int i=0;i<=64;i++){
+            var p=ExplosionView.arms(cast,eye,cast.changed()+i);
+            test.assertTrue(p.axis(-1).equals(p.axis(1).multiply(-1,1,1))
+                            && p.bodyAxis(-1).equals(p.bodyAxis(1).multiply(-1,1,1))
+                            && Math.abs(p.axis(1).length()-1)<1e-6 && Math.abs(p.bodyAxis(1).length()-1)<1e-6,
+                    "The shaft changed length or failed to mirror during the pivot");
+        }
+        test.succeed();
+    }
+    @GameTest(template="arena",batch="cleavetime_explosion")
     public static void explosionConnectsTheRubyAndDropsTheColumnOnTheLockedPoint(GameTestHelper test) {
         Vec3 point=new Vec3(0,0,-9);
         Vec3 seed=point.add(0,ExplosionScene.SPARK_HEIGHT,0);

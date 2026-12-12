@@ -18,8 +18,18 @@ public record ExplosionView(double lift, double zoom, double pitch, double yaw, 
     public record Arms(double lift,double drive,double brace,double material) {
         public static final Arms REST=new Arms(0,0,0,0);
         public Vec3 grip(int hand) {
-            return new Vec3(hand*(.78-.062*lift+.034*drive+.059*brace),
-                    -.65+.15*lift+.014*drive+.19*brace,-1.065-.015*lift-.012*drive+.05*brace);
+            return new Vec3(hand*(.565+.062*lift+.011*drive+.035*brace),
+                    -.245+.051*lift+.016*drive+.05*brace,-.89-.073*lift-.007*drive+.026*brace);
+        }
+        // Leave room for the lower shaft in the hand camera while the wrist turns towards the seal.
+        public Vec3 axis(int hand) {
+            return new Vec3(hand*(.22-.06*lift-.56*drive+.15*brace),
+                    .964+.026*lift-.25*drive+.05*brace,-.04+.01*lift-.465*drive-.18*brace).normalize();
+        }
+        // In the player layer the staff can pitch all the way forward. The heel clears the elbow.
+        public Vec3 bodyAxis(int hand) {
+            return new Vec3(hand*(.043+.035*lift-.55*drive+.124*brace),
+                    1-.074*lift-.69*drive,-.185-.133*lift-.552*drive-.28*brace).normalize();
         }
         // Match the projected relic's actual orb through the hand and world cameras.
         public Vec3 glow(Vec3 tip,Vec3 eye,Matrix4fc clipToWorld,double aspect) {

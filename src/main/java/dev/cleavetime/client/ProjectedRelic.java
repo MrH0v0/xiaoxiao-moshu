@@ -20,12 +20,15 @@ import static dev.cleavetime.client.RitualFrame.smooth;
 
 /** Cached surface samples in grip coordinates. Only cells near the advancing seam are animated. */
 final class ProjectedRelic {
-    static final Vec3 ORB=new Vec3(.05,.752,0);
+    // Staff space is in blocks, with the middle of the closed fist at the origin.
+    private static final double HEEL=-.74, CROWN=HEEL+1.50;
+    static final Vec3 ORB=new Vec3(-.023,.486,0);
+    static final double ORB_LIGHT=.090;
     private static final double STEP=.024;
     private static final ResourceLocation PIXEL=CleaveTime.id("textures/effect/projection_cell.png");
     private static final ResourceLocation GOLD=CleaveTime.id("textures/effect/excalibur_sword.png"),
             BLACK=CleaveTime.id("textures/effect/morgan_sword.png");
-    private static final int[] SHADES={0xffffff,0xa35227,0xffcd56,0xffeed1,0xee1230};
+    private static final int[] SHADES={0xffffff,0x9d5033,0xffbc39,0xfff0da,0xee1230};
     private static final class Shapes {
         static final ProjectedRelic SWORD=new ProjectedRelic(false), STAFF=new ProjectedRelic(true);
     }
@@ -50,9 +53,13 @@ final class ProjectedRelic {
         lattice.clear();
     }
     private double snap(Vec3 p,int material){
+        if(staff){
+            if(material==4)return .836+.04*(p.y-ORB.y)/.054;
+            // Grow both ends from the palm. Leave the ruby suspended until the hook closes.
+            return .23+.53*(p.y<0?p.y/HEEL:p.y/CROWN);
+        }
         double y=Math.abs(p.y-.095);
-        if(staff) y=material==4?1.32-.32*p.distanceTo(ORB):p.y<0?-p.y*.62:p.y+.34*Math.max(p.x,0);
-        else if(p.y<.33)y=.84*y+.54*Math.abs(p.x);
+        if(p.y<.33)y=.84*y+.54*Math.abs(p.x);
         return .23+.66*Math.clamp(y/1.4,0,1);
     }
     private void sample(Vec3 p,int material){
@@ -90,9 +97,15 @@ final class ProjectedRelic {
             int k=(j+1)%prev.length;
             Vec3 n=prev[j].subtract(next[j]).cross(next[k].subtract(prev[j])).normalize();
             double highlight=Math.abs(n.dot(new Vec3(.46,.43,.76)));
-            int color=blend(0x180e21,SHADES[material],.57+.43*highlight);
-            if(material==4)color=blend(0x870f42,0xff563b,.18+.76*highlight);
-            if(material==2 || material==4)color=blend(color,0xffeedb,Math.pow(highlight,16)*.78);
+            int color=blend(0x241428,SHADES[material],.48+.52*highlight);
+            if(material==3)color=blend(0x82748a,SHADES[3],.36+.64*highlight);
+            if(material==4){
+                Vec3 facet=prev[j].lerp(next[k],.5).subtract(ORB).normalize();
+                // Keep the catchlight on the upper facets on both sides of the crystal.
+                highlight=Math.max(0,.42*facet.x+.57*facet.y+.70*Math.abs(facet.z));
+                color=blend(0x6d0829,0xff3620,.1+.90*highlight);
+            }
+            if(material==2 || material==4)color=blend(color,0xfff3da,Math.pow(highlight,18));
             face(plain(prev[j]),plain(prev[k]),plain(next[k]),plain(next[j]),material,color);
         }
     }
@@ -113,33 +126,47 @@ final class ProjectedRelic {
         }
     }
     private void crook(){
-        wood(1,new double[][]{{0,-.82,.005,.005},{0,-.73,.026,.023},{0,-.48,.021,.02},{0,.28,.027,.027},
-            {0,.47,.034,.034},{.005,.57,.056,.042,.27},{-.13,.68,.045,.042,.72},{-.152,.84,.037,.036,-.10},
-            {-.092,.92,.042,.034,-.85},{.082,.925,.03,.031,-1.42}});
-        wood(1,new double[][]{{.07,.885,.012,.016},{.08,.939,.046,.033,.04},{.036,1.067,.064,.025,.38},{.007,1.085,.006,.012,.38}});
-        for(double y:new double[]{-.22,.245,.458,.507}){
-            double r=y>.5?.047:y>.4?.039:.035;
-            wood(2,new double[][]{{0,y-.013,r-.003,r-.003},{0,y-.009,r,r},{0,y+.009,r,r},{0,y+.013,r-.003,r-.003}});
-        }
-        for(double t:new double[]{.45,.73}){
-            double x=.005-.135*t,y=.57+.11*t;
-            wood(2,new double[][]{{x+.009,y-.008,.056,.046,.65},{x-.009,y+.008,.056,.046,.65}});
-        }
-        for(int i=0;i<10;i++){
-            double y=-.21+.044*i;
-            wood(3,new double[][]{{0,y,.030,.030,-.17},{0,y+.044,.028,.028,-.17}});
+        // Bent heel, a long tapered shaft, then a flared neck turning into an open wooden arch.
+        wood(1,new double[][]{
+            {-.021,HEEL,.005,.009},{.011,-.683,.026,.018,.32},{0,-.625,.016,.015},
+            {0,-.435,.013,.014},{0,.233,.015,.015},{-.003,.299,.020,.019},
+            {-.001,.357,.036,.028,.27},{-.007,.395,.047,.032,.96},
+            {-.063,.433,.035,.028,.97},{-.092,.463,.026,.024,.69},
+            {-.112,.514,.017,.017,.10},{-.103,.579,.017,.018,-.38},
+            {-.076,.626,.022,.021,-1.22},{-.042,.613,.017,.016,-2.06},
+            {.021,.574,.015,.015,-2.18},{.041,.551,.010,.014,-2.47}});
+        // Flat, obliquely cut crest. Its high corner is the top of the 1.50 block silhouette.
+        double tilt=-.40, top=CROWN+.053*Math.cos(Math.PI/8)*Math.sin(tilt);
+        wood(1,new double[][]{{.033,.553,.012,.012},{.032,.584,.023,.021,.10},
+                {.046,.704,.053,.031,tilt},{.046,top,.053,.031,tilt}});
+        // The two raised brass bindings run around the bend, clear of the exposed shaft.
+        wood(2,new double[][]{{-.030,.409,.046,.034,.99},{-.034,.412,.047,.035,.99},
+                {-.050,.423,.044,.034,.99},{-.053,.426,.040,.031,.99}});
+        wood(2,new double[][]{{-.067,.436,.037,.030,.90},{-.070,.439,.039,.032,.90},
+                {-.082,.452,.034,.029,.84},{-.085,.455,.031,.027,.84}});
+        // Bias the cloth towards the heel. Raised overlaps remain visible on both sides of the fist.
+        for(int i=0;i<15;i++){
+            double y=-.399+.042*i;
+            wood(3,new double[][]{{0,y,.016,.016,-.24},{0,y+.004,.019,.019,-.24},
+                    {0,y+.042,.017,.017,-.24}});
         }
         Vec3[] prev=null;
-        for(int j=0;j<=6;j++){
-            double lat=Math.PI*(j/6.-.5),r=.072*Math.cos(lat);
-            Vec3[] ring=new Vec3[10];
-            for(int i=0;i<10;i++){
-                double lon=(i+(j%2)*.5)*Math.PI/5;
-                ring[i]=ORB.add(r*Math.cos(lon),.073*Math.sin(lat),r*Math.sin(lon));
+        for(int j=0;j<=8;j++){
+            double lat=Math.PI*(j/8.-.5),r=.054*Math.cos(lat);
+            Vec3[] ring=new Vec3[12];
+            for(int i=0;i<ring.length;i++){
+                double lon=i*Math.PI/6;
+                ring[i]=ORB.add(r*Math.cos(lon),.054*Math.sin(lat),r*Math.sin(lon));
             }
             if(prev!=null)section(4,prev,ring);
             prev=ring;
         }
+    }
+    private static Vec3 staffSeam(double progress){
+        double y=CROWN*Math.clamp((progress-.23)/.53,0,1);
+        double bend=smooth((y-.38)/.11)*(1-smooth((y-.56)/.08));
+        Vec3 crest=new Vec3(-.107*bend+.046*smooth((y-.60)/.06),y,0);
+        return crest.lerp(ORB,smooth((progress-.76)/.066));
     }
     static int blend(int a,int b,double mix){
         int w=(int)(Math.clamp(mix,0,1)*256),v=256-w;
@@ -201,8 +228,8 @@ final class ProjectedRelic {
         }
         var sparks=new HandLight(poses,out);
         if(progress<1){
-            double y=(staff?0:.095)+Math.max(0,(progress-.23)*2.12);
-            Vec3 center=staff && progress>.81?ORB:new Vec3(staff && y>.62 && y<.93?-.11:0,Math.min(y,staff?1.07:1.48),0);
+            double y=.095+Math.max(0,(progress-.23)*2.12);
+            Vec3 center=staff?staffSeam(progress):new Vec3(0,Math.min(y,1.48),0);
             double strength=smooth(progress/.23)*(1-smooth((progress-.96)/.04));
             double end=smooth((progress-.87)/.09);
             sparks.star(relative(pose,center),(.17+.024*Math.sin(progress*45)+.065*end)*pose.units(),glow,strength);
@@ -216,6 +243,6 @@ final class ProjectedRelic {
                 sparks.star(relative(pose,pos),.033*pose.units(),cell.material==4?0xff3844:glow,Math.sin(Math.PI*t)*.98);
             }
         }
-        if(staff && progress>.88)sparks.star(relative(pose,ORB),.145*pose.units(),0xff6833,smooth((progress-.88)/.10));
+        if(staff && progress>.88)sparks.star(relative(pose,ORB),ORB_LIGHT*pose.units(),0xff6833,smooth((progress-.88)/.10));
     }
 }
