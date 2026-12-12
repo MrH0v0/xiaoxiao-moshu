@@ -86,6 +86,43 @@ public final class FoldGameTests {
     }
 
     @GameTest(template="arena",batch="cleavetime_fold")
+    public static void singleFoldAcquiresAfterPressingOnEmptySpace(GameTestHelper test) {
+        try (var mine=new Mine(test,24,true)) {
+            var target=mine.mob(EntityType.ZOMBIE,0,0,6);
+            mine.act(Action.SELECT_FOLD);
+            mine.act(Action.FOLD_PRESS);
+            test.assertTrue(SpellNet.state(mine.player).aiming() && mine.field()==null,
+                    "An empty initial ray cancelled the hold");
+            mine.player.setYRot(0);
+            mine.act(Action.FOLD_RELEASE);
+            test.assertTrue(mine.field()!=null && mine.field().targets().containsKey(target.getId()),
+                    "Moving the crosshair onto a target did not acquire it");
+            test.succeed();
+        }
+    }
+
+    @GameTest(template="arena",batch="cleavetime_fold")
+    public static void singleFoldUsesOnlyTheReleaseRay(GameTestHelper test) {
+        try (var mine=new Mine(test,246,true)) {
+            var start=mine.mob(EntityType.ZOMBIE,6,0,0);
+            var end=mine.mob(EntityType.ZOMBIE,0,0,6);
+            mine.act(Action.SELECT_FOLD);
+            mine.act(Action.FOLD_PRESS);
+            mine.player.setYRot(90);
+            mine.act(Action.FOLD_RELEASE);
+            test.assertTrue(mine.field()==null && !SpellNet.state(mine.player).aiming(),
+                    "Releasing over empty space kept the original target");
+            mine.player.setYRot(-90);
+            mine.act(Action.FOLD_PRESS);
+            mine.player.setYRot(0);
+            mine.act(Action.FOLD_RELEASE);
+            test.assertTrue(mine.field()!=null && mine.field().targets().containsKey(end.getId())
+                    && !mine.field().targets().containsKey(start.getId()),"Release kept the stale initial ray");
+            test.succeed();
+        }
+    }
+
+    @GameTest(template="arena",batch="cleavetime_fold")
     public static void foldNeverRescalesItsCastersMovement(GameTestHelper test) {
         try (var mine=new Mine(test,290,true)) {
             mine.mob(EntityType.ZOMBIE,6,0,0);
@@ -494,7 +531,10 @@ public final class FoldGameTests {
             mine.act(Action.FOLD_RELEASE);
             test.assertTrue(mine.field()==null,"A solid wall inserted after targeting did not prevent release");
             mine.act(Action.FOLD_PRESS);
-            test.assertTrue(!SpellNet.state(mine.player).aiming(),"Acquired a creature through a wall");
+            test.assertTrue(SpellNet.state(mine.player).aiming() && FoldSpell.pick(mine.player)==null,
+                    "Blocked hold must remain aimable without previewing a creature through the wall");
+            mine.act(Action.FOLD_RELEASE);
+            test.assertTrue(mine.field()==null,"Releasing through a wall acquired a hidden target");
             mine.act(Action.SELECT_FOLD_AUTO); mine.act(Action.FOLD_PRESS); mine.act(Action.SELECT_CLEAVE);
             mine.act(Action.FOLD_RELEASE);
             test.assertTrue(mine.field()==null,"A fold survived switching spells mid-hold");

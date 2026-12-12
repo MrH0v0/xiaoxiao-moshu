@@ -217,7 +217,9 @@ public final class StaffControls {
         if (event.getButton() != GLFW.GLFW_MOUSE_BUTTON_RIGHT) return;
         Minecraft game = Minecraft.getInstance();
         if (event.getAction() == GLFW.GLFW_RELEASE && heldMode != null) {
-            endHold(canHold(game));
+            boolean release = canHold(game);
+            if (release && heldMode.fold()) sendCurrentRotation(game);
+            endHold(release);
             event.setCanceled(true);
             return;
         }

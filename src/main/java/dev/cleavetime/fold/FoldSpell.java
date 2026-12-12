@@ -13,6 +13,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -37,8 +38,14 @@ public final class FoldSpell {
 
     public static Aim aim(ServerPlayer player, boolean automatic) {
         if (automatic) return new Aim(null);
+        LivingEntity picked = pick(player);
+        return picked == null ? null : new Aim(picked.getUUID());
+    }
+
+    /** HUD and authoritative release use the same ray, range and cover test. */
+    public static LivingEntity pick(Player player) {
         Vec3 eye = player.getEyePosition(), far = eye.add(player.getLookAngle().scale(FoldField.RANGE));
-        ServerLevel level = player.serverLevel();
+        Level level = player.level();
         var wall = level.clip(new ClipContext(eye, far, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
         Vec3 limit = wall.getLocation();
         double nearest = eye.distanceToSqr(limit);
@@ -52,7 +59,7 @@ public final class FoldSpell {
                 picked = candidate;
             }
         }
-        return picked == null ? null : new Aim(picked.getUUID());
+        return picked != null && visible(player, picked, player.getBoundingBox().getCenter(), eye) ? picked : null;
     }
 
     public static boolean open(ServerPlayer player, Aim aim) {
@@ -100,8 +107,12 @@ public final class FoldSpell {
         if (cast == null) return false;
         var level = player.serverLevel();
         long now = level.getGameTime();
+        if (!cast.field.live(now)) {
+            close(level, cast.field, false);
+            return false; // At the deadline this press belongs to a new cast.
+        }
         boolean turned = false;
-        if (player.isShiftKeyDown() && cast.field.live(now)) {
+        if (player.isShiftKeyDown()) {
             for (var entry : cast.held.entrySet()) {
                 Projectile shot = entry.getKey();
                 Stop stop = entry.getValue();
@@ -115,8 +126,8 @@ public final class FoldSpell {
         return true;
     }
 
-    private static boolean clear(ServerPlayer player, Vec3 from, Vec3 to) {
-        return player.serverLevel().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER,
+    private static boolean clear(Player player, Vec3 from, Vec3 to) {
+        return player.level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER,
                 ClipContext.Fluid.NONE, player)).getType() == HitResult.Type.MISS;
     }
 
@@ -128,9 +139,12 @@ public final class FoldSpell {
     private static LivingEntity selectedTarget(ServerPlayer caster, UUID id, Vec3 origin, Vec3 sight) {
         if (!(caster.serverLevel().getEntity(id) instanceof LivingEntity target)
                 || !target.isAlive() || target.isSpectator()) return null;
+        return visible(caster, target, origin, sight) ? target : null;
+    }
+
+    private static boolean visible(Player caster, LivingEntity target, Vec3 origin, Vec3 sight) {
         Vec3 center = target.getBoundingBox().getCenter();
-        if (origin.distanceTo(center) > FoldField.RANGE + .25 || !clear(caster, sight, center)) return null;
-        return target;
+        return origin.distanceTo(center) <= FoldField.RANGE + .25 && clear(caster, sight, center);
     }
 
     private static List<LivingEntity> nearbyTargets(ServerPlayer caster, Vec3 origin) {
