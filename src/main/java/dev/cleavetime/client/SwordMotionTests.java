@@ -118,6 +118,38 @@ public final class SwordMotionTests {
         test.succeed();
     }
 
+    @GameTest(template="arena", batch="cleavetime_swords")
+    public static void equippedSwordUsesCloseGrip(GameTestHelper test) {
+        double tangent=Math.tan(Math.toRadians(35));
+        for(int width:new int[]{960,1152,1280,1680}) for(int side:new int[]{-1,1}) {
+            double aspect=width/720.;
+            // Vanilla handheld.json after applying the main-arm mirror.
+            var matrix=new Matrix4f().translation(side*.56f,-.52f,-.72f)
+                    .translate(side*1.13f/16,.2f,1.13f/16)
+                    .rotateY((float)-Math.PI/2).rotateZ((float)Math.toRadians(25)).scale(.68f);
+            var rest=SwordStance.fromItemMatrix(matrix,true,aspect);
+            var hand=rest.upperGrip();
+            test.assertTrue(Math.abs(hand.x-side*.731525*Math.min(1,aspect*9/16))<1e-5
+                    && Math.abs(hand.y+.699)<.002 && Math.abs(hand.z+.873)<.002,
+                    "Equipped sword left the native grip");
+            test.assertTrue(rest.axis().z>.34 && rest.axis().y>.93 && rest.tip().z>hand.z,
+                    "Equipped sword turned into the projection pose");
+            var mark=rest.grip().add(rest.axis().scale(SwordRelic.Pose.bladeLengthAt(610)));
+            double x=.5-side*mark.x/(2*mark.z*tangent*aspect);
+            test.assertTrue(x>.5+SwordStance.hintMargin(width,720)/(double)width && x<.96,
+                    "Blade emblem left the view or hit the hint at "+width);
+            var pose=rest.basis(new Matrix4f());
+            double nearest=1;
+            for(var face:SwordRelic.Mesh.SURFACE) for(var v:List.of(face.a(),face.b(),face.c(),face.d())){
+                var p=new Vec3(pose.transformPosition(v.p().toVector3f()));
+                nearest=Math.min(nearest,.5-side*p.x/(2*p.z*tangent*aspect));
+            }
+            test.assertTrue(nearest>.5+SwordStance.hintMargin(width,720)/(double)width,
+                    "Guard intruded into the text area");
+        }
+        test.succeed();
+    }
+
     private static double angle(SwordForm form, SwordMotion.Grip grip, double t) {
         return SwordMotion.sample(form,grip.liftKey(t),-1).angle();
     }

@@ -4,7 +4,9 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.cleavetime.CleaveTime;
 import dev.cleavetime.sword.SwordForm;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -286,6 +288,22 @@ final class SwordRelic {
     static void icon(GuiGraphics gui,int x,int y,boolean dark) {
         gui.blit(dark ? BLACK_ICON : GOLD_ICON,x-13,y-14,27,29,0,0,48,70,48,70);
     }
+    static void heldHint(GuiGraphics gui, Font font, Component text, HumanoidArm arm, int cx, int y, boolean dark) {
+        int margin=SwordStance.hintMargin(gui.guiWidth(),gui.guiHeight());
+        int side=arm==HumanoidArm.RIGHT ? -1 : 1;
+        // Only move a label that crosses the guard. Wrap long translations before
+        // reaching the opposite edge and keep the last line at the normal height.
+        var lines=font.split(text,cx+margin-6);
+        int width=0;
+        for(var line:lines)width=Math.max(width,font.width(line));
+        int x=cx+side*Math.max(0,(width+1)/2-margin);
+        y-=(lines.size()-1)*font.lineHeight;
+        for(var line:lines) {
+            gui.drawCenteredString(font,line,x,y,dark?0xff889c:0xffdc88);
+            y+=font.lineHeight;
+        }
+    }
+
     static void covenant(GuiGraphics gui,int x,int y,int row) {
         gui.blit(WORDS,x-40,y,80,10,0,row*64,512,64,512,256);
     }

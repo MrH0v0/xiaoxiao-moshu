@@ -33,6 +33,11 @@ final class SwordStance {
         return new SwordRelic.Pose(palm.subtract(axis.scale(SwordRelic.Pose.UPPER)),axis,edge);
     }
 
+    // Width available either side of the reticle before the nearer guard wing.
+    static int hintMargin(int width,int height) {
+        return Math.min(width/4,height*4/9);
+    }
+
     static Vec3 bodyGrip(SwordMotion.Frame f) {
         return new Vec3(f.gripX(),f.gripY(),f.gripZ());
     }

@@ -387,9 +387,15 @@ public final class StaffControls {
             if (state.mode()==mode && state.introTicks()>=0)
                 status = Component.translatable(state.introTicks()<mode.sword.projectionTicks()
                         ? "hud.cleavetime.project_sword" : "hud.cleavetime.catch_sword", name);
-            else if (ticks < 0) status = Component.translatable(game.player.getMainHandItem().isEmpty()
-                    ? "hud.cleavetime.sword" : "hud.cleavetime.held_sword", name, mode.sword.chargeTicks / 20);
-            else if (ticks < mode.sword.chargeTicks) status = Component.translatable("hud.cleavetime.sword_charging",
+            else if (ticks < 0) {
+                boolean held = !game.player.getMainHandItem().isEmpty();
+                status = Component.translatable(held ? "hud.cleavetime.held_sword" : "hud.cleavetime.sword",
+                        name, mode.sword.chargeTicks / 20);
+                if (held && game.options.getCameraType().isFirstPerson()) {
+                    SwordRelic.heldHint(gui, game.font, status, game.player.getMainArm(), cx, y, mode == Mode.MORGAN);
+                    return;
+                }
+            } else if (ticks < mode.sword.chargeTicks) status = Component.translatable("hud.cleavetime.sword_charging",
                     name, (mode.sword.chargeTicks - ticks + 19) / 20);
             else if(ticks >= mode.sword.fullChargeTicks()) status = Component.translatable("hud.cleavetime.sword_peak", name, dev.cleavetime.sword.SwordForm.MAX_POWER);
             else status = Component.translatable("hud.cleavetime.sword_ready", name,
