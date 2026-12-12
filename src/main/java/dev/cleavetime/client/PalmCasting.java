@@ -33,7 +33,16 @@ public final class PalmCasting {
         if(!release)mode=null;
         else if(mode!=null)closed=Minecraft.getInstance().level.getGameTime();
     }
-    private record Seal(Mode type,double alpha,double drive,double age) {}
+    private record Seal(Mode type,double alpha,double drive,double age) {
+        boolean phase(){return type==Mode.CLEAVE || type==Mode.UNBOUND;}
+        void phaseAt(PoseStack mat,MultiBufferSource out,Vec3 origin,Vec3 right,Vec3 up,boolean body) {
+            boolean open=type==Mode.UNBOUND;
+            double radius=open?(body?.30:.198):(body?.222:.156);
+            PhaseSeal.draw(mat,out,origin,right,up,radius,alpha,drive,age,body,open);
+            var relief=StaffControls.relief();
+            if(open && relief!=null)relief.draw(mat,out,origin,right,up,alpha,body,radius);
+        }
+    }
     private static Seal seal(LivingEntity actor,float partial){
         if(!actor.isAlive() || !actor.getMainHandItem().isEmpty())return null;
         var game=Minecraft.getInstance();
@@ -87,9 +96,13 @@ public final class PalmCasting {
         if(s.type.cleave())StaffControls.transformGesture(mat,p.getMainArm());
         double a=s.alpha;
         Vec3 palm=new Vec3(sign*(.55-.05*a-.10*s.drive),-.58+.29*a+.046*s.drive,-.68-.19*a-.10*s.drive);
+        if(s.phase()) palm=palm.add(.145*sign,-.137,0);
         SwordArms.drawViewArm(mat,out,SwordRelic.lit(e.getPackedLight(),a*.68),p,p.getMainArm(),palm);
         Vec3 origin=palm.add(-.018*sign,.13,-.14);
-        new Pattern(mat,out,s,origin,new Vec3(.97,.02,-.24*sign),new Vec3(0,1,.07)).draw();
+        if(s.phase()) {
+            s.phaseAt(mat,out,palm.add(.026*sign,s.type==Mode.UNBOUND?.202:.279,-.064),
+                    new Vec3(.96,0,.28*sign),new Vec3(0,1,0),false);
+        } else new Pattern(mat,out,s,origin,new Vec3(.97,.02,-.24*sign),new Vec3(0,1,.07)).draw();
         mat.popPose();
     }
     public static void poseArms(PlayerModel<?> m,LivingEntity p,float partial){
@@ -98,7 +111,8 @@ public final class PalmCasting {
         int side=side(p);
         var arm=side>0?m.rightArm:m.leftArm;
         arm.xRot+=(float)((m.head.xRot-1.50-arm.xRot)*s.alpha-.16*s.drive);
-        arm.yRot+=(float)((m.head.yRot+.09*side-arm.yRot)*s.alpha);
+        double spread=s.phase()?.40:.09;
+        arm.yRot+=(float)((m.head.yRot+spread*side-arm.yRot)*s.alpha);
         (side>0?m.rightSleeve:m.leftSleeve).copyFrom(arm);
     }
     static void body(LivingEntity p,PlayerModel<?> model,PoseStack mat,MultiBufferSource out,int light,float partial){
@@ -117,6 +131,8 @@ public final class PalmCasting {
             var pose=ExplosionCaster.heldAt(grip,axis,edge);
             ProjectedRelic.drawStaff(mat,out,pose,staff);
             if(staff.lift()>0) ExplosionEffects.bodyTip(p.getUUID(),mat.last().pose(),pose);
+        }else if(s.phase()){
+            s.phaseAt(mat,out,grip.add(up.scale(s.type==Mode.UNBOUND?.19:.32)).add(right.scale(.04*side)),right,up,true);
         }else{
             new Pattern(mat,out,s,grip.add(forward.scale(.19)),right,up).draw();
         }
@@ -134,7 +150,7 @@ public final class PalmCasting {
             scale=.238*(.46+.54*s.alpha+.18*s.drive);
             x=across.scale(scale);y=up.scale(scale);
             color=switch(s.type){case TIME -> 0xffbe46; case RHO_AIAS -> 0xff4bbb;
-                case SKY -> 0xffbd56; case CLEAVE, UNBOUND -> 0xb199ff; default -> 0x62cfff;};
+                case SKY -> 0xffbd56; default -> 0x62cfff;};
         }
         Vec3 point(double angle,double radius){return center.add(x.scale(Math.cos(angle)*radius)).add(y.scale(Math.sin(angle)*radius));}
         void line(Vec3 a,Vec3 b,double w){lines.stroke(a,b,w*scale,w*scale,color,s.alpha);}
@@ -151,7 +167,7 @@ public final class PalmCasting {
             for(int j=0;j<4;j++)line(p[j],p[(j+1)%4],.012);
         }
         void draw(){
-            if(s.type.cleave()){
+            if(s.type==Mode.SKY){
                 double a=StaffControls.strokeAngle();
                 for(int half=0;half<2;half++){
                     double t=a+half*Math.PI;

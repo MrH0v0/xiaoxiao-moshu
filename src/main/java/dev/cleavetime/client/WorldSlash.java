@@ -31,7 +31,7 @@ final class WorldSlash {
     static boolean draw(VertexConsumer out,Matrix4f pose,CleaveEffects.Blade blade,Vec3 camera,long age) {
         Vec3 hit=blade.contact().subtract(camera);
         double fade=Math.clamp((age-REVEAL)/(double)(DURATION-REVEAL),0,1);
-        if (blade.disc()!=null) disc(out,pose,blade.disc(),camera,age,fade);
+        if (blade.disc()!=null && blade.disc().sky()) disc(out,pose,blade.disc(),camera,age,fade);
         Vec3 incoming=blade.contact().subtract(blade.start()),outgoing=blade.end().subtract(blade.contact());
         if(incoming.lengthSqr()<1e-10)incoming=outgoing.normalize().scale(.20);
         boolean visible=section(out,pose,hit.subtract(incoming),incoming,hit,fade,false);

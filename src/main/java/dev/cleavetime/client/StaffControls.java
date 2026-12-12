@@ -47,6 +47,8 @@ public final class StaffControls {
     private static boolean awaitingReveal, swingFramePending, contactPose;
     private static long releasedAt, revealTime, showResultAfter;
     private static int gestureSlot = -1;
+    private static PalmRelief relief;
+    static PalmRelief relief() { return relief; }
     private static float strokeX, strokeY, preparation;
     private static Component cutResult = Component.empty(), pendingCutResult;
     private static Object level;
@@ -78,6 +80,7 @@ public final class StaffControls {
         releasedAt = revealTime = showResultAfter = 0;
         preparation = 0;
         gestureSlot = -1;
+        relief = null;
         awaitingReveal = swingFramePending = contactPose = false;
         pendingCutResult = null;
         resultTicks = 0;
@@ -88,7 +91,10 @@ public final class StaffControls {
     static boolean needsSwingFrame() { return swingFramePending; }
 
     static void onCleaveContact() {
-        if (releasedAt != 0) contactPose = true;
+        if (releasedAt != 0) {
+            contactPose = true;
+            if (relief != null) relief.contact(now());
+        }
     }
 
     static void onCleaveRevealed() {
@@ -543,6 +549,10 @@ public final class StaffControls {
             return true;
         }
         private void prepare(List<SwipePath.Point> points) {
+            if (mode == Mode.UNBOUND && projectionReady) {
+                if (relief == null) relief = PalmRelief.sample(minecraft, cameraEye, (u,v) -> ray(u,v,1,1));
+                relief.trace(points, width, height);
+            }
             preparation = (float)Math.min(1, path.length() / Math.max(12, height * .15));
             if (points.size() < 2) return;
             var a = points.get(points.size()-2);

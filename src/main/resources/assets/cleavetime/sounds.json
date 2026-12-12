@@ -45,6 +45,14 @@
   "ea_pass": {
     "sounds": [{"name": "cleavetime:ea_pass", "stream": false, "attenuation_distance": 144}]
   },
+  "phase_shear": {
+    "subtitle": "subtitles.cleavetime.phase_shear",
+    "sounds": [{"name": "cleavetime:phase_shear", "preload": true, "attenuation_distance": 24}]
+  },
+  "phase_shear_unbound": {
+    "subtitle": "subtitles.cleavetime.phase_shear_unbound",
+    "sounds": [{"name": "cleavetime:phase_shear_unbound", "preload": true, "attenuation_distance": 36}]
+  },
   "explosion_array": {
     "subtitle": "subtitles.cleavetime.explosion_array",
     "sounds": [{"name": "cleavetime:explosion_array", "preload": true, "attenuation_distance": 48}]

@@ -16,6 +16,8 @@
   "subtitles.cleavetime.ea_hit": "风压击中目标",
   "subtitles.cleavetime.ea_ready": "乖离剑转子咬合",
   "subtitles.cleavetime.ea_full": "乖离剑轰鸣蓄满",
+  "subtitles.cleavetime.phase_shear": "空气被划开",
+  "subtitles.cleavetime.phase_shear_unbound": "空气撕裂，余风回卷",
   "gamerule.cleavetimeTerrainDestruction": "允许法术破坏地形",
   "gamerule.cleavetimeTerrainDestruction.description": "允许小小魔术的法术移除或覆盖地形方块。",
   "message.cleavetime.terrain_protected": "本世界已关闭法术地形破坏",

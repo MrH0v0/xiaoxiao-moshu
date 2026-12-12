@@ -230,12 +230,10 @@ public final class CleaveEffects {
             level.playSound(caster,mid.x,mid.y,mid.z,SoundEvents.WARDEN_SONIC_BOOM,SoundSource.PLAYERS,2.4f,1.68f);
             if(caster!=null) caster.playNotifySound(SoundEvents.WARDEN_SONIC_BOOM,SoundSource.PLAYERS,0.95f,1.68f);
         } else if (firstImpact) {
-            float sweepVolume=1.2f;
-            level.playSound(null,mid.x,mid.y,mid.z,SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.PLAYERS,sweepVolume,0.78f);
-            double audible=SoundEvents.PLAYER_ATTACK_SWEEP.getRange(sweepVolume);
-            // Vanilla broadcasts only for distance strictly below the sound's range.
-            if (caster!=null && caster.distanceToSqr(mid)>=audible*audible)
-                caster.playNotifySound(SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.PLAYERS,0.58f,0.88f);
+            // The caster hears the hand release once, even near the edge of the world sound.
+            var air=(disc==null?CleaveTime.PHASE_SHEAR:CleaveTime.PHASE_SHEAR_UNBOUND).get();
+            level.playSound(caster,mid.x,mid.y,mid.z,air,SoundSource.PLAYERS,1f,1f);
+            if(caster!=null)caster.playNotifySound(air,SoundSource.PLAYERS,disc==null?.80f:.87f,1f);
             if (terrain) level.playSound(null,mid.x,mid.y,mid.z,SoundEvents.MACE_SMASH_GROUND,SoundSource.BLOCKS,0.74f,0.69f);
         }
         if (primary.material()!=null)

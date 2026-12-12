@@ -46,6 +46,8 @@ public final class CleaveTime {
     public static final DeferredHolder<SoundEvent, SoundEvent> EA_FULL = rangedSound("ea_full", 164);
     public static final DeferredHolder<SoundEvent, SoundEvent> EA_PASS = rangedSound("ea_pass", 144);
     public static final DeferredHolder<SoundEvent, SoundEvent> EA_RECOIL = rangedSound("ea_recoil", 150);
+    public static final DeferredHolder<SoundEvent, SoundEvent> PHASE_SHEAR = rangedSound("phase_shear", 24);
+    public static final DeferredHolder<SoundEvent, SoundEvent> PHASE_SHEAR_UNBOUND = rangedSound("phase_shear_unbound", 36);
     public static final DeferredHolder<SoundEvent, SoundEvent> CLOCK_TICK = sound("clock_tick");
     public static final DeferredHolder<SoundEvent, SoundEvent> CLOCK_TOCK = sound("clock_tock");
     public static final DeferredHolder<SoundEvent, SoundEvent> REWIND_WIND = sound("rewind_wind");

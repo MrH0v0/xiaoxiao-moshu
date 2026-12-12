@@ -35,7 +35,7 @@ final class SlashInscription {
                 .setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(0,1,0);
     }
 
-    private static void stamp(Sink sink, String key, Vec3 center, Vec3 right, Vec3 down, double height, int color) {
+    static void stamp(Sink sink, String key, Vec3 center, Vec3 right, Vec3 down, double height, int color) {
         Vec3 x = right.scale(height * SlashMarks.get(key).aspect() * .5);
         Vec3 y = down.scale(height * .5);
         sink.quad(key,center.subtract(x).subtract(y),center.add(x).subtract(y),
@@ -126,7 +126,7 @@ final class SlashInscription {
     static void world(CleaveEffects.Blade blade, Vec3 camera, long age, boolean fullMarks, Sink sink) {
         if(age<0 || age>=WorldSlash.DURATION)return;
         if (blade.disc()!=null) {
-            disc(blade.disc(),camera,age,sink);
+            if (blade.disc().sky()) disc(blade.disc(),camera,age,sink);
             return;
         }
         Vec3 hit=blade.contact().subtract(camera);
