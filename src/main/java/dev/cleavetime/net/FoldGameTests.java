@@ -238,6 +238,117 @@ public final class FoldGameTests {
     }
 
     @GameTest(template="arena",batch="cleavetime_fold")
+    public static void starReturnReversesOnlySuspendedIncomingShots(GameTestHelper test) {
+        try (var mine=new Mine(test,184,true)) {
+            var level=test.getLevel();
+            var sender=mine.mob(EntityType.PIG,-4,0,4);
+            mine.act(Action.SELECT_FOLD_AUTO); mine.act(Action.FOLD_PRESS); mine.act(Action.FOLD_RELEASE);
+            var origin=mine.field().origin();
+            var held=List.of(EntityType.ARROW.create(level),EntityType.TRIDENT.create(level),
+                    EntityType.SMALL_FIREBALL.create(level),EntityType.SNOWBALL.create(level));
+            var routes=List.of(new Vec3(5,0,1),new Vec3(-5,0,0),new Vec3(0,5,0),new Vec3(0,0,5));
+            var points=new ArrayList<Vec3>();
+            var velocities=new ArrayList<Vec3>();
+            for (int i=0;i<held.size();i++) {
+                var shot=held.get(i);
+                shot.setOwner(sender);
+                shot.setPos(origin.add(routes.get(i)));
+                shot.setNoGravity(true);
+                shot.setDeltaMovement(routes.get(i).scale(-.57));
+                level.addFreshEntity(shot);
+                mine.entities.add(shot);
+                for(int j=0;j<4;j++) level.tickNonPassenger(shot);
+                test.assertTrue(Math.abs(shot.position().distanceTo(origin)-3)<.005,"Missing held shot "+i);
+                points.add(shot.position());
+                velocities.add(shot.getDeltaMovement());
+            }
+            var own=EntityType.SNOWBALL.create(level);
+            own.setOwner(mine.player);
+            var next=EntityType.SNOWBALL.create(level);
+            for (var shot:List.of(own,next)) {
+                shot.setPos(origin.add(0,0,-3));
+                shot.setDeltaMovement(0,0,1.5);
+                level.addFreshEntity(shot);
+                mine.entities.add(shot);
+            }
+            level.tickNonPassenger(own);
+            var ownSpeed=own.getDeltaMovement();
+            mine.player.setShiftKeyDown(true);
+            mine.act(Action.FOLD_PRESS); mine.act(Action.FOLD_RELEASE);
+            test.assertTrue(mine.field()==null && !SpellNet.state(mine.player).aiming(),"Star Return left a pending cast");
+            test.assertTrue(own.getDeltaMovement().equals(ownSpeed) && next.getDeltaMovement().z==1.5,
+                    "A caster-owned or never-suspended projectile was turned");
+            for (int i=0;i<held.size();i++) {
+                var shot=held.get(i);
+                test.assertTrue(level.getEntity(shot.getId())==shot && shot.getOwner()==sender && shot.position().equals(points.get(i)),
+                        "Star Return replaced, stole or moved shot "+i);
+                test.assertTrue(shot.getDeltaMovement().distanceTo(velocities.get(i).reverse())<1e-7,
+                        "Star Return did not reverse the held velocity of shot "+i);
+                level.tickNonPassenger(shot);
+                test.assertTrue(shot.position().distanceTo(origin)>4,"Shot did not leave the closed field "+i);
+            }
+            test.succeed();
+        }
+    }
+
+    @GameTest(template="arena",batch="cleavetime_fold")
+    public static void singleStarReturnHonorsTheSelectedLaneAndTerrain(GameTestHelper test) {
+        try (var mine=new Mine(test,200,true)) {
+            var level=test.getLevel();
+            mine.mob(EntityType.ZOMBIE,7,0,0);
+            mine.act(Action.SELECT_FOLD); mine.act(Action.FOLD_PRESS); mine.act(Action.FOLD_RELEASE);
+            Vec3 center=mine.field().origin();
+            var front=EntityType.SNOWBALL.create(level);
+            var side=EntityType.SNOWBALL.create(level);
+            front.setPos(center.add(5,0,0)); front.setDeltaMovement(-2.5,0,0);
+            side.setPos(center.add(0,0,5)); side.setDeltaMovement(0,0,-2.5);
+            for (var shot:List.of(front,side)) {
+                shot.setNoGravity(true);
+                level.addFreshEntity(shot);
+                mine.entities.add(shot);
+                level.tickNonPassenger(shot);
+            }
+            Vec3 sideSpeed=side.getDeltaMovement();
+            mine.block(4,0,0);
+            mine.player.setShiftKeyDown(true);
+            mine.act(Action.FOLD_PRESS); mine.act(Action.FOLD_RELEASE);
+            test.assertTrue(front.getDeltaMovement().x>2 && side.getDeltaMovement().equals(sideSpeed),
+                    "Single Star Return picked the wrong side");
+            level.tickNonPassenger(front);
+            test.assertTrue(front.isRemoved(),"Returning shot bypassed a new wall");
+            test.succeed();
+        }
+    }
+
+    @GameTest(template="arena",batch="cleavetime_fold")
+    public static void starReturnRespectsAnotherCastersEarlierBoundary(GameTestHelper test) {
+        try (var mine=new Mine(test,232,true)) {
+            var level=test.getLevel();
+            var other=test.makeMockServerPlayerInLevel();
+            try {
+                other.moveTo(mine.feet.x+1,mine.feet.y,mine.feet.z,-90,0);
+                mine.act(Action.SELECT_FOLD_AUTO); mine.act(Action.FOLD_PRESS); mine.act(Action.FOLD_RELEASE);
+                test.assertTrue(FoldSpell.open(other,FoldSpell.aim(other,true)),"Overlapping fold could not open");
+                var shot=EntityType.SNOWBALL.create(level);
+                shot.setNoGravity(true);
+                shot.setPos(mine.field().origin().add(6,0,0));
+                shot.setDeltaMovement(-4,0,0);
+                level.addFreshEntity(shot);
+                mine.entities.add(shot);
+                level.tickNonPassenger(shot);
+                test.assertTrue(Math.abs(shot.getX()-mine.feet.x-4)<.005,"Missed first boundary");
+                mine.player.setShiftKeyDown(true);
+                mine.act(Action.FOLD_PRESS); mine.act(Action.FOLD_RELEASE);
+                test.assertTrue(shot.getDeltaMovement().x==-4,"Another caster stole the held shot");
+                other.setShiftKeyDown(true);
+                FoldSpell.dispel(other);
+                test.assertTrue(shot.getDeltaMovement().x==4,"The actual custodian could not return the shot");
+                test.succeed();
+            } finally { FoldSpell.dispel(other); other.discard(); }
+        }
+    }
+
+    @GameTest(template="arena",batch="cleavetime_fold")
     public static void singleFoldIgnoresObliqueShotsAtBothSpeeds(GameTestHelper test) {
         try (var mine=new Mine(test,110,true)) {
             var level=test.getLevel();
@@ -320,6 +431,7 @@ public final class FoldGameTests {
         mine.entities.add(shot);
         test.runAfterDelay(3, () -> {
             test.assertTrue(Math.abs(shot.getX()-origin.x-3)<.005,"Incoming shot never reached suspension");
+            mine.player.setShiftKeyDown(true);
             mine.block(6,0,0);
             mine.block(6,1,0);
         });
@@ -380,7 +492,7 @@ public final class FoldGameTests {
 
     @GameTest(template="arena",batch="cleavetime_fold",timeoutTicks=110)
     public static void singleTargetWalksInPlaceWithAStationaryCaster(GameTestHelper test) {
-        watchFootsteps(test, false);
+        watchFootsteps(test, false, false);
     }
 
     @GameTest(template="arena",batch="cleavetime_fold")
@@ -400,11 +512,16 @@ public final class FoldGameTests {
 
     @GameTest(template="arena",batch="cleavetime_fold",timeoutTicks=110)
     public static void allSelectedTargetsWalkInPlaceWithAStationaryCaster(GameTestHelper test) {
-        watchFootsteps(test, true);
+        watchFootsteps(test, true, false);
+    }
+
+    @GameTest(template="arena",batch="cleavetime_fold",timeoutTicks=110)
+    public static void starReturnTurnsGravityShotsOnMovingRoads(GameTestHelper test) {
+        watchFootsteps(test, true, true);
     }
 
     // Real server ticks, gravity and the moving floor must agree on the point at which flight stops.
-    private static void watchFlight(Mine mine, AbstractArrow shot, int index, Vec3 start, Vec3 speed, int t) {
+    private static void watchFlight(Mine mine, AbstractArrow shot, int index, Vec3 start, Vec3 speed, int t, boolean star) {
         int launch=index==0 ? 17 : 32;
         if (t<launch || t>76) return;
         if (t==launch) {
@@ -419,13 +536,14 @@ public final class FoldGameTests {
         double distance=p.distanceTo(new Vec3(0,.9,0));
         if (t>=48 && t<=72) mine.test.assertTrue(Math.abs(distance-3)<.005,
                 "Gravity pulled suspended shot "+index+" off the boundary at "+t+" distance "+distance);
-        if (t==73) mine.test.assertTrue(distance<2.5,"Dispelling the moving road left shot "+index+" suspended");
+        if (t==73) mine.test.assertTrue(star ? distance>3.8 : distance<2.5,
+                "Shot "+index+" traveled the wrong way after "+(star ? "Star Return" : "normal release"));
         if (Boolean.getBoolean("cleavetime.fold.trace"))
-            LogUtils.getLogger().info("FOLD_SHOT {} {} {} {} {} {} {} {}",t,index,p.x,p.y,p.z,v.x,v.y,v.z);
+            LogUtils.getLogger().info("FOLD_{} {} {} {} {} {} {} {} {}",star?"STAR":"SHOT",t,index,p.x,p.y,p.z,v.x,v.y,v.z);
     }
 
-    private static void watchFootsteps(GameTestHelper test, boolean automatic) {
-        var mine = new Mine(test,automatic ? 148 : 124,true);
+    private static void watchFootsteps(GameTestHelper test, boolean automatic, boolean star) {
+        var mine = new Mine(test,star ? 216 : automatic ? 148 : 124,true);
         var walkers = new ArrayList<Mob>();
         walkers.add(mine.mob(EntityType.ZOMBIE,7.6,0,0));
         if (automatic) {
@@ -454,7 +572,7 @@ public final class FoldGameTests {
                     mine.act(Action.FOLD_PRESS); mine.act(Action.FOLD_RELEASE);
                     test.assertTrue(mine.field()!=null && mine.field().targets().size()==walkers.size(),"Missing selected walker");
                     for (Mob mob : walkers) { anchors.add(mob.position()); phases.add(mob.walkAnimation.position()); }
-                    if (Boolean.getBoolean("cleavetime.fold.trace")) {
+                    if (!star && Boolean.getBoolean("cleavetime.fold.trace")) {
                         var field=mine.field();
                         var paths=new ArrayList<>(field.ends());
                         if (field.retreat()!=null) paths.add(field.retreat());
@@ -465,10 +583,11 @@ public final class FoldGameTests {
                         }
                     }
                 }
+                if (star && t==55) mine.player.setShiftKeyDown(true);
                 if (t==72) { mine.act(Action.FOLD_PRESS); mine.act(Action.FOLD_RELEASE); }
                 if (automatic) {
-                    watchFlight(mine,arrow,0,new Vec3(5.45,2.02,-1.55),new Vec3(-1.46,-.06,.42),t);
-                    watchFlight(mine,trident,1,new Vec3(4.82,1.68,1.49),new Vec3(-1.32,-.08,-.27),t);
+                    watchFlight(mine,arrow,0,new Vec3(5.45,2.02,-1.55),new Vec3(-1.46,-.06,.42),t,star);
+                    watchFlight(mine,trident,1,new Vec3(4.82,1.68,1.49),new Vec3(-1.32,-.08,-.27),t,star);
                 }
                 test.assertTrue(mine.player.position().distanceToSqr(mine.feet)<1e-10,"Casting displaced an idle player");
                 for (int i=0; i<walkers.size(); i++) {
@@ -484,7 +603,7 @@ public final class FoldGameTests {
                     } else if (t==88) {
                         test.assertTrue(mob.position().distanceToSqr(anchors.get(i))>.025,"Walker did not resume after release");
                     }
-                    if (Boolean.getBoolean("cleavetime.fold.trace")) {
+                    if (!star && Boolean.getBoolean("cleavetime.fold.trace")) {
                         Vec3 p=mine.player.position().subtract(mine.feet), m=mob.position().subtract(mine.feet);
                         var field=mine.field();
                         LogUtils.getLogger().info("FOLD_TRACE {} {} {} {} {} {} {} {} {} {} {} {} {} {}",

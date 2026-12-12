@@ -13,6 +13,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -27,7 +28,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
 @EventBusSubscriber(modid="cleavetime")
 public final class FoldSpell {
     public record Aim(UUID target) {} // A null target is the automatic form.
-    private record Cast(ServerPlayer caster, Vec3 sight, Vec3 preferredExit, Aim aim, FoldField field) {}
+    private record Stop(long tick, Vec3 point) {}
+    private record Cast(ServerPlayer caster, Vec3 sight, Vec3 preferredExit, Aim aim, FoldField field,
+                        Map<Projectile, Stop> held) {}
     private static final Map<ServerLevel, Map<UUID, Cast>> CASTS = new HashMap<>();
 
     private FoldSpell() {}
@@ -77,17 +80,38 @@ public final class FoldSpell {
         if (preferred.lengthSqr() < .5) preferred = Vec3.directionFromRotation(0, player.getYRot()).reverse();
         Vec3 exit = retreat(player, origin, preferred, ends, automatic);
         var field = new FoldField(level.dimension().location(), player.getUUID(), level.getGameTime(), origin, automatic, ends, exit, FoldGait.snapshot(subjects));
-        CASTS.computeIfAbsent(level, l -> new HashMap<>()).put(player.getUUID(), new Cast(player, sight, preferred, aim, field));
+        CASTS.computeIfAbsent(level, l -> new HashMap<>()).put(player.getUUID(),
+                new Cast(player, sight, preferred, aim, field, new HashMap<>()));
         publish(level, field);
         level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.1f, .68f);
         return true;
+    }
+
+    static void suspended(ServerLevel level, FoldField field, Projectile shot) {
+        var casts = CASTS.get(level);
+        Cast cast = casts == null ? null : casts.get(field.owner());
+        if (cast != null && cast.field == field)
+            cast.held.put(shot, new Stop(level.getGameTime(), shot.position()));
     }
 
     public static boolean dispel(ServerPlayer player) {
         var casts = CASTS.get(player.serverLevel());
         Cast cast = casts == null ? null : casts.remove(player.getUUID());
         if (cast == null) return false;
-        close(player.serverLevel(), cast.field);
+        var level = player.serverLevel();
+        long now = level.getGameTime();
+        boolean turned = false;
+        if (player.isShiftKeyDown() && cast.field.live(now)) {
+            for (var entry : cast.held.entrySet()) {
+                Projectile shot = entry.getKey();
+                Stop stop = entry.getValue();
+                if (now-stop.tick <= 1 && shot.level() == level && shot.position().equals(stop.point))
+                    turned |= FoldProjectiles.turn(shot, cast.field);
+            }
+        }
+        close(level, cast.field);
+        if (turned) level.playSound(null,BlockPos.containing(cast.field.origin()),SoundEvents.TRIDENT_RETURN,
+                SoundSource.PLAYERS,.68f,1.55f);
         return true;
     }
 
@@ -211,7 +235,7 @@ public final class FoldSpell {
                 Vec3 exit = retreat(cast.caster, old.origin(), preferred, ends, automatic);
                 var next = new FoldField(old.dimension(), old.owner(), old.opened(), old.origin(), automatic, ends, exit, FoldGait.snapshot(subjects));
                 if (!next.equals(old) || (now-old.opened()) % 16 == 0) {
-                    entry.setValue(new Cast(cast.caster, cast.sight, cast.preferredExit, cast.aim, next));
+                    entry.setValue(new Cast(cast.caster, cast.sight, cast.preferredExit, cast.aim, next, cast.held));
                     publish(level, next);
                 }
             }
