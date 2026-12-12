@@ -58,6 +58,7 @@ const ordinals = ['','一','二','三','四','五','六','七','八','九','十'
 const roman = ['','I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
 // Screen coordinates also define the clickable seals. The northeast pair shares a bearing.
 const seals = [
+  {id:'vault',   x:-30,y:23, w:11,h:11, name:'王之宝库',desc:'右键点射，按住连射蓄门，松手齐射',color:'#ffd36c'},
   {id:'ea',      x:-54,y:44, w:16,h:17, name:'乖离剑 Ea',desc:'执剑升空，俯瞰大地，松手撕开天地',color:'#ffa58c'},
   {id:'cleave',  x:-77,y:0,   w:18,h:16, name:'相位切割',desc:'按住右键，在世界中画出刀路',color:'#e8bbff'},
   {id:'holy',    x:0,y:-73,   w:17,h:18, name:'誓约胜利之剑',desc:'高举圣剑，释放金色光束',color:'#ffe298'},
@@ -159,6 +160,7 @@ const primary = newLayer(), secondary = newLayer();
 const face = newLayer(), bed = newLayer(), glyphs = new Map(), gearArt = {};
 const sea = {x:122,y:8,w:268,h:191};
 const fragments = {
+  vault: {x:222,y:134,w:26,h:26, color:'#ffd36c'},
   ea:    {x:195,y:155,w:36,h:37, color:'#ffa58c'},
   holy:  {x:254,y:44, w:36,h:39, color:'#ffe4a0'},
   ward:  {x:197,y:61, w:36,h:34, color:'#efb5f2'},
@@ -171,6 +173,7 @@ const fragments = {
 };
 const well = fragments.time;
 const channels = {
+  vault: [[255,111],[246,119],[243,127],[233,133],[222,134]],
   ea:    [[255,111],[246,119],[243,127],[233,133],[222,132],[213,138],[212,145],[204,149],[195,155]],
   holy: [[255,111],[251,101],[253,89],[259,81],[259,74],[250,66],[247,60],[254,48]],
   ward: [[255,111],[245,105],[235,104],[231,96],[232,87],[224,81],[211,80],[204,72],[197,63]],
@@ -644,9 +647,24 @@ function ruptureSword(c,t,active){
   line(c,26,36,26,40,'#fff1a9');line(c,32,47,39,49,'#d3a65d');
   c.restore();
 }
+function treasury(c,t,active){
+  for (const [x,y,r] of [[13,30,9],[51,30,9],[32,17,14]]) {
+    ring(c,x,y,r,0,'#9f4626');ring(c,x,y,r-2,r-4,'#ffbf3c');
+    const a=t*TAU/2+x;
+    arc(c,x,y,r-1,a,a+2.7,'#fff1a1',2);
+    ring(c,x,y,r-6,0,'#ffe77a');
+    const d=active?Math.round(6*Math.sin(a)):0;
+    const tip=x+(x===32?0:x<32?10:-10);
+    const end=y+(x===32?42:18)+d;
+    poly(c,[[x-4,y],[x+4,y],[tip,end]],'#eda23c');
+    poly(c,[[x-3,y],[x+1,y],[tip,end]],'#fff9d0');
+    line(c,x-6,y+4,x+6,y+4,'#fff291');
+  }
+}
 function spellIcon(dst,id,x,y,size,t,active,age){
   const c=context(iconCanvas);c.clearRect(0,0,64,64);
   switch(id){
+    case 'vault':treasury(c,t,active);break;
     case 'ea':ruptureSword(c,t,active);break;
     case 'cleave':phaseCut(c,t,active,age);break;
     case 'ward':rhoAias(c,t,active,age);break;
@@ -981,7 +999,7 @@ function sealAt(dx,dy) {
   if(a>=68 && a<113)return r>=53?'time':null;
   if(a>=113 && a<158)return 'blast';
   if(a>=158 && a<203)return 'morgan';
-  if(a>=203 && a<248)return 'ea';
+  if(a>=203 && a<248)return r<58?'vault':'ea';
   if(a>=248 && a<293)return 'cleave';
   if(a>=293 && a<338)return 'ward';
   return 'holy';

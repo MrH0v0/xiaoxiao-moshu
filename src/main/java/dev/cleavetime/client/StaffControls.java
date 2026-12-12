@@ -3,6 +3,7 @@ package dev.cleavetime.client;
 import com.mojang.math.Axis;
 import dev.cleavetime.ea.EaCast;
 import dev.cleavetime.ea.EaSignal;
+import dev.cleavetime.vault.VaultSignal;
 import dev.cleavetime.explosion.ExplosionCast;
 import dev.cleavetime.fold.FoldField;
 import dev.cleavetime.net.SpellNet;
@@ -270,7 +271,8 @@ public final class StaffControls {
                 eaLiftRequested = false;
                 heldSlot = game.player.getInventory().selected;
                 sendCurrentRotation(game);
-                SpellNet.send(mode == Mode.EA ? Action.EA_PRESS : mode == Mode.EXPLOSION ? Action.EXPLOSION_PRESS : mode.fold() ? Action.FOLD_PRESS : mode == Mode.TIME ? Action.TIME_PRESS :
+                SpellNet.send(mode.treasury() ? Action.VAULT_PRESS :
+                        mode == Mode.EA ? Action.EA_PRESS : mode == Mode.EXPLOSION ? Action.EXPLOSION_PRESS : mode.fold() ? Action.FOLD_PRESS : mode == Mode.TIME ? Action.TIME_PRESS :
                         mode == Mode.RHO_AIAS ? Action.WARD_PRESS : Action.SWORD_PRESS);
             }
         } else {
@@ -298,8 +300,9 @@ public final class StaffControls {
                 EaSignal.dismissHold(game.level, game.player.getId());
         }
         if (game.getConnection() != null) {
-            if (release && (heldMode == Mode.EA || heldMode.sword != null || heldMode==Mode.TIME && MindMenu.clientHour()!=12)) sendCurrentRotation(game);
-            SpellNet.send(!release ? Action.CANCEL : heldMode == Mode.EA ? Action.EA_RELEASE : heldMode == Mode.EXPLOSION ? Action.EXPLOSION_RELEASE : heldMode.fold() ? Action.FOLD_RELEASE :
+            if (release && (heldMode.treasury() || heldMode == Mode.EA || heldMode.sword != null || heldMode==Mode.TIME && MindMenu.clientHour()!=12)) sendCurrentRotation(game);
+            SpellNet.send(!release ? Action.CANCEL : heldMode.treasury() ? Action.VAULT_RELEASE :
+                    heldMode == Mode.EA ? Action.EA_RELEASE : heldMode == Mode.EXPLOSION ? Action.EXPLOSION_RELEASE : heldMode.fold() ? Action.FOLD_RELEASE :
                     heldMode == Mode.TIME ? Action.TIME_RELEASE : heldMode == Mode.RHO_AIAS ? Action.WARD_RELEASE : Action.SWORD_RELEASE);
         }
         heldMode = null;
@@ -346,6 +349,7 @@ public final class StaffControls {
             tabTicks = -1;
         }
         if (game.level == null) return;
+        VaultSignal.expire(game.level);
         dev.cleavetime.time.HourField.expire(game.level);
         dev.cleavetime.time.HourTrace.expire(game.level);
         if (modeGrace > 0) modeGrace--;
@@ -407,7 +411,31 @@ public final class StaffControls {
         GuiGraphics gui = event.getGuiGraphics();
         int cx = gui.guiWidth()/2, y = gui.guiHeight()-55;
         Component status;
-        if (mode == Mode.EA) {
+        if (mode == Mode.CHAIN) {
+            var lock=VaultSignal.tether(game.player.getId());
+            long now=game.level.getGameTime();
+            if (heldMode==mode) {
+                var f=dev.cleavetime.vault.VaultPattern.Frame.of(game.player,1);
+                var target=dev.cleavetime.vault.HeavenChain.select(game.player,f);
+                status=target==null ? Component.translatable("hud.cleavetime.chain_aim")
+                        : Component.translatable("hud.cleavetime.chain_lock",target.getDisplayName());
+            } else if (lock!=null && lock.end()>now) {
+                status=now<lock.start()+dev.cleavetime.vault.HeavenChain.TRAVEL
+                        ? Component.translatable("hud.cleavetime.chain_flight")
+                        : Component.translatable("hud.cleavetime.chain_bound",(lock.end()-now+19)/20);
+            } else status=Component.translatable("hud.cleavetime.chain");
+        } else if (mode==Mode.VAULT_SKY) {
+            var open=VaultSignal.held(game.player.getId());
+            int n=VaultEffects.ready(game.player);
+            boolean full=open!=null && game.level.getGameTime()-open.opened()>=dev.cleavetime.vault.VaultPattern.SKY_READY;
+            status=open==null ? Component.translatable("hud.cleavetime.vault_sky")
+                    : n==0 ? Component.translatable("hud.cleavetime.sky_blocked")
+                    : Component.translatable(full?"hud.cleavetime.sky_ready":"hud.cleavetime.sky_open",n);
+        } else if (mode == Mode.VAULT) {
+            int n = VaultEffects.ready(game.player);
+            status = n == 0 ? Component.translatable("hud.cleavetime.vault")
+                    : Component.translatable("hud.cleavetime.vault_ready", n);
+        } else if (mode == Mode.EA) {
             int actor = game.player.getId();
             var hold = EaSignal.held(game.level, actor);
             if (hold == null && EaSignal.releases(game.level).stream().anyMatch(wave -> wave.actor() == actor)) return;

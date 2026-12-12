@@ -25,7 +25,7 @@ public final class PalmCasting {
     private static long opened,closed;
     private static int slot;
     static void begin(Minecraft game, Mode selected){
-        mode=selected.sword==null && selected!=Mode.EXPLOSION && selected!=Mode.EA?selected:null;
+        mode=selected.sword==null && selected!=Mode.EXPLOSION && selected!=Mode.EA && !selected.treasury()?selected:null;
         opened=game.level.getGameTime();closed=-1;
         slot=game.player.getInventory().selected;
     }
@@ -47,7 +47,11 @@ public final class PalmCasting {
         if(!actor.isAlive() || !actor.getMainHandItem().isEmpty())return null;
         var game=Minecraft.getInstance();
         var state=SpellNet.clientState();
-        double now=actor.level().getGameTime()+partial;
+        double now=actor.level().getGameTime()+(double)partial;
+        if ((actor!=game.player || state.mode().treasury()) && actor instanceof net.minecraft.world.entity.player.Player player) {
+            var pose=VaultEffects.gesture(player,partial);
+            if (pose!=null) return new Seal(Mode.VAULT,pose[0],pose[1],now);
+        }
         if(actor!=game.player || state.mode()==Mode.RHO_AIAS){
             var ward=RhoAiasEffects.stance(actor,partial);
             return ward==null?null:new Seal(Mode.RHO_AIAS,ward.brace(),ward.pressure()*.30,now%2400);
@@ -99,6 +103,13 @@ public final class PalmCasting {
         mat.pushPose();
         if(s.type.cleave())StaffControls.transformGesture(mat,p.getMainArm());
         double a=s.alpha;
+        if (s.type==Mode.VAULT) {
+            Vec3 shoulder=new Vec3(sign*.44,-.62,-.035);
+            Vec3 wrist=new Vec3(sign*(.51-.14*a-.09*s.drive),-.58+.38*a+.036*s.drive,-.56-.21*a-.115*s.drive);
+            SwordArms.drawArm(mat,out,SwordRelic.lit(e.getPackedLight(),.62*a),p,p.getMainArm(),shoulder,wrist,1,1);
+            mat.popPose();
+            return;
+        }
         Vec3 palm=new Vec3(sign*(.55-.05*a-.10*s.drive),-.58+.29*a+.046*s.drive,-.68-.19*a-.10*s.drive);
         if(s.type.cleave()) palm=palm.add(.145*sign,-.137,0);
         SwordArms.drawViewArm(mat,out,SwordRelic.lit(e.getPackedLight(),a*.68),p,p.getMainArm(),palm);
@@ -126,7 +137,7 @@ public final class PalmCasting {
         if(p.isInvisible())return;
         var staff=ExplosionCaster.pose(p,partial);
         var s=seal(p,partial);
-        if(staff==null && s==null)return;
+        if(staff==null && (s==null || s.type==Mode.VAULT))return;
         int side=side(p);
         Vec3 grip=SwordCarry.wrist(model,p.getMainArm());
         Vec3 forward=new Vec3(0,0,-1).xRot(-model.head.xRot).yRot(model.head.yRot);

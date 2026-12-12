@@ -6,6 +6,7 @@ import dev.cleavetime.CleaveTime;
 import dev.cleavetime.net.MindDial;
 import dev.cleavetime.net.MindDial.Seal;
 import dev.cleavetime.net.MindMenu;
+import dev.cleavetime.net.SpellNet.Mode;
 import java.util.EnumMap;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
@@ -54,6 +55,8 @@ final class SpellWheelScreen extends StaffControls.StaffScreen {
     private final long opened=Util.getMillis();
     private long focused=opened, entered, handChanged, warped;
     private Seal seal;
+    private static final Mode[] VAULTS={Mode.VAULT,Mode.CHAIN,Mode.VAULT_SKY};
+    private int vault;
     private int hour,slot;
     private double from,to;
     private Object level;
@@ -128,7 +131,7 @@ final class SpellWheelScreen extends StaffControls.StaffScreen {
         if (usable()) {
             if (clock && hour!=0) StaffControls.loadHour(hour);
             if (!clock && seal==Seal.TIME) { enterClock(); return; }
-            if (!clock && seal!=null) StaffControls.select(sky() ? dev.cleavetime.net.SpellNet.Mode.SKY : unbound() ? dev.cleavetime.net.SpellNet.Mode.UNBOUND : seal.mode);
+            if (!clock && seal!=null) StaffControls.select(sky() ? dev.cleavetime.net.SpellNet.Mode.SKY : unbound() ? dev.cleavetime.net.SpellNet.Mode.UNBOUND : seal==Seal.VAULT ? VAULTS[vault] : seal.mode);
         }
         onClose();
     }
@@ -140,7 +143,22 @@ final class SpellWheelScreen extends StaffControls.StaffScreen {
         return true;
     }
     @Override public boolean mouseReleased(double x,double y,int button) { return true; }
-    @Override public boolean mouseScrolled(double x,double y,double a,double b) { return true; }
+    @Override public boolean mouseScrolled(double x,double y,double a,double b) {
+        point(x,y,false);
+        if (!clock && seal==Seal.VAULT && b!=0) {
+            vault=Math.floorMod(vault+(b<0?1:-1),VAULTS.length);
+            focused=Util.getMillis();
+        }
+        return true;
+    }
+    private String sealKey() {
+        if (seal==Seal.VAULT) return switch(VAULTS[vault]) {
+            case CHAIN -> "vault_chain";
+            case VAULT_SKY -> "vault_sky";
+            default -> "vault";
+        };
+        return sky()?"sky":unbound()?"unbound":seal.art;
+    }
     private static float smooth(double x) {
         float v=Mth.clamp((float)x,0,1);
         return v*v*(3-2*v);
@@ -189,12 +207,14 @@ final class SpellWheelScreen extends StaffControls.StaffScreen {
         }
         g.setColor(1,1,1,1); p.popPose();
         Component label=clock ? (hour==0?Component.translatable("wheel.cleavetime.time"):hourName(hour))
-                : seal==null?title:Component.translatable("mind.cleavetime."+(sky()?"sky":unbound()?"unbound":seal.art));
+                : seal==null?title:Component.translatable("mind.cleavetime."+sealKey());
         Component hint=clock?(hour==0?Component.translatable("mind.cleavetime.clock_hint"):Component.translatable("mind.cleavetime.h"+hour+".hint"))
-                : Component.translatable(seal==null?"mind.cleavetime.brain_hint":"mind.cleavetime."+(sky()?"sky":unbound()?"unbound":seal.art)+".hint");
+                : Component.translatable(seal==null?"mind.cleavetime.brain_hint":"mind.cleavetime."+sealKey()+".hint");
         int cy=Math.round(top()+219*scale());
         caption(g,label,cy,sky()&&!clock?0xffce76:clock?0xffe29b:seal!=null?seal.color:0xc1f9fa);
         caption(g,hint,cy+12,0xd9d4db);
+        if (!clock && seal==Seal.VAULT)
+            caption(g,Component.translatable("mind.cleavetime.vault_scroll",vault+1),cy+24,0xffda93);
         if (!clock && seal==Seal.CLEAVE && !sky())
             caption(g,Component.literal(unbound()?"Ctrl + Shift · ✦":"Shift · "+Component.translatable("mind.cleavetime.unlock").getString()),cy+24,0xbba9cd);
     }
