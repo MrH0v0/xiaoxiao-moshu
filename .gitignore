@@ -3,6 +3,8 @@
 /build/
 /run/
 /runs/
+/debug.log
+/logs/latest.log
 /.idea/
 *.iml
 /hand-casting/
