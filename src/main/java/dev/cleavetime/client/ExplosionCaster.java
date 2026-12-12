@@ -94,7 +94,9 @@ public final class ExplosionCaster {
     static SwordRelic.Pose inHand(ExplosionView.Arms p,int sign) {
         Vec3 axis=new Vec3(sign*(.085-.17*p.lift()-.153*p.drive()+.073*p.brace()),
                 .96,-.22-.097*p.drive()-.10*p.brace());
-        return heldAt(p.grip(sign),axis,new Vec3(-sign,-.08,-.30));
+        // Local +X opens towards the ruby. Tilt that direction with the shaft, keeping it
+        // in the forward plane of the camera for either hand and the player layer.
+        return heldAt(p.grip(sign),axis,new Vec3(0,axis.z,-axis.y));
     }
     public static void poseBody(PlayerModel<?> m,LivingEntity actor,float partial) {
         var p=pose(actor,partial);
