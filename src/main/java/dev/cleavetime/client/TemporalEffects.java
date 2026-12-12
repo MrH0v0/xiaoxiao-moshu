@@ -1,6 +1,7 @@
 package dev.cleavetime.client;
 
 import dev.cleavetime.net.SpellNet;
+import dev.cleavetime.time.RewindMemory;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.phys.Vec3;
@@ -37,6 +38,7 @@ public final class TemporalEffects {
         }
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
         if (level != game.level) {
+            RewindReflection.reset();
             phase = null;
             release = null;
             recovery = null;
@@ -75,6 +77,21 @@ public final class TemporalEffects {
             phase = state.phase();
             cast = state.castId();
             phaseStart = now;
+        }
+        double memoryOpacity = switch (phase) {
+            case CHARGING, READY -> RitualFrame.smooth((state.ticks()-16+partial)/31);
+            case RELEASED -> release == null || release.state.castId() != cast ? 0 :
+                    1-RitualFrame.smooth((now-release.start)/11);
+            case CANCELLED -> (1-RitualFrame.smooth((now-phaseStart)/11))*RitualFrame.smooth((state.ticks()-16)/31.0);
+            default -> 0;
+        };
+        var memory = RewindMemory.forCast(level,cast,state.targetBlock(),false);
+        boolean visible = RewindReflection.show(event,game,memory,now,memoryOpacity);
+        if (!visible && memoryOpacity > 0 && state.anchor() != null &&
+                (phase == SpellNet.Phase.CHARGING || phase == SpellNet.Phase.READY)) {
+            var mesh = mesh(event,game,state,1);
+            RewindReflection.trace(mesh,now,memoryOpacity);
+            mesh.finish();
         }
         if (release != null && now-release.start < RewindFinale.DURATION) {
             double age = Math.max(0,now-release.start);
