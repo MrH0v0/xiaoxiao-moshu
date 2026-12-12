@@ -2,6 +2,8 @@ package dev.cleavetime.net;
 
 import dev.cleavetime.CleaveTime;
 import dev.cleavetime.cleave.Cleave;
+import dev.cleavetime.ea.EaCast;
+import dev.cleavetime.ea.EaSignal;
 import dev.cleavetime.explosion.ExplosionCast;
 import dev.cleavetime.explosion.ExplosionSpell;
 import dev.cleavetime.fold.FoldField;
@@ -41,12 +43,14 @@ public final class SpellNet {
                          SELECT_EXCALIBUR, SELECT_MORGAN, SWORD_PRESS, SWORD_RELEASE,
                          SELECT_FOLD, SELECT_FOLD_AUTO, FOLD_PRESS, FOLD_RELEASE,
                          SELECT_RHO_AIAS, WARD_PRESS, WARD_RELEASE,
-                         SELECT_EXPLOSION, EXPLOSION_PRESS, EXPLOSION_RELEASE, HOUR_CUT, SELECT_UNBOUND, SELECT_SKY }
+                         SELECT_EXPLOSION, EXPLOSION_PRESS, EXPLOSION_RELEASE, HOUR_CUT, SELECT_UNBOUND, SELECT_SKY,
+                         SELECT_EA, EA_PRESS, EA_RELEASE, EA_RISE }
     public enum Mode {
         CLEAVE(Action.SELECT_CLEAVE, null), TIME(Action.SELECT_TIME, null),
         EXCALIBUR(Action.SELECT_EXCALIBUR, SwordForm.EXCALIBUR), MORGAN(Action.SELECT_MORGAN, SwordForm.MORGAN),
         FOLD(Action.SELECT_FOLD, null), FOLD_AUTO(Action.SELECT_FOLD_AUTO, null), RHO_AIAS(Action.SELECT_RHO_AIAS, null),
-        EXPLOSION(Action.SELECT_EXPLOSION, null), UNBOUND(Action.SELECT_UNBOUND, null), SKY(Action.SELECT_SKY,null);
+        EXPLOSION(Action.SELECT_EXPLOSION, null), UNBOUND(Action.SELECT_UNBOUND, null), SKY(Action.SELECT_SKY,null),
+        EA(Action.SELECT_EA, null);
 
         public boolean cleave() { return this == CLEAVE || this == UNBOUND || this == SKY; }
 
@@ -195,6 +199,7 @@ public final class SpellNet {
         FoldSpell.Aim foldAim;
         RhoAias ward;
         ExplosionSpell explosion;
+        EaCast ea;
         BlockPos center;
         Vec3 sealOrigin;
         Vec3 facing = NORTH;
@@ -220,6 +225,7 @@ public final class SpellNet {
         void interrupt() {
             focus = null;
             lowerHeld=false;
+            if (ea != null) { ea.finish(false); ea = null; }
             if (explosion != null) { explosion.cancel(); explosion = null; }
             if (ward != null) { ward.close(); ward = null; }
             aimForward = null;
@@ -234,7 +240,8 @@ public final class SpellNet {
     private SpellNet() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("hand-3");
+        var registrar = event.registrar("hand-4");
+        EaSignal.register(registrar.versioned("ea-7"));
         MindMenu.register(registrar.versioned("mind-1"));
         HourField.register(registrar.versioned("hour-1"));
         HourTrace.register(registrar.versioned("hour-1"));
@@ -300,6 +307,7 @@ public final class SpellNet {
         lastRecoveryCast = 0;
         pendingCancel = null;
         SwordSignal.bind(null);
+        EaSignal.bind(null);
         lastCancelCast = 0;
     }
     public static void send(Action action) { PacketDistributor.sendToServer(new Input(action)); }
@@ -309,6 +317,7 @@ public final class SpellNet {
         if (stack.isEmpty()) return null;
         if (stack.is(CleaveTime.EXCALIBUR.get())) return Mode.EXCALIBUR;
         if (stack.is(CleaveTime.MORGAN.get())) return Mode.MORGAN;
+        if (stack.is(CleaveTime.EA.get())) return Mode.EA;
         if (stack.is(CleaveTime.EXPLOSION_STAFF.get())) return Mode.EXPLOSION;
         return null;
     }
@@ -329,6 +338,7 @@ public final class SpellNet {
         var item = switch (control.mode) {
             case EXCALIBUR -> CleaveTime.EXCALIBUR;
             case MORGAN -> CleaveTime.MORGAN;
+            case EA -> CleaveTime.EA;
             case EXPLOSION -> CleaveTime.EXPLOSION_STAFF;
             default -> throw new IllegalStateException("No projected item for " + control.mode);
         };
@@ -343,7 +353,7 @@ public final class SpellNet {
         if (previous != null && previous.level == player.serverLevel()) return previous;
         Controls next = new Controls(player.serverLevel());
         if (previous != null) {
-            if (previous.ward != null || previous.explosion != null) previous.interrupt();
+            if (previous.ward != null || previous.explosion != null || previous.ea != null) previous.interrupt();
             next.mode = previous.mode;
             next.hour = previous.hour;
             next.castId = previous.castId;
@@ -379,7 +389,7 @@ public final class SpellNet {
     private static boolean interrupted(ServerPlayer player, Controls control) {
         return !canChannel(player) || relic(player.getMainHandItem()) != control.focus
                 || control.slot != player.getInventory().selected
-                || player.hurtTime > control.lastHurt;
+                || player.hurtTime > control.lastHurt || control.ea != null && control.ea.displaced();
     }
 
     static void handle(ServerPlayer player, Action action) {
@@ -396,10 +406,11 @@ public final class SpellNet {
         } else if (!canChannel(player)) {
             player.displayClientMessage(Component.translatable("message.cleavetime.casting_unavailable"), true);
         } else if (item == null || action == Action.SWORD_PRESS || action == Action.SWORD_RELEASE
+                || action == Action.EA_PRESS || action == Action.EA_RELEASE || action == Action.EA_RISE
                 || action == Action.EXPLOSION_PRESS || action == Action.EXPLOSION_RELEASE) {
             Mode selected = item == null ? control.mode : item;
             switch (action) {
-                case SELECT_SKY, SELECT_UNBOUND, SELECT_CLEAVE, SELECT_TIME, SELECT_EXCALIBUR, SELECT_MORGAN, SELECT_FOLD, SELECT_FOLD_AUTO, SELECT_RHO_AIAS, SELECT_EXPLOSION -> {
+                case SELECT_SKY, SELECT_UNBOUND, SELECT_CLEAVE, SELECT_TIME, SELECT_EXCALIBUR, SELECT_MORGAN, SELECT_FOLD, SELECT_FOLD_AUTO, SELECT_RHO_AIAS, SELECT_EXPLOSION, SELECT_EA -> {
                     if(control.mode==Mode.TIME && control.hour!=12) HourSpells.cancel(player);
                     if (action == Action.SELECT_TIME && control.hour != 12) {
                         control.interrupt();
@@ -420,6 +431,24 @@ public final class SpellNet {
                         control.slot = player.getInventory().selected;
                         control.lastHurt = player.hurtTime;
                     }
+                }
+                case EA_PRESS -> {
+                    if (selected != Mode.EA || control.slot >= 0 || !EaCast.canRise(player)) break;
+                    control.focus = item;
+                    control.slot = player.getInventory().selected;
+                    control.lastHurt = player.hurtTime;
+                    control.ea = new EaCast(player);
+                }
+                case EA_RISE -> {
+                    if (selected == Mode.EA && control.ea != null) control.ea.requestLift();
+                }
+                case EA_RELEASE -> {
+                    if (control.ea == null) break;
+                    if (control.focus == null && control.ea.age() >= EaCast.DRAW_TICKS) materialize(player, control);
+                    control.ea.finish(true);
+                    control.ea = null;
+                    control.focus = null;
+                    control.slot = -1;
                 }
                 case WARD_PRESS -> {
                     if (control.mode != Mode.RHO_AIAS || control.ward != null) break;
@@ -624,6 +653,10 @@ public final class SpellNet {
         control.strokes.removeIf(stroke -> stroke.advance(player));
         control.lastHurt = player.hurtTime;
         if (control.ward != null) control.ward.tick(player);
+        if (control.ea != null) {
+            if (control.focus == null && control.ea.age() >= EaCast.DRAW_TICKS) materialize(player, control);
+            control.ea.tick();
+        }
         if (control.explosion != null) {
             if (control.focus == null && control.explosion.formed()) materialize(player, control);
             control.explosion.holding(player);
@@ -658,10 +691,11 @@ public final class SpellNet {
         MindMenu.close(player);
         HourSpells.cancel(player);
         Controls control = controls.get(player);
-        if (control != null && (control.ward != null || control.explosion != null)) control.interrupt();
+        if (control != null && (control.ward != null || control.explosion != null || control.ea != null)) control.interrupt();
     }
     public static void unload(ServerLevel level) {
         MindMenu.unload(level);
+        for (Controls c : controls.values()) if (c.level == level && c.ea != null) c.interrupt();
         controls.values().removeIf(control -> control.level == level);
         RhoAias.unload(level);
     }

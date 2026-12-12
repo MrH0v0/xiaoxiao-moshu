@@ -1,6 +1,8 @@
 package dev.cleavetime.client;
 
 import com.mojang.math.Axis;
+import dev.cleavetime.ea.EaCast;
+import dev.cleavetime.ea.EaSignal;
 import dev.cleavetime.explosion.ExplosionCast;
 import dev.cleavetime.fold.FoldField;
 import dev.cleavetime.net.SpellNet;
@@ -37,6 +39,7 @@ public final class StaffControls {
     private static Vec3 cameraEye;
     private static int heldSlot = -1, spellSlot = -1;
     private static Mode mode = Mode.CLEAVE, heldMode;
+    private static boolean eaLiftRequested;
     private static boolean projectionReady;
     private static int tabTicks = -1, modeGrace;
     private static final int RESULT_DELAY_MS = 100;
@@ -225,13 +228,16 @@ public final class StaffControls {
         Mode mode = activeMode(game);
         if (!game.mouseHandler.isMouseGrabbed()) {
             game.mouseHandler.grabMouse();
-        } else if (!mode.cleave()) {
+            if (mode != Mode.EA) return;
+        }
+        if (!mode.cleave()) {
             if (heldMode == null) {
                 PalmCasting.begin(game, mode);
                 heldMode = mode;
+                eaLiftRequested = false;
                 heldSlot = game.player.getInventory().selected;
                 sendCurrentRotation(game);
-                SpellNet.send(mode == Mode.EXPLOSION ? Action.EXPLOSION_PRESS : mode.fold() ? Action.FOLD_PRESS : mode == Mode.TIME ? Action.TIME_PRESS :
+                SpellNet.send(mode == Mode.EA ? Action.EA_PRESS : mode == Mode.EXPLOSION ? Action.EXPLOSION_PRESS : mode.fold() ? Action.FOLD_PRESS : mode == Mode.TIME ? Action.TIME_PRESS :
                         mode == Mode.RHO_AIAS ? Action.WARD_PRESS : Action.SWORD_PRESS);
             }
         } else {
@@ -253,9 +259,14 @@ public final class StaffControls {
         PalmCasting.end(release);
         var game = Minecraft.getInstance();
         if (heldMode == Mode.TIME && MindMenu.clientHour()==12) TemporalAudio.endHold();
+        if (heldMode == Mode.EA && game.player != null) {
+            var hold = EaSignal.held(game.level, game.player.getId());
+            if (!release || hold == null || game.level.getGameTime() - hold.started() < hold.readyTicks())
+                EaSignal.dismissHold(game.level, game.player.getId());
+        }
         if (game.getConnection() != null) {
-            if (release && (heldMode.sword != null || heldMode==Mode.TIME && MindMenu.clientHour()!=12)) sendCurrentRotation(game);
-            SpellNet.send(!release ? Action.CANCEL : heldMode == Mode.EXPLOSION ? Action.EXPLOSION_RELEASE : heldMode.fold() ? Action.FOLD_RELEASE :
+            if (release && (heldMode == Mode.EA || heldMode.sword != null || heldMode==Mode.TIME && MindMenu.clientHour()!=12)) sendCurrentRotation(game);
+            SpellNet.send(!release ? Action.CANCEL : heldMode == Mode.EA ? Action.EA_RELEASE : heldMode == Mode.EXPLOSION ? Action.EXPLOSION_RELEASE : heldMode.fold() ? Action.FOLD_RELEASE :
                     heldMode == Mode.TIME ? Action.TIME_RELEASE : heldMode == Mode.RHO_AIAS ? Action.WARD_RELEASE : Action.SWORD_RELEASE);
         }
         heldMode = null;
@@ -312,6 +323,10 @@ public final class StaffControls {
         if (resultTicks > 0 && !awaitingReveal) resultTicks--;
         if (!available(game) || game.screen != null) tabTicks = -1;
         if (heldMode != null && !canHold(game)) endHold(false);
+        if (heldMode == Mode.EA && !eaLiftRequested && game.options.keyJump.isDown()) {
+            eaLiftRequested = true;
+            SpellNet.send(Action.EA_RISE);
+        }
         if (game.screen instanceof StaffScreen screen && !available(game)) screen.onClose();
         if (game.screen instanceof AimScreen aim && aim.endedOnServer()) aim.onClose();
         if (tabTicks >= 0 && ++tabTicks >= 4) {
@@ -355,7 +370,17 @@ public final class StaffControls {
         GuiGraphics gui = event.getGuiGraphics();
         int cx = gui.guiWidth()/2, y = gui.guiHeight()-55;
         Component status;
-        if (mode == Mode.EXPLOSION) {
+        if (mode == Mode.EA) {
+            int actor = game.player.getId();
+            var hold = EaSignal.held(game.level, actor);
+            if (hold == null && EaSignal.releases(game.level).stream().anyMatch(wave -> wave.actor() == actor)) return;
+            long age = hold == null ? -1 : game.level.getGameTime() - hold.started();
+            String key = age < 0 ? "ea" : hold.summoning() && age < EaCast.DRAW_TICKS ? "ea_draw"
+                    : age < hold.readyTicks() ? "ea_rise" : "ea_ready";
+            status = hold != null && age >= hold.readyTicks()
+                    ? Component.translatable("hud.cleavetime.ea_ready", Math.round(100 * hold.powerAt(age)))
+                    : Component.translatable("hud.cleavetime." + key);
+        } else if (mode == Mode.EXPLOSION) {
             var cast = ExplosionCast.get(game.level, game.player.getUUID());
             if (cast == null || cast.stage() != ExplosionCast.Stage.CHANT)
                 status = Component.translatable("hud.cleavetime.explosion");

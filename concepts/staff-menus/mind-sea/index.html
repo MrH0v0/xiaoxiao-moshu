@@ -58,6 +58,7 @@ const ordinals = ['','一','二','三','四','五','六','七','八','九','十'
 const roman = ['','I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
 // Screen coordinates also define the clickable seals. The northeast pair shares a bearing.
 const seals = [
+  {id:'ea',      x:-54,y:44, w:16,h:17, name:'乖离剑 Ea',desc:'执剑升空，俯瞰大地，松手撕开天地',color:'#ffa58c'},
   {id:'cleave',  x:-77,y:0,   w:18,h:16, name:'相位切割',desc:'按住右键，在世界中画出刀路',color:'#e8bbff'},
   {id:'holy',    x:0,y:-73,   w:17,h:18, name:'誓约胜利之剑',desc:'高举圣剑，释放金色光束',color:'#ffe298'},
   {id:'ward',    x:-51,y:-50, w:15,h:15, name:'炽天覆七重圆环',desc:'展开七层花瓣，挡下来袭的投射物',color:'#efa6e2'},
@@ -158,6 +159,7 @@ const primary = newLayer(), secondary = newLayer();
 const face = newLayer(), bed = newLayer(), glyphs = new Map(), gearArt = {};
 const sea = {x:122,y:8,w:268,h:191};
 const fragments = {
+  ea:    {x:195,y:155,w:36,h:37, color:'#ffa58c'},
   holy:  {x:254,y:44, w:36,h:39, color:'#ffe4a0'},
   ward:  {x:197,y:61, w:36,h:34, color:'#efb5f2'},
   cleave:{x:169,y:109,w:43,h:40, color:'#ddacff'},
@@ -169,6 +171,7 @@ const fragments = {
 };
 const well = fragments.time;
 const channels = {
+  ea:    [[255,111],[246,119],[243,127],[233,133],[222,132],[213,138],[212,145],[204,149],[195,155]],
   holy: [[255,111],[251,101],[253,89],[259,81],[259,74],[250,66],[247,60],[254,48]],
   ward: [[255,111],[245,105],[235,104],[231,96],[232,87],[224,81],[211,80],[204,72],[197,63]],
   cleave:[[255,111],[245,115],[236,125],[225,131],[215,130],[209,124],[207,117],[198,112],[189,115],[180,115],[169,109]],
@@ -621,9 +624,30 @@ function prepareIcons(){
   arrowSprite=newLayer(34,14);
   const ac=context(arrowSprite);ac.translate(17,7);ac.rotate(Math.PI*.25);ac.drawImage(pictures.flightArrow,-14,-14,28,28);
 }
+function ruptureSword(c,t,active){
+  c.save();c.translate(32,32);c.rotate(.70);c.translate(-32,-32);
+  poly(c,[[31,43],[34,43],[33,59],[35,63],[33,67],[29,62],[31,58]],'#a56f35');
+  line(c,32,45,32,59,'#ffe49a');line(c,31,61,33,64,'#f9c56a');
+  for(let i=0;i<3;i++){
+    const y=1+i*13, turn=t*TAU/4*(i===1?-1:1)+i*2;
+    box(c,29,y,6,13,'#290f22');box(c,29,y,2,12,'#65182c');
+    const x=31+Math.round(Math.sin(turn));
+    poly(c,[[x,y],[x+2,y],[x+2,y+4],[x+4,y+6],[x+3,y+12],[x+1,y+12],[x+2,y+7],[x,y+5]],active?'#ff4053':'#e93148');
+    line(c,29,y+12,34,y+12,'#884443');
+  }
+  poly(c,[[32,-3],[35,0],[34,2],[29,2],[29,0]],'#cf803c');line(c,30,0,33,0,'#ffeaa5');
+  poly(c,[[28,30],[34,36],[38,43],[33,41],[27,35]],'#f6c367');
+  poly(c,[[27,33],[31,37],[34,41],[29,38]],'#293157');
+  poly(c,[[27,34],[35,40],[42,48],[35,46],[33,49],[25,43]],'#a56830');
+  poly(c,[[26,34],[32,40],[41,47],[34,44],[31,46],[25,40]],'#ffce72');
+  poly(c,[[28,37],[33,42],[36,44],[32,43],[29,41]],'#243458');
+  line(c,26,36,26,40,'#fff1a9');line(c,32,47,39,49,'#d3a65d');
+  c.restore();
+}
 function spellIcon(dst,id,x,y,size,t,active,age){
   const c=context(iconCanvas);c.clearRect(0,0,64,64);
   switch(id){
+    case 'ea':ruptureSword(c,t,active);break;
     case 'cleave':phaseCut(c,t,active,age);break;
     case 'ward':rhoAias(c,t,active,age);break;
     case 'holy':case 'morgan':holySword(c,t,active,age,id==='morgan');break;
@@ -957,7 +981,7 @@ function sealAt(dx,dy) {
   if(a>=68 && a<113)return r>=53?'time':null;
   if(a>=113 && a<158)return 'blast';
   if(a>=158 && a<203)return 'morgan';
-  if(a>=203 && a<248)return null;
+  if(a>=203 && a<248)return 'ea';
   if(a>=248 && a<293)return 'cleave';
   if(a>=293 && a<338)return 'ward';
   return 'holy';

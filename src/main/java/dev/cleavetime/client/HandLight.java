@@ -13,8 +13,11 @@ final class HandLight {
     private final Matrix4f matrix;
     private final Vec3 right,up,near,eye;
     HandLight(PoseStack poses,MultiBufferSource out){
+        this(poses,out.getBuffer(RenderType.lightning()));
+    }
+    HandLight(PoseStack poses,VertexConsumer ink){
         matrix=poses.last().pose();
-        ink=out.getBuffer(RenderType.lightning());
+        this.ink=ink;
         right=new Vec3(matrix.m00(),matrix.m10(),matrix.m20()).normalize();
         up=new Vec3(matrix.m01(),matrix.m11(),matrix.m21()).normalize();
         near=right.cross(up).normalize();

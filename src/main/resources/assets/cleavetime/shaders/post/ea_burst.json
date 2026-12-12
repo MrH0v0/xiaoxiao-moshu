@@ -1,0 +1,6 @@
+{
+  "targets": ["ea_ink"],
+  "passes": [
+    {"name":"cleavetime:ea_burst","intarget":"minecraft:main","outtarget":"ea_ink"}
+  ]
+}

@@ -2,6 +2,7 @@ package dev.cleavetime.mixin;
 
 import dev.cleavetime.client.SwordEffects;
 import dev.cleavetime.client.ExplosionCaster;
+import dev.cleavetime.client.EaRelicHands;
 import dev.cleavetime.client.RhoAiasEffects;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.PlayerModel;
@@ -20,6 +21,7 @@ abstract class HolySwordArmsMixin {
             SwordEffects.poseArms(model,actor);
             RhoAiasEffects.poseArms(model,actor,age-actor.tickCount);
             ExplosionCaster.poseBody(model,actor,age-actor.tickCount);
+            EaRelicHands.poseArms(model,actor,age-actor.tickCount);
         }
     }
 }

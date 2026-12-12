@@ -1,0 +1,17 @@
+{
+  "vertex":"minecraft:blit","fragment":"cleavetime:ea_burst",
+  "attributes":["Position"],"samplers":[{"name":"DiffuseSampler"}],
+  "uniforms":[
+    {"name":"ProjMat","type":"matrix4x4","count":16,"values":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
+    {"name":"OutSize","type":"float","count":2,"values":[1,1]},
+    {"name":"StrikeX","type":"float","count":1,"values":[0.5]},
+    {"name":"StrikeY","type":"float","count":1,"values":[0.5]},
+    {"name":"AxisX","type":"float","count":1,"values":[1]},
+    {"name":"AxisY","type":"float","count":1,"values":[0]},
+    {"name":"Radius","type":"float","count":1,"values":[1]},
+    {"name":"Contact","type":"float","count":1,"values":[0]},
+    {"name":"FaceOn","type":"float","count":1,"values":[0]},
+    {"name":"Age","type":"float","count":1,"values":[0]},
+    {"name":"Strength","type":"float","count":1,"values":[1]}
+  ]
+}

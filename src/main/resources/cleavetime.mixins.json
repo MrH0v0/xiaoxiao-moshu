@@ -38,6 +38,7 @@
     "ClockSoundEngineMixin",
     "ClientImpactMixin",
     "SkyMixin",
+    "EaCloudMaterialMixin",
     "MouseHandlerMixin"
   ],
   "injectors": {

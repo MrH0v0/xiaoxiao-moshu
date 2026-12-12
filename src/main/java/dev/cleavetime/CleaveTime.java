@@ -1,6 +1,7 @@
 package dev.cleavetime;
 
 import dev.cleavetime.cleave.FlyingStructure;
+import dev.cleavetime.ea.EaRift;
 import dev.cleavetime.explosion.ExplosionSpell;
 import dev.cleavetime.net.SpellNet;
 import dev.cleavetime.sword.ProjectedSword;
@@ -33,6 +34,18 @@ public final class CleaveTime {
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ID);
     private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, ID);
     private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, ID);
+    public static final DeferredHolder<SoundEvent, SoundEvent> EA_DRAW = rangedSound("ea_draw", 156);
+    public static final DeferredHolder<SoundEvent, SoundEvent> EA_VAULT = rangedSound("ea_vault", 168);
+    public static final DeferredHolder<SoundEvent, SoundEvent> EA_GRASP = sound("ea_grasp");
+    public static final DeferredHolder<SoundEvent, SoundEvent> EA_TURN = rangedSound("ea_turn", 144);
+    public static final DeferredHolder<SoundEvent, SoundEvent> EA_RELEASE = rangedSound("ea_release", 144);
+    public static final DeferredHolder<SoundEvent, SoundEvent> EA_FAULT = rangedSound("ea_fault", 144);
+    public static final DeferredHolder<SoundEvent, SoundEvent> EA_STRATA = rangedSound("ea_strata", 180);
+    public static final DeferredHolder<SoundEvent, SoundEvent> EA_HIT = rangedSound("ea_hit", 128);
+    public static final DeferredHolder<SoundEvent, SoundEvent> EA_READY = rangedSound("ea_ready", 116);
+    public static final DeferredHolder<SoundEvent, SoundEvent> EA_FULL = rangedSound("ea_full", 164);
+    public static final DeferredHolder<SoundEvent, SoundEvent> EA_PASS = rangedSound("ea_pass", 144);
+    public static final DeferredHolder<SoundEvent, SoundEvent> EA_RECOIL = rangedSound("ea_recoil", 150);
     public static final DeferredHolder<SoundEvent, SoundEvent> CLOCK_TICK = sound("clock_tick");
     public static final DeferredHolder<SoundEvent, SoundEvent> CLOCK_TOCK = sound("clock_tock");
     public static final DeferredHolder<SoundEvent, SoundEvent> REWIND_WIND = sound("rewind_wind");
@@ -65,6 +78,7 @@ public final class CleaveTime {
 
     public static final DeferredItem<Item> EXCALIBUR = ITEMS.register("excalibur", () -> new ProjectedSword(9));
     public static final DeferredItem<Item> MORGAN = ITEMS.register("morgan", () -> new ProjectedSword(10));
+    public static final DeferredItem<Item> EA = ITEMS.register("ea", () -> new ProjectedSword(9));
     public static final DeferredItem<Item> EXPLOSION_STAFF = ITEMS.registerSimpleItem("explosion_staff", new Item.Properties().stacksTo(1));
 
     // Registry entry only, so existing saves containing the retired item still load.
@@ -104,6 +118,7 @@ public final class CleaveTime {
     private static void afterTick(LevelTickEvent.Post event) {
         if (event.getLevel() instanceof ServerLevel level) {
             ExplosionSpell.tick(level);
+            EaRift.tick(level);
             HourSpells.after(level);
             LocalTime.tickEnd(level);
             level.players().forEach(SpellNet::afterTick);
@@ -115,6 +130,7 @@ public final class CleaveTime {
             LocalTime.unload(level);
             HourSpells.unload(level);
             SpellNet.unload(level);
+            EaRift.unload(level);
             ExplosionSpell.unload(level);
         }
     }

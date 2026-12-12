@@ -41,21 +41,27 @@ final class SwordArms {
 
     static void drawViewArm(PoseStack pose,MultiBufferSource buffers,int light,AbstractClientPlayer player,
                             HumanoidArm hand,Vec3 grip) {
-        if(!(Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer))return;
-        boolean right=hand==HumanoidArm.RIGHT;
         // A straight arm enters at the lower edge; the inner face of each fist touches the grip.
-        int sign=right?1:-1;
+        int sign=hand==HumanoidArm.RIGHT?1:-1;
         grip=grip.add(sign*INNER_FACE,0,0);
         Vec3 shoulder=new Vec3(sign*.46,-.66,-.035);
-        Vec3 dir=grip.subtract(shoulder).normalize();
         float reach=(float)(1+RitualFrame.smooth((-grip.z-.9)/.61)*.93);
+        drawArm(pose,buffers,light,player,hand,shoulder,grip,1,reach);
+    }
+
+    static void drawArm(PoseStack pose,MultiBufferSource buffers,int light,AbstractClientPlayer player,
+                        HumanoidArm hand,Vec3 shoulder,Vec3 grip,float width,float reach) {
+        if(!(Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer))return;
+        boolean right=hand==HumanoidArm.RIGHT;
+        Vec3 dir=grip.subtract(shoulder).normalize();
+        if(dir.lengthSqr()<.5)return;
         Vec3 pivot=grip.subtract(dir.scale(.55*reach));
         var model=renderer.getModel();
         var skin=buffers.getBuffer(RenderType.entityCutoutNoCull(player.getSkin().texture()));
         pose.pushPose();
         pose.translate(pivot.x,pivot.y,pivot.z);
         pose.mulPose(new Quaternionf().rotationTo(0,1,0,(float)dir.x,(float)dir.y,(float)dir.z));
-        pose.scale(1,reach,1);
+        pose.scale(width,reach,width);
         pose.translate(right?.055:-.055,0,0);
         renderPart(right?model.rightArm:model.leftArm,pose,skin,light);
         if(player.isModelPartShown(right?PlayerModelPart.RIGHT_SLEEVE:PlayerModelPart.LEFT_SLEEVE))

@@ -11,7 +11,8 @@ public final class MindDial {
         AUTO("auto",SpellNet.Mode.FOLD_AUTO,320,46,32,30,0x94f2e5),
         TIME("time",SpellNet.Mode.TIME,345,107,33,34,0xffdda0),
         BLAST("blast",SpellNet.Mode.EXPLOSION,315,151,36,37,0xffac80),
-        MORGAN("morgan",SpellNet.Mode.MORGAN,253,166,36,39,0xf39bbb);
+        MORGAN("morgan",SpellNet.Mode.MORGAN,253,166,36,39,0xf39bbb),
+        EA("ea",SpellNet.Mode.EA,195,155,36,37,0xffa58c);
         public final String art;
         public final SpellNet.Mode mode;
         public final int x,y,w,h,color;
@@ -36,7 +37,7 @@ public final class MindDial {
         if (a<113) return r>=53 ? Seal.TIME : null;
         if (a<158) return Seal.BLAST;
         if (a<203) return Seal.MORGAN;
-        if (a<248) return null;
+        if (a<248) return Seal.EA;
         return a<293 ? Seal.CLEAVE : Seal.WARD;
     }
     public static int hour(double x,double y,int previous) {

@@ -1,0 +1,11 @@
+{
+  "vertex": "cleavetime:ea_refraction",
+  "fragment": "cleavetime:ea_refraction",
+  "samplers": [{"name": "Sampler0"}, {"name": "Sampler1"}],
+  "uniforms": [
+    {"name": "ModelViewMat", "type": "matrix4x4", "count": 16, "values": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]},
+    {"name": "ProjMat", "type": "matrix4x4", "count": 16, "values": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]},
+    {"name": "Pixel", "type": "float", "count": 2, "values": [0.001, 0.001]},
+    {"name": "Bend", "type": "float", "count": 1, "values": [1]}
+  ]
+}

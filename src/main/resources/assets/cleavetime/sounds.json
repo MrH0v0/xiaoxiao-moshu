@@ -1,4 +1,50 @@
 {
+  "ea_draw": {
+    "subtitle": "subtitles.cleavetime.ea_draw",
+    "sounds": [{"name": "cleavetime:ea_draw", "preload": true, "attenuation_distance": 156}]
+  },
+  "ea_vault": {
+    "subtitle": "subtitles.cleavetime.ea_vault",
+    "sounds": [{"name": "cleavetime:ea_vault", "preload": true, "attenuation_distance": 168}]
+  },
+  "ea_grasp": {
+    "subtitle": "subtitles.cleavetime.ea_grasp",
+    "sounds": [{"name": "cleavetime:ea_grasp", "preload": true, "attenuation_distance": 36}]
+  },
+  "ea_turn": {
+    "sounds": [{"name": "cleavetime:ea_turn", "preload": true, "attenuation_distance": 144}]
+  },
+  "ea_release": {
+    "subtitle": "subtitles.cleavetime.ea_release",
+    "sounds": [{"name": "cleavetime:ea_release", "preload": true, "attenuation_distance": 144}]
+  },
+  "ea_fault": {
+    "subtitle": "subtitles.cleavetime.ea_fault",
+    "sounds": [{"name": "cleavetime:ea_fault", "preload": true, "attenuation_distance": 112}]
+  },
+  "ea_hit": {
+    "subtitle": "subtitles.cleavetime.ea_hit",
+    "sounds": [{"name": "cleavetime:ea_hit", "preload": true, "attenuation_distance": 100}]
+  },
+  "ea_strata": {
+    "subtitle": "subtitles.cleavetime.ea_strata",
+    "sounds": [{"name": "cleavetime:ea_strata", "attenuation_distance": 160}]
+  },
+  "ea_full": {
+    "subtitle": "subtitles.cleavetime.ea_full",
+    "sounds": [{"name": "cleavetime:ea_full", "preload": true, "attenuation_distance": 164}]
+  },
+  "ea_ready": {
+    "subtitle": "subtitles.cleavetime.ea_ready",
+    "sounds": [{"name": "cleavetime:ea_ready", "preload": true, "attenuation_distance": 116}]
+  },
+  "ea_recoil": {
+    "subtitle": "subtitles.cleavetime.ea_recoil",
+    "sounds": [{"name": "cleavetime:ea_recoil", "preload": true, "attenuation_distance": 150}]
+  },
+  "ea_pass": {
+    "sounds": [{"name": "cleavetime:ea_pass", "stream": false, "attenuation_distance": 144}]
+  },
   "explosion_array": {
     "subtitle": "subtitles.cleavetime.explosion_array",
     "sounds": [{"name": "cleavetime:explosion_array", "preload": true, "attenuation_distance": 48}]

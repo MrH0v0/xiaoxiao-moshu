@@ -1,0 +1,12 @@
+{
+  "vertex": "cleavetime:abyss_fold",
+  "fragment": "cleavetime:ea_fault_light",
+  "samplers": [{"name":"Sampler0"},{"name":"Sampler1"}],
+  "uniforms": [
+    {"name":"ClipToWorld","type":"matrix4x4","count":16,"values":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
+    {"name":"Origins[0]","type":"matrix4x4","count":128,"values":[0]},
+    {"name":"Plans[0]","type":"matrix4x4","count":128,"values":[0]},
+    {"name":"Count","type":"int","count":1,"values":[0]},
+    {"name":"Strength","type":"float","count":1,"values":[1]}
+  ]
+}

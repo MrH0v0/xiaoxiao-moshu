@@ -26,7 +26,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 
 /** One loaded chunk. Only plain terrain with no removal callbacks, POIs or emitted light
  * uses direct section writes. Other materials keep their normal block lifecycle. */
-final class SwordExcavation {
+public final class SwordExcavation {
     private static final BlockState AIR = Blocks.AIR.defaultBlockState();
     private static final Set<Block> TERRAIN = Set.of(Blocks.STONE,Blocks.DIRT,Blocks.GRASS_BLOCK,
             Blocks.COARSE_DIRT,Blocks.PODZOL,Blocks.DEEPSLATE,Blocks.GRANITE,Blocks.ANDESITE,Blocks.DIORITE,
@@ -43,13 +43,13 @@ final class SwordExcavation {
     private int minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE;
     private int columns;
 
-    SwordExcavation(LevelChunk chunk) {
+    public SwordExcavation(LevelChunk chunk) {
         this.chunk = chunk;
         Arrays.fill(bottom,Integer.MAX_VALUE);
         Arrays.fill(top,Integer.MIN_VALUE);
     }
 
-    void column(int x,int z,int low,int high) {
+    public void column(int x,int z,int low,int high) {
         int key = (x&15)+16*(z&15);
         low = Math.max(low,chunk.getMinBuildHeight());
         high = Math.min(high,chunk.getMaxBuildHeight()-1);
@@ -60,6 +60,9 @@ final class SwordExcavation {
         maxY = Math.max(maxY,high);
         columns++;
     }
+
+    /** Flush a set of surveyed columns without capturing collision for a later splash. */
+    public void apply(ServerPlayer caster) { apply(caster,null); }
 
     void apply(ServerPlayer caster,@Nullable SwordBeam.Cover cover) {
         if (columns==0) return;

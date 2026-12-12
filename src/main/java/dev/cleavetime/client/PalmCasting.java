@@ -25,7 +25,7 @@ public final class PalmCasting {
     private static long opened,closed;
     private static int slot;
     static void begin(Minecraft game, Mode selected){
-        mode=selected.sword==null && selected!=Mode.EXPLOSION?selected:null;
+        mode=selected.sword==null && selected!=Mode.EXPLOSION && selected!=Mode.EA?selected:null;
         opened=game.level.getGameTime();closed=-1;
         slot=game.player.getInventory().selected;
     }

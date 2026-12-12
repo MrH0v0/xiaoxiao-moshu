@@ -14,9 +14,10 @@ async function main() {
     const page=await browser.newPage();
     await page.goto(pathToFileURL(path.join(__dirname,'index.html')).href+'?capture');
     await page.evaluate(()=>window.menuPreview.ready);
-    const files=await page.evaluate(()=>{
+    const files=await page.evaluate((requested)=>{
       const files={};
       function atlas(name,w,h,count,cols,draw) {
+        if(requested.length && !requested.includes(name))return;
         const sheet=newLayer(cols*w,Math.ceil(count/cols)*h),target=context(sheet),tile=newLayer(w,h),c=context(tile);
         for(let i=0;i<count;i++){
           c.clearRect(0,0,w,h);c.save();draw(c,i);c.restore();
@@ -24,6 +25,7 @@ async function main() {
         }
         files[name]=sheet.toDataURL('image/png').split(',')[1];
       }
+      atlas('item_ea',64,64,1,1,c=>ruptureSword(c,0,false));
       atlas('ocean',312,212,32,4,(c,i)=>{
         const t=i/8;c.translate(-96,0);ambientSea(c,t);
         c.drawImage(currents[i],sea.x,sea.y+Math.round(Math.sin(t*TAU/4)*1.15));
@@ -53,9 +55,11 @@ async function main() {
       atlas('hands',20,84,2,2,(c,i)=>{c.translate(10-CX,66-CY);clockHand(c,0,i===1);});
       atlas('pivot',16,16,1,1,c=>{shellAt(0,0,12,0);c.drawImage(secondary,CX-8,CY-8,16,16,0,0,16,16);});
       return files;
-    });
-    for(const [name,body] of Object.entries(files))
-      await fs.writeFile(path.join(out,name+'.png'),Buffer.from(body,'base64'));
+    },process.argv.slice(2));
+    for(const [name,body] of Object.entries(files)){
+      const file=name==='item_ea'?path.resolve(out,'../../item/ea.png'):path.join(out,name+'.png');
+      await fs.writeFile(file,Buffer.from(body,'base64'));
+    }
     console.log('Exported '+Object.keys(files).length+' transparent Minecraft GUI layers');
   } finally { await browser.close(); }
 }

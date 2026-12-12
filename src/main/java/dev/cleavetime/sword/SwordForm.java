@@ -27,7 +27,11 @@ public enum SwordForm {
     public int fullChargeTicks() { return chargeTicks + OVERCHARGE_TICKS; }
 
     public double power(double held) {
-        return Math.clamp(1 + (held - chargeTicks) * POWER_PER_SECOND / 20, 1, MAX_POWER);
+        return powerAfterReady(held - chargeTicks);
+    }
+
+    public static double powerAfterReady(double extraTicks) {
+        return Math.clamp(1 + extraTicks * POWER_PER_SECOND / 20, 1, MAX_POWER);
     }
 
     public static final double CHARGE_WAVE_LIFE = 15.8;
@@ -42,7 +46,10 @@ public enum SwordForm {
     }
     public double pulseStrength(int n) { return n==0?.48:n==1?.70:n==2?.88:1; }
     public double overdrive(double held) {
-        return (Math.sqrt(power(held))-1)/(Math.sqrt(MAX_POWER)-1);
+        return overdriveAtPower(power(held));
+    }
+    public static double overdriveAtPower(double power) {
+        return (Math.sqrt(Math.clamp(power,1,MAX_POWER))-1)/(Math.sqrt(MAX_POWER)-1);
     }
     public double pulseRadius(double phase,int wave) {
         return .78+(this==MORGAN?24:21)*(1+.32*overdrive(pulseBirth(wave)))*(1-Math.pow(1-phase,1.48));
