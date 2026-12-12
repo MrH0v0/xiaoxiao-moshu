@@ -60,7 +60,7 @@ public final class FoldControls {
                 key = target == null ? "fold_search" : "fold_ready";
             }
         }
-        var status = Component.translatable("hud.cleavetime."+key);
+        var status = Component.translatable("hud.cleavetime."+key,FoldField.DURATION_SECONDS);
         if (!SWITCH.isUnbound()) {
             status.append("  ").append(Component.translatable(auto ? "hud.cleavetime.fold_to_single"
                     : "hud.cleavetime.fold_to_auto",SWITCH.getTranslatedKeyMessage()));
@@ -73,10 +73,10 @@ public final class FoldControls {
         int tenths = (ticks+1)/2;
         int color = ticks <= 20 ? GOLD : CYAN;
         int x = gui.guiWidth()/2, y = gui.guiHeight()/2+15;
-        for (int i=0;i<5;i++) {
-            int left = x-22+i*9;
-            int fill = Math.clamp(((ticks-20*i)*8+19)/20,0,8);
-            gui.fill(left,y,left+8,y+3,0xb0192233);
+        for (int i=0;i<FoldField.DURATION_SECONDS;i++) {
+            int left = x-FoldField.DURATION_SECONDS*3+i*6;
+            int fill = Math.clamp(Math.ceilDiv(ticks-20*i,4),0,5);
+            gui.fill(left,y,left+5,y+3,0xb0192233);
             if (fill>0) gui.fill(left,y+1,left+fill,y+2,color);
         }
         String seconds = tenths/10+"."+tenths%10;

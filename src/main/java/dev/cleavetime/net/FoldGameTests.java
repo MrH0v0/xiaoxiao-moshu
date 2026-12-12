@@ -141,7 +141,7 @@ public final class FoldGameTests {
         }
     }
 
-    @GameTest(template="arena",batch="cleavetime_fold",timeoutTicks=130)
+    @GameTest(template="arena",batch="cleavetime_fold",timeoutTicks=230)
     public static void liveFoldSwitchKeepsAnchorAndDeadline(GameTestHelper test) {
         var mine=new Mine(test,274,true);
         var front=mine.mob(EntityType.ZOMBIE,6,0,0);
@@ -149,11 +149,13 @@ public final class FoldGameTests {
         mine.act(Action.SELECT_FOLD); mine.act(Action.FOLD_PRESS); mine.act(Action.FOLD_RELEASE);
         var first=mine.field();
         long start=first.opened();
-        test.assertTrue(first.remainingTicks(start)==100 && first.remainingTicks(start+80)==20
-                && first.remainingTicks(start+99)==1 && first.remainingTicks(start+100)==0
+        test.assertTrue(first.remainingTicks(start)==200 && first.remainingTicks(start+100)==100
+                && first.remainingTicks(start+180)==20 && first.remainingTicks(start+199)==1
+                && first.remainingTicks(start+200)==0
                 && first.closing(false).remainingTicks(start)==0 && first.closing(true).remainingTicks(start)==0,
                 "Visible countdown disagrees with the field deadline");
-        test.runAfterDelay(30, () -> {
+        test.runAfterDelay(130, () -> {
+            test.assertTrue(FoldField.active(mine.player)!=null,"Single fold expired before the late mode switch");
             mine.player.setPos(mine.feet.add(0,0,1));
             mine.act(Action.SELECT_FOLD_AUTO);
             var multiple=mine.field();
@@ -174,9 +176,11 @@ public final class FoldGameTests {
                     && single.targets().containsKey(side.getId()) && !single.targets().containsKey(front.getId()),
                     "A live single switch failed to narrow the existing field");
         });
-        test.runAfterDelay(102, () -> {
+        test.runAfterDelay(199, () -> test.assertTrue(FoldField.active(mine.player)!=null,
+                "Switching modes shortened the ten-second field"));
+        test.runAfterDelay(202, () -> {
             try {
-                test.assertTrue(mine.field()==null && FoldField.active(mine.player)==null,"Quick switching extended the original five seconds");
+                test.assertTrue(mine.field()==null && FoldField.active(mine.player)==null,"Quick switching extended the original ten seconds");
                 mine.act(Action.FOLD_PRESS); mine.act(Action.FOLD_RELEASE);
                 test.assertTrue(mine.field()!=null,"Expired field swallowed the next cast");
                 test.succeed();
@@ -604,9 +608,9 @@ public final class FoldGameTests {
         }
     }
 
-    @GameTest(template="arena",batch="cleavetime_fold",timeoutTicks=145)
+    @GameTest(template="arena",batch="cleavetime_fold",timeoutTicks=230)
     public static void automaticFoldTracksRearAndHighTargetsAndExpires(GameTestHelper test) {
-        var mine=new Mine(test,104);
+        var mine=new Mine(test,104,true);
         var far = mine.mob(EntityType.ZOMBIE,7,0,0);
         var near = mine.mob(EntityType.ZOMBIE,3,0,0);
         var high = mine.mob(EntityType.SKELETON,-5,2,0);
@@ -618,10 +622,19 @@ public final class FoldGameTests {
         test.assertTrue(first.targets().keySet().containsAll(List.of(far.getId(),near.getId(),high.getId()))
                 && !first.targets().containsKey(passive.getId()), "Sharing one lane must bind both chosen walkers but spare passive mobs");
         mine.mob(EntityType.SPIDER,0,0,5);
+        var shot=EntityType.SNOWBALL.create(test.getLevel());
+        shot.setPos(first.origin().add(0,0,-5));
+        shot.setNoGravity(true);
+        shot.setDeltaMovement(0,0,2.4);
+        test.getLevel().addFreshEntity(shot);
+        mine.entities.add(shot);
         test.runAfterDelay(8, () -> test.assertTrue(mine.field()!=null && mine.field().ends().size()==3,"New direction did not open automatically"));
-        test.runAfterDelay(104, () -> {
+        test.runAfterDelay(199, () -> test.assertTrue(FoldField.active(mine.player)!=null && shot.isAlive()
+                && Math.abs(shot.getZ()-first.origin().z+3)<.005,"Omni fold released an incoming shot before ten seconds"));
+        test.runAfterDelay(204, () -> {
             try {
-                test.assertTrue(mine.field()==null, "Field outlived five seconds");
+                test.assertTrue(mine.field()==null, "Field outlived ten seconds");
+                test.assertTrue(shot.isRemoved() || shot.getZ()>first.origin().z-2,"Shot stayed suspended past expiry");
                 test.succeed();
             } finally { mine.close(); }
         });

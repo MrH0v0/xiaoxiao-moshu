@@ -24,7 +24,8 @@ import net.neoforged.neoforge.common.NeoForge;
 /** The same finite lengths drive movement, arrows and the world-space refraction. */
 public record FoldField(ResourceLocation dimension, UUID owner, long opened, Vec3 origin, boolean automatic,
                         List<Vec3> ends, Vec3 retreat, Map<Integer, Integer> targets) implements CustomPacketPayload {
-    public static final int DURATION = 100;
+    public static final int DURATION_SECONDS = 10;
+    public static final int DURATION = DURATION_SECONDS * 20;
     public static final int RANGE = 16;
     public static final double RADIUS = 1.55;
     public static final double SCALE = 5;
