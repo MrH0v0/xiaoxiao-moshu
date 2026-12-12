@@ -48,18 +48,25 @@ public record VaultSignal(int actor, long opened, long stamp, Stage stage, List<
     }
 
     /** Anchors stay in world space. The target id supplies the moving end between updates. */
-    public record Tether(int owner, int target, long start, long end, Vec3 center, List<Vec3> anchors)
+    public record Tether(int owner, int target, long start, long end, Vec3 center, int mask, List<Vec3> anchors)
             implements CustomPacketPayload {
+        // Keep the original two leading and four surrounding gate identities even
+        // when a wall removes a gate from the transmitted anchor list.
+        public Tether {
+            if ((mask & ~63)!=0 || anchors.size()<2 || Integer.bitCount(mask)!=anchors.size())
+                throw new IllegalArgumentException("chain anchor mask");
+        }
         private static final Type<Tether> TYPE = new Type<>(CleaveTime.id("vault_chain"));
         @Override public Type<Tether> type() { return TYPE; }
         public void broadcast(ServerLevel level) { send(level, center, this); }
-        public Tether until(long tick) { return new Tether(owner,target,start,tick,center,anchors); }
+        public Tether until(long tick) { return new Tether(owner,target,start,tick,center,mask,anchors); }
         public static final StreamCodec<FriendlyByteBuf,Tether> CODEC=StreamCodec.of((buf,v)->{
             buf.writeVarInt(v.owner).writeVarInt(v.target).writeVarLong(v.start).writeVarLong(v.end);
             buf.writeVec3(v.center);
+            buf.writeByte(v.mask);
             buf.writeCollection(v.anchors,(b,p)->b.writeVec3(p));
         },b->new Tether(b.readVarInt(),b.readVarInt(),b.readVarLong(),b.readVarLong(),
-                b.readVec3(),List.copyOf(b.readList(buf->buf.readVec3()))));
+                b.readVec3(),b.readUnsignedByte(),List.copyOf(b.readList(buf->buf.readVec3()))));
     }
 
     private static final Type<VaultSignal> TYPE = new Type<>(CleaveTime.id("vault"));

@@ -55,9 +55,13 @@ public final class HeavenChain {
         if (center.distanceToSqr(f.eye())>REACH*REACH || !clear(p,f.eye(),center)
                 || RhoAias.interceptProjection(level,f.eye(),center,8)!=null) return previous;
         var gates=new ArrayList<Vec3>();
+        int mask=0;
         for (int i=0;i<2;i++) {
             var gate=portal(p,f,center,i);
-            if (gate!=null && clear(p,gate,center)) gates.add(gate);
+            if (gate!=null && clear(p,gate,center)) {
+                gates.add(gate);
+                mask|=1<<i;
+            }
         }
         double radius=Math.max(2.6,victim.getBbWidth()*.85+1.7);
         var right=VaultPattern.tangent(f.forward());
@@ -66,12 +70,15 @@ public final class HeavenChain {
             double rise=switch(i) {case 0->-.22; case 1->.42; case 2->1.12; default->1.48;};
             Vec3 gate=center.add(right.scale(side*radius)).add(f.forward().scale(radius*(.27+.26*i)))
                     .add(0,radius*rise,0);
-            if (clear(p,center,gate)) gates.add(gate);
+            if (clear(p,center,gate)) {
+                gates.add(gate);
+                mask|=1<<(i+2);
+            }
         }
         if (gates.size()<2) return previous;
         if (previous!=null) previous.end();
         long now=level.getGameTime();
-        var signal=new Tether(p.getId(),victim.getId(),now,now+TRAVEL+HOLD,center,List.copyOf(gates));
+        var signal=new Tether(p.getId(),victim.getId(),now,now+TRAVEL+HOLD,center,mask,List.copyOf(gates));
         signal.broadcast(level);
         VaultCast.sound(level,p.position(),CleaveTime.VAULT_CHAIN.get(),.88f,1);
         return new HeavenChain(level,victim,signal);

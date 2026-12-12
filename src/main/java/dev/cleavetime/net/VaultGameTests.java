@@ -253,9 +253,10 @@ public final class VaultGameTests {
                     f.eye(),f.up(),VaultSignal.Surface.SHIELD)));
             VaultSignal.HIT_CODEC.encode(buf,h);
             t.assertTrue(h.equals(VaultSignal.HIT_CODEC.decode(buf)),"high-index contact wrapped");
-            var q=new VaultSignal.Tether(8,2,73,160,f.eye(),List.of(f.gate(0),f.gate(1)));
+            var q=new VaultSignal.Tether(8,2,73,160,f.eye(),0b100010,List.of(f.gate(1),f.gate(5)));
             VaultSignal.Tether.CODEC.encode(buf,q);
-            t.assertTrue(q.equals(VaultSignal.Tether.CODEC.decode(buf)) && !buf.isReadable(),"chain wire format");
+            t.assertTrue(q.equals(VaultSignal.Tether.CODEC.decode(buf)) && !buf.isReadable()
+                    && q.until(130).mask()==0b100010,"missing gate shifted chain positions");
             t.succeed();
         } finally { buf.release();finish(p); }
     }

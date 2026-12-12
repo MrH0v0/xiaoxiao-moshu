@@ -137,7 +137,20 @@ vec4 pool(vec2 p) {
     float line=bell(broken/(.082+5.*px))*smoothstep(.06,.94,sin(5.*a-t+17.*u));
     c+=vec3(1.,.84,.45)*line*wet*.41;
     float glint=bell((u-.052-.72*born)/(.023+px))*(1.-born);
-    c+=ivory*(1.33*bell(u*18.)+.72*glint+.29*(1.-fine)*disc);
+    c+=ivory*(1.33*bell(u*18.)+.72*glint+.15*(1.-fine)*disc);
+    // As the projected ridges approach a pixel, merge the fine rings into
+    // split arcs with a diffuse copper edge. Keep the dark gap between crests.
+    float distant=smoothstep(.012,.042,px);
+    float glow=bell(u*2.37);
+    float lip=sin(u*10.5-t+.11*drift);
+    float band=bell(lip/(.30+min(.23,px*3.)));
+    float crescent=band*smoothstep(.018,.18,u)*(1.-smoothstep(.46,.81,u));
+    float gleam=smoothstep(-.44,.91,cos(2.*a-.47+.69*sin(t-u*8.)));
+    vec3 amber=vec3(1.12,.377,.037)*halo+vec3(.32,.35,.055)*glow;
+    amber+=vec3(.55,.85,.21)*bell(u*4.9)+ivory*bell(u*12.);
+    amber+=crescent*gleam*vec3(.84,.79,.6)*(1.-smoothstep(.06,.16,px));
+    amber*=1.-.18*band*(1.-gleam);
+    c=mix(c,amber,distant);
     c+=flash*(sun*.61*halo+ivory*.49*disc+ivory*.52*bell((u-.38)/.073));
     c*=1.+.054*drift*window;
     // Compress the shoulder per channel, leaving detail in the luminous heart.

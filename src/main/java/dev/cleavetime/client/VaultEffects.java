@@ -21,6 +21,8 @@ import java.util.Comparator;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -192,15 +194,24 @@ public final class VaultEffects {
         }
         if (!visible(center,5) && binding.anchors().stream().noneMatch(p->visible(p,4))
                 && !visible(center.lerp(binding.anchors().getFirst(),.5),23)) return;
-        double radius=width*.453+.047;
+        // A humanoid's arms extend outside its collision box. Fit the belt to
+        // the turning shoulders and the shallower chest in local body space.
+        boolean broad=victim instanceof IronGolem;
+        boolean upright=height>2.35*width;
+        double radius=width*(broad?.627:upright?.80:.53)+.055;
+        double depth=width*(broad?.295:upright?.38:.53)+.055;
+        float yaw=victim instanceof LivingEntity body
+                ? net.minecraft.util.Mth.rotLerp(partial,body.yBodyRotO,body.yBodyRot) : 0;
+        Vec3 front=Vec3.directionFromRotation(0,yaw), shoulder=new Vec3(front.z,0,-front.x);
         center=center.subtract(eye);
         double catchTime=HeavenChain.TRAVEL;
         double snap=Math.exp(-Math.abs(age-catchTime-.19)*.94);
         double ring=Math.max(0,age-catchTime);
-        for (int i=0;i<binding.anchors().size();i++) {
+        for (int i=0,index=0;i<6;i++) {
+            if ((binding.mask() & (1<<i))==0) continue;
             boolean lead=i<2;
             int side=(i%2==0?1:-1);
-            Vec3 gate=binding.anchors().get(i).subtract(eye);
+            Vec3 gate=binding.anchors().get(index++).subtract(eye);
             Vec3 axis=center.subtract(gate).normalize();
             Vec3 lateral=tangent(axis);
             double distance=gate.distanceTo(center);
@@ -212,10 +223,14 @@ public final class VaultEffects {
             double slack=1-ease((age-4.1)/3.2);
             double wrap=ease((age-4.43-.21*(i%3))/3.78)*(1-ease(release/2.7));
             double tension=Math.sin(3.14*ring)*Math.exp(-ring*.34);
-            double r=radius*(1+.32*(1-wrap)+.029*(i%3)-.065*tension);
-            double angle=Math.atan2(-axis.z,-axis.x)+side*Math.acos(Math.min(.86,r/Math.max(.01,axis.horizontalDistance()*distance)));
+            double stretch=1+.32*(1-wrap)+.024*(i%3)-.038*tension;
+            double r=radius*stretch;
+            Vec3 along=shoulder.scale(r), deep=front.scale(depth*stretch);
+            // Solve the tangent on a unit circle, then stretch it back to the body.
+            double gx=-axis.dot(shoulder)*distance/r, gz=-axis.dot(front)*distance/(depth*stretch);
+            double angle=Math.atan2(gz,gx)+side*Math.acos(1/Math.max(1,Math.hypot(gx,gz)));
             double belt=height*(lead ? (side>0?.18:-.16) : i<4?-.19+.106*(i-2):.18-.105*(i-4));
-            Vec3 catchAt=center.add(r*Math.cos(angle),belt,r*Math.sin(angle));
+            Vec3 catchAt=center.add(along.scale(Math.cos(angle))).add(deep.scale(Math.sin(angle))).add(0,belt,0);
             Vec3 initial=gate.add(axis.scale(lead?Math.min(distance*.62,1.48):0));
             Vec3 tip=gate.lerp(initial.lerp(catchAt,u),1-depart);
             double swing=Math.sin(u*Math.PI);
@@ -246,7 +261,7 @@ public final class VaultEffects {
                 double v=wrap*j/steps;
                 double a=angle+turn*side*v;
                 double y=belt*(1-(lead?1.32:.63)*v)+.025*height*Math.sin(v*5.5)*side;
-                Vec3 arc=center.add(r*Math.cos(a),y,r*Math.sin(a));
+                Vec3 arc=center.add(along.scale(Math.cos(a))).add(deep.scale(Math.sin(a))).add(0,y,0);
                 links.add(tip.add(arc.subtract(catchAt).scale(1-depart)));
             }
             chains.add(new Strand(gate,axis,links,i,age,alive,snap,lead?1.04:1.13+.34*noise(i+17),u));
@@ -492,6 +507,10 @@ public final class VaultEffects {
             double far=ease((item.gate.length()-9)/22);
             size*=1-.12*far;
             alpha*=1-.12*far;
+        } else if (!s.sky() && !s.flank() && i>=6) {
+            double far=ease((item.gate.length()-6)/19);
+            size*=1-.105*far;
+            alpha*=1-far*(.27+.16*noise(i+312))*(1-.65*flash);
         }
         double wash=alpha*(.5+.19*Math.sin(phase(item)*Math.PI*2)+.25*flash);
         quad(item.gate,across.scale(size*1.52),up.scale(size*1.35),24,phase(item),flash,noise(i),wash*.44);
