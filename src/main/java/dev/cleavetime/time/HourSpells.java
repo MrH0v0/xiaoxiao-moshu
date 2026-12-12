@@ -1,6 +1,5 @@
 package dev.cleavetime.time;
 
-import dev.cleavetime.world.TerrainDestruction;
 import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -33,6 +32,7 @@ public final class HourSpells {
         final Map<UUID,Court> courts=new HashMap<>();
         final Map<UUID,ReturnFlight> arrows=new HashMap<>();
         final Map<UUID,HarvestHour> harvests=new HashMap<>();
+        final Map<UUID,ReturnHour> doors=new HashMap<>();
         final List<Echo> echoes=new ArrayList<>();
     }
     private static final Map<ServerLevel,Effects> LEVELS=new WeakHashMap<>();
@@ -57,10 +57,6 @@ public final class HourSpells {
     }
     public static void press(ServerPlayer p,int hour) {
         var l=p.serverLevel(); var hit=sight(p);
-        if(hour==6 && hit.getType()!=HitResult.Type.MISS && !TerrainDestruction.allowed(l)) {
-            p.displayClientMessage(Component.translatable("message.cleavetime.terrain_protected"),true);
-            return;
-        }
         Vec3 end=hit.getLocation();
         if (hour==4 && effects(l).harvests.containsKey(p.getUUID())) return;
         Entity body=target(p,end);
@@ -85,7 +81,7 @@ public final class HourSpells {
             }
             case 5 -> returnVolley(p,body==null && hit.getType()==HitResult.Type.MISS?
                     p.getEyePosition().add(p.getLookAngle().scale(6)):aim);
-            case 6 -> hit.getType()!=HitResult.Type.MISS && HourStructures.lift(p,hit.getBlockPos());
+            case 6 -> ReturnHour.press(p, effects(l).doors);
             case 7 -> {
                 if(!(body instanceof LivingEntity living)) yield false;
                 var path=LocalTime.pastPath(l,body,60);
@@ -110,8 +106,8 @@ public final class HourSpells {
     }
     public static void release(ServerPlayer p,int hour) {
         if(hour==6) {
-            var hit=sight(p);
-            HourStructures.release(p,hit.getType()==HitResult.Type.MISS?null:hit.getBlockPos().relative(hit.getDirection()));
+            var door=effects(p.serverLevel()).doors.get(p.getUUID());
+            if (door!=null) door.release();
         }
     }
     static List<Vec3> predict(Entity e) {
@@ -257,15 +253,18 @@ public final class HourSpells {
         var fx=LEVELS.get(l);
         if(fx!=null) {
             fx.harvests.values().removeIf(harvest -> harvest.finished(l));
+            fx.doors.values().removeIf(door -> door.finished(l));
             fx.courts.values().removeIf(c->c.field.end()<=l.getGameTime());
             fx.swings.values().removeIf(s->l.getGameTime()-s.time>160);
         }
         HourStructures.tick(l); RecallBell.tick(l);
     }
     public static void cancel(ServerPlayer p) {
-        HourStructures.cancel(p);
         Effects fx=LEVELS.get(p.serverLevel());
-        if(fx!=null && fx.courts.remove(p.getUUID())!=null) {
+        if (fx==null) return;
+        var door=fx.doors.remove(p.getUUID());
+        if (door!=null) door.close(p.serverLevel());
+        if(fx.courts.remove(p.getUUID())!=null) {
             HourField.endCourt(p);
             HourTrace.show(p.serverLevel(),10,p.getId(),0,List.of(p.position()));
         }

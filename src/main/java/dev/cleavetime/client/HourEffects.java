@@ -2,7 +2,6 @@ package dev.cleavetime.client;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.cleavetime.CleaveTime;
-import dev.cleavetime.cleave.FlyingStructure;
 import dev.cleavetime.time.HourField;
 import dev.cleavetime.time.HourTrace;
 import net.minecraft.client.Minecraft;
@@ -11,8 +10,6 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -72,6 +69,8 @@ public final class HourEffects {
             if (age<0 || age>=trace.duration()) continue;
             if (trace.hour()==4 && trace.path().size()==3)
                 HarvestEffect.render(event, trace.path(), age);
+            if (trace.hour()==6 && mc.player!=null)
+                HomecomingEffect.render(event, trace, age);
         }
         var ink=new Ink(batch.getBuffer(type),event.getPoseStack().last().pose(),event.getCamera().getPosition());
         for(var f:fields) {
@@ -90,8 +89,7 @@ public final class HourEffects {
             int alpha=(int)(220*Mth.clamp((trace.duration()-age)/6,0,1));
             int h=trace.hour(),color=switch(h) { case 1,9,11->0xffdb92; case 5,7->0x8ae2ff; case 10->0xfff4ed; default->0xc4a9ff; };
             var pts=trace.path();
-            if(h==4) continue;
-            if(h==6 && age>40 && (l.getEntity(trace.subject())==null || !StaffControls.holdingHour(6))) continue;
+            if(h==4 || h==6) continue;
             if(h==8 && pts.size()>1) ink.pastSelf(pts.getFirst(),pts.get(1).subtract(pts.getFirst()),age,alpha);
             double width=h==10?(trace.duration()<=12?.06+.23*Math.sin(Math.PI*age/trace.duration()):.023):.045;
             for(int i=1;i<pts.size() && (h!=8 || age>=6);i++) {
@@ -116,17 +114,6 @@ public final class HourEffects {
                         ink.line(hub.add(-.10,0,0),hub.add(.10,0,0),.16,0xffe9bd,alpha);
                     }
                 }
-            } else if(h==6 && StaffControls.holdingHour(6) && l.getEntity(trace.subject()) instanceof FlyingStructure flight) {
-                var hit=mc.player.pick(48,0,false);
-                if(hit instanceof BlockHitResult block && hit.getType()==HitResult.Type.BLOCK) {
-                    var dest=Vec3.atLowerCornerOf(block.getBlockPos().relative(block.getDirection()));
-                    var box=flight.getBoundingBox().move(flight.position().scale(-1)).move(dest);
-                    for(int i:new int[]{-1,1}) for(int j:new int[]{-1,1}) {
-                        Vec3 corner=new Vec3(i<0?box.minX:box.maxX,dest.y+.07,j<0?box.minZ:box.maxZ);
-                        ink.line(corner,corner.add(-i*.48,0,0),.065,0xfdd879,alpha);
-                        ink.line(corner,corner.add(0,0,-j*.48),.065,0xfdd879,alpha);
-                    }
-                }
             } else if(h!=10) ink.dial(end,.55,age*.09,color,alpha);
         }
         batch.endBatch(type);
@@ -141,8 +128,8 @@ public final class HourEffects {
             double age=now-trace.start();
             if(age<0 || age>=Math.min(28,trace.duration())) continue;
             var pts=trace.path(); int h=trace.hour();
-            if(h==4) continue;
-            int slot=switch(h) { case 1,8,9->2; case 5,7,11->5; case 6->0; case 10->6; default->3; };
+            if(h==4 || h==6) continue;
+            int slot=switch(h) { case 1,8,9->2; case 5,7,11->5; case 10->6; default->3; };
             glyph(event,marks,pts.getLast().add(0,.42,0),slot,.52);
         }
         batch.endBatch(RUNES);

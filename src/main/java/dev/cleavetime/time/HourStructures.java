@@ -57,7 +57,6 @@ public final class HourStructures {
             if(f==null) return false;
             iter.remove();
             book.guided.put(f.getUUID(),new Guided(f,old,p));
-            HourTrace.show(l,6,f.getId(),200,old.ascent);
             return true;
         }
         return false;
@@ -77,7 +76,6 @@ public final class HourStructures {
             return;
         }
         g.target=anchor;
-        HourTrace.show(p.serverLevel(),6,g.flight.getId(),22,List.of(Vec3.atCenterOf(site)));
     }
     static void cancel(ServerPlayer p) {
         var book=LEVELS.get(p.serverLevel());
