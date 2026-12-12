@@ -290,6 +290,22 @@ public final class FoldGameTests {
     }
 
     @GameTest(template="arena",batch="cleavetime_fold")
+    public static void singleFoldKeepsItsSightOverLowCover(GameTestHelper test) {
+        var mine=new Mine(test,95,true);
+        var target=mine.mob(EntityType.ZOMBIE,6,0,0);
+        mine.block(2,0,0);
+        mine.act(Action.SELECT_FOLD); mine.act(Action.FOLD_PRESS); mine.act(Action.FOLD_RELEASE);
+        test.assertTrue(mine.field()!=null,"Low cover blocked a visible cast");
+        test.runAfterDelay(9, () -> {
+            try {
+                test.assertTrue(mine.field()!=null && mine.field().targets().containsKey(target.getId()),
+                        "An unchanged sight line over low cover lost the target during refresh");
+                test.succeed();
+            } finally { mine.close(); }
+        });
+    }
+
+    @GameTest(template="arena",batch="cleavetime_fold")
     public static void losingSingleTargetFreesTheSuspendedShot(GameTestHelper test) {
         var mine=new Mine(test,174,true);
         mine.mob(EntityType.ZOMBIE,7,0,0);

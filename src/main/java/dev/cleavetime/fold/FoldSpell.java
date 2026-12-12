@@ -27,7 +27,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 @EventBusSubscriber(modid="cleavetime")
 public final class FoldSpell {
     public record Aim(UUID target) {} // A null target is the automatic form.
-    private record Cast(ServerPlayer caster, Vec3 preferredExit, Aim aim, FoldField field) {}
+    private record Cast(ServerPlayer caster, Vec3 sight, Vec3 preferredExit, Aim aim, FoldField field) {}
     private static final Map<ServerLevel, Map<UUID, Cast>> CASTS = new HashMap<>();
 
     private FoldSpell() {}
@@ -55,6 +55,7 @@ public final class FoldSpell {
     public static boolean open(ServerPlayer player, Aim aim) {
         ServerLevel level = player.serverLevel();
         Vec3 origin = player.getBoundingBox().getCenter();
+        Vec3 sight = player.getEyePosition();
         boolean automatic = aim.target == null;
         Vec3 preferred;
         List<Vec3> ends;
@@ -65,7 +66,7 @@ public final class FoldSpell {
             Vec3 motion = player.getKnownMovement().multiply(1,0,1);
             preferred = motion.horizontalDistanceSqr() > .0025 ? motion : player.getLookAngle().reverse();
         } else {
-            LivingEntity target = selectedTarget(player, aim.target, origin, player.getEyePosition());
+            LivingEntity target = selectedTarget(player, aim.target, origin, sight);
             if (target == null) return false;
             Vec3 end = endpoint(origin, target);
             subjects = List.of(target);
@@ -76,7 +77,7 @@ public final class FoldSpell {
         if (preferred.lengthSqr() < .5) preferred = Vec3.directionFromRotation(0, player.getYRot()).reverse();
         Vec3 exit = retreat(player, origin, preferred, ends, automatic);
         var field = new FoldField(level.dimension().location(), player.getUUID(), level.getGameTime(), origin, automatic, ends, exit, FoldGait.snapshot(subjects));
-        CASTS.computeIfAbsent(level, l -> new HashMap<>()).put(player.getUUID(), new Cast(player, preferred, aim, field));
+        CASTS.computeIfAbsent(level, l -> new HashMap<>()).put(player.getUUID(), new Cast(player, sight, preferred, aim, field));
         publish(level, field);
         level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.1f, .68f);
         return true;
@@ -195,7 +196,8 @@ public final class FoldSpell {
                 if (automatic) {
                     subjects = nearbyTargets(cast.caster, old.origin());
                 } else {
-                    LivingEntity target = selectedTarget(cast.caster, cast.aim.target, old.origin(), old.origin());
+                    // Use the same eye ray as the cast, even after the caster takes the short exit.
+                    LivingEntity target = selectedTarget(cast.caster, cast.aim.target, old.origin(), cast.sight);
                     if (target == null) {
                         close(level, old);
                         it.remove();
@@ -209,7 +211,7 @@ public final class FoldSpell {
                 Vec3 exit = retreat(cast.caster, old.origin(), preferred, ends, automatic);
                 var next = new FoldField(old.dimension(), old.owner(), old.opened(), old.origin(), automatic, ends, exit, FoldGait.snapshot(subjects));
                 if (!next.equals(old) || (now-old.opened()) % 16 == 0) {
-                    entry.setValue(new Cast(cast.caster, cast.preferredExit, cast.aim, next));
+                    entry.setValue(new Cast(cast.caster, cast.sight, cast.preferredExit, cast.aim, next));
                     publish(level, next);
                 }
             }
