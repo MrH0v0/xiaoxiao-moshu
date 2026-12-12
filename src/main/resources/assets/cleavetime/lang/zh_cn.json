@@ -135,7 +135,7 @@
   "hud.cleavetime.fold": "天渊折界 · 对准目标按住右键，松手展界",
   "hud.cleavetime.fold_auto": "天渊折界 · 全向自动 · 松开右键展界",
   "hud.cleavetime.fold_ready": "界锚已定 · 松手展界",
-  "hud.cleavetime.fold_active": "天渊折界已展开 · 轻点右键收界",
+  "hud.cleavetime.fold_active": "天渊折界 · 右键收界 · 潜行＋右键「星返」",
   "message.cleavetime.fold_target": "请对准 %s 格内未被遮挡的生物",
   "wheel.cleavetime.cleave": "相位切割",
   "wheel.cleavetime.time": "刻刻帝",

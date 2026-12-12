@@ -139,7 +139,7 @@
   "hud.cleavetime.fold": "Abyssal Fold · Hold use on a target, release to unfold",
   "hud.cleavetime.fold_auto": "Abyssal Fold · Omnidirectional · Release use to unfold",
   "hud.cleavetime.fold_ready": "Anchor set · Release to unfold",
-  "hud.cleavetime.fold_active": "Abyssal Fold is open · Tap use to close",
+  "hud.cleavetime.fold_active": "Abyssal Fold · Use to close · Sneak + use for Star Return",
   "message.cleavetime.fold_target": "Aim at a visible creature within %s blocks",
   "wheel.cleavetime.cleave": "Phase Cut",
   "wheel.cleavetime.time": "Zafkiel",
