@@ -34,6 +34,13 @@ public final class CleaveTime {
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ID);
     private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, ID);
     private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, ID);
+    public static final DeferredHolder<SoundEvent, SoundEvent> VAULT_OPEN = rangedSound("vault_open", 72);
+    public static final DeferredHolder<SoundEvent, SoundEvent> VAULT_SKY = rangedSound("vault_sky", 128);
+    public static final DeferredHolder<SoundEvent, SoundEvent> VAULT_CHAIN = rangedSound("vault_chain", 72);
+    public static final DeferredHolder<SoundEvent, SoundEvent> VAULT_CLASP = rangedSound("vault_clasp", 72);
+    public static final DeferredHolder<SoundEvent, SoundEvent> VAULT_FLY = rangedSound("vault_fly", 72);
+    public static final DeferredHolder<SoundEvent, SoundEvent> VAULT_RAIN = rangedSound("vault_rain", 108);
+    public static final DeferredHolder<SoundEvent, SoundEvent> VAULT_HIT = rangedSound("vault_hit", 104);
     public static final DeferredHolder<SoundEvent, SoundEvent> EA_DRAW = rangedSound("ea_draw", 156);
     public static final DeferredHolder<SoundEvent, SoundEvent> EA_VAULT = rangedSound("ea_vault", 168);
     public static final DeferredHolder<SoundEvent, SoundEvent> EA_GRASP = sound("ea_grasp");

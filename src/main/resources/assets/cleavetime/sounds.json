@@ -1,4 +1,39 @@
 {
+  "vault_chain": {
+    "subtitle": "subtitles.cleavetime.vault_chain",
+    "sounds": [{"name": "cleavetime:vault_chain", "preload": true, "attenuation_distance": 72}]
+  },
+  "vault_clasp": {
+    "subtitle": "subtitles.cleavetime.vault_clasp",
+    "sounds": [{"name": "cleavetime:vault_clasp", "preload": true, "attenuation_distance": 72}]
+  },
+  "vault_sky": {
+    "subtitle": "subtitles.cleavetime.vault_sky",
+    "sounds": [{"name": "cleavetime:vault_sky", "preload": true, "attenuation_distance": 128}]
+  },
+  "vault_open": {
+    "subtitle": "subtitles.cleavetime.vault_open",
+    "sounds": [{"name": "cleavetime:vault_open", "preload": true, "attenuation_distance": 72}]
+  },
+  "vault_fly": {
+    "subtitle": "subtitles.cleavetime.vault_fly",
+    "sounds": [
+      {"name": "cleavetime:vault_fly", "preload": true, "attenuation_distance": 72},
+      {"name": "cleavetime:vault_fly_b", "preload": true, "attenuation_distance": 72},
+      {"name": "cleavetime:vault_fly_c", "preload": true, "attenuation_distance": 72}
+    ]
+  },
+  "vault_rain": {
+    "subtitle": "subtitles.cleavetime.vault_rain",
+    "sounds": [{"name": "cleavetime:vault_rain", "preload": true, "attenuation_distance": 108}]
+  },
+  "vault_hit": {
+    "subtitle": "subtitles.cleavetime.vault_hit",
+    "sounds": [
+      {"name": "cleavetime:vault_hit", "preload": true, "attenuation_distance": 104},
+      {"name": "cleavetime:vault_hit_b", "preload": true, "attenuation_distance": 104}
+    ]
+  },
   "ea_draw": {
     "subtitle": "subtitles.cleavetime.ea_draw",
     "sounds": [{"name": "cleavetime:ea_draw", "preload": true, "attenuation_distance": 156}]
