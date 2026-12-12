@@ -1,0 +1,506 @@
+package dev.cleavetime.net;
+
+import dev.cleavetime.net.SpellNet.Action;
+import dev.cleavetime.vault.VaultCast;
+import dev.cleavetime.vault.VaultPattern;
+import dev.cleavetime.vault.VaultSignal;
+import dev.cleavetime.ward.WardGeometry;
+import io.netty.buffer.Unpooled;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+@GameTestHolder("cleavetime")
+@PrefixGameTestTemplate(false)
+public final class VaultGameTests {
+    private static ServerPlayer choose(GameTestHelper t, int height) {
+        var p = MindMenuTests.equip(t);
+        var pos = Vec3.atBottomCenterOf(t.absolutePos(new BlockPos(3, height, 3)));
+        p.moveTo(pos.x, pos.y, pos.z, 0, 0);
+        p.setNoGravity(true);
+        var seal = MindDial.hit(222, 134);
+        t.assertTrue(seal == MindDial.Seal.VAULT && MindDial.hit(195,155) == MindDial.Seal.EA, "Adjacent seals overlap");
+        SpellNet.handle(p, seal.mode.select);
+        return p;
+    }
+
+    private static IronGolem dummy(ServerPlayer p, double x, double z) {
+        var target = EntityType.IRON_GOLEM.create(p.serverLevel());
+        target.setNoAi(true);
+        target.setNoGravity(true);
+        target.setPos(p.position().add(x, 0, z));
+        p.serverLevel().addFreshEntity(target);
+        return target;
+    }
+
+    @GameTest(template="arena",batch="cleavetime_vault")
+    public static void batchedTapsKeepBothBearings(GameTestHelper t) {
+        var p=choose(t,122);
+        var front=dummy(p,0,14);
+        var side=dummy(p,14,0);
+        SpellNet.handle(p,Action.VAULT_PRESS);
+        SpellNet.handle(p,Action.VAULT_RELEASE);
+        p.setYRot(-90);
+        SpellNet.handle(p,Action.VAULT_PRESS);
+        SpellNet.handle(p,Action.VAULT_RELEASE);
+        p.setYRot(180);
+        t.runAfterDelay(18,()->{
+            try {
+                t.assertTrue(front.getHealth()==90 && side.getHealth()==90,
+                        "two taps lost an original bearing: "+front.getHealth()+" / "+side.getHealth());
+                t.succeed();
+            } finally { finish(p,front,side); }
+        });
+    }
+
+    @GameTest(template="arena",batch="cleavetime_vault")
+    public static void hurtRetractsOnlyItsOwnBank(GameTestHelper t) {
+        var a=choose(t,200);
+        var b=choose(t,210);
+        var one=dummy(a,0,16);
+        var two=dummy(b,0,16);
+        SpellNet.handle(a,Action.VAULT_PRESS);
+        SpellNet.handle(b,Action.VAULT_PRESS);
+        t.runAfterDelay(12,()->{
+            a.hurtTime=10;
+            SpellNet.afterTick(a);
+            SpellNet.handle(a,Action.VAULT_RELEASE);
+            SpellNet.handle(b,Action.VAULT_RELEASE);
+        });
+        t.runAfterDelay(34,()->{
+            try {
+                t.assertTrue(one.getHealth()==100 && two.getHealth()<100,
+                        "cancellation crossed banks: "+one.getHealth()+" / "+two.getHealth());
+                t.succeed();
+            } finally { finish(a,one); finish(b,two); }
+        });
+    }
+
+    @GameTest(template="arena",batch="cleavetime_variants",timeoutTicks=126)
+    public static void chainRestrainsThenLetsGo(GameTestHelper t) {
+        var p=choose(t,58);
+        var victim=mobile(p,13);
+        var free=mobile(p,13);
+        free.setPos(free.position().add(4,0,0));
+        var baseline=free.position();
+        var start=victim.position();
+        SpellNet.handle(p,Action.SELECT_CHAIN);
+        SpellNet.handle(p,Action.VAULT_PRESS);
+        SpellNet.handle(p,Action.VAULT_RELEASE);
+        SpellNet.handle(p,Action.SELECT_VAULT);
+        t.runAfterDelay(11,()->{
+            victim.setDeltaMovement(.52,0,0);
+            free.setDeltaMovement(.52,0,0);
+        });
+        t.runAfterDelay(22,()->t.assertTrue(free.position().distanceTo(baseline)>1,
+                "control golem did not move under the same impulse: "+free.position().distanceTo(baseline)));
+        t.runAfterDelay(25,()->t.assertTrue(victim.position().distanceTo(start)<.12 && victim.getHealth()==100,
+                "chain did not restrain harmlessly after switching spells "+victim.position().distanceTo(start)));
+        t.runAfterDelay(91,()->victim.setDeltaMovement(.52,0,0));
+        t.runAfterDelay(102,()->{
+            try {
+                t.assertTrue(victim.position().distanceTo(start)>1,"binding outlived the chain "+victim.position().distanceTo(start));
+                t.succeed();
+            } finally { finish(p,victim,free); }
+        });
+    }
+
+    private static IronGolem mobile(ServerPlayer p,double distance) {
+        var golem=dummy(p,0,distance);
+        golem.setNoAi(false);
+        golem.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).setBaseValue(0);
+        return golem;
+    }
+
+    @GameTest(template="arena",batch="cleavetime_variants")
+    public static void chainCannotReachThroughGlass(GameTestHelper t) {
+        var p=choose(t,72);
+        var victim=mobile(p,12);
+        var start=victim.position();
+        var wall=BlockPos.containing(p.getEyePosition().add(0,0,6));
+        p.serverLevel().setBlockAndUpdate(wall,Blocks.GLASS.defaultBlockState());
+        SpellNet.handle(p,Action.SELECT_CHAIN);
+        SpellNet.handle(p,Action.VAULT_PRESS);
+        SpellNet.handle(p,Action.VAULT_RELEASE);
+        t.runAfterDelay(10,()->{
+            p.serverLevel().removeBlock(wall,false);
+            victim.setDeltaMovement(.6,0,0);
+        });
+        t.runAfterDelay(23,()->{
+            try {
+                t.assertTrue(victim.position().distanceTo(start)>1 && victim.getHealth()==100,
+                        "obstructed movement "+victim.position().distanceTo(start)+" hp="+victim.getHealth());
+                t.succeed();
+            } finally { finish(p,victim); }
+        });
+    }
+
+    @GameTest(template="arena",batch="cleavetime_variants")
+    public static void newWallBreaksActiveChain(GameTestHelper t) {
+        var p=choose(t,91);
+        var victim=mobile(p,14);
+        var start=victim.position();
+        var wall=BlockPos.containing(p.getEyePosition().add(0,0,6));
+        SpellNet.handle(p,Action.SELECT_CHAIN);
+        SpellNet.handle(p,Action.VAULT_PRESS);
+        SpellNet.handle(p,Action.VAULT_RELEASE);
+        t.runAfterDelay(12,()->victim.setDeltaMovement(.46,0,0));
+        t.runAfterDelay(22,()->{
+            t.assertTrue(victim.position().distanceTo(start)<.12,"lock missed before wall went up");
+            p.serverLevel().setBlockAndUpdate(wall,Blocks.GLASS.defaultBlockState());
+        });
+        t.runAfterDelay(26,()->victim.setDeltaMovement(.46,0,0));
+        t.runAfterDelay(37,()->{
+            try {
+                t.assertTrue(victim.position().distanceTo(start)>1,"chain persisted behind new glass");
+                t.succeed();
+            } finally {
+                p.serverLevel().removeBlock(wall,false);
+                finish(p,victim);
+            }
+        });
+    }
+
+    @GameTest(template="arena",batch="cleavetime_variants",timeoutTicks=100)
+    public static void shieldStopsChainBeforeClasp(GameTestHelper t) {
+        var p=choose(t,128);
+        var guard=MindMenuTests.equip(t);
+        var pos=p.position().add(0,0,14);
+        guard.moveTo(pos.x,pos.y,pos.z,180,0);
+        guard.setNoGravity(true);
+        SpellNet.handle(guard,Action.SELECT_RHO_AIAS);
+        SpellNet.handle(guard,Action.WARD_PRESS);
+        var victim=mobile(p,13);
+        var start=victim.position();
+        t.runAfterDelay(WardGeometry.FULLY_OPEN+1,()->{
+            t.assertTrue(SpellNet.ward(guard).struck()<0,"shield already hit before test");
+            SpellNet.handle(p,Action.SELECT_CHAIN);
+            SpellNet.handle(p,Action.VAULT_PRESS);
+            SpellNet.handle(p,Action.VAULT_RELEASE);
+            var frame=SpellNet.ward(guard);
+            t.assertTrue(frame.struck()==p.serverLevel().getGameTime() && frame.hitLayer()>=0
+                    && frame.mask()==WardGeometry.FULL,"chain must hit without breaking a fresh layer");
+        });
+        t.runAfterDelay(WardGeometry.FULLY_OPEN+12,()->victim.setDeltaMovement(.52,0,0));
+        t.runAfterDelay(WardGeometry.FULLY_OPEN+24,()->{
+            try {
+                t.assertTrue(victim.position().distanceTo(start)>1 && victim.getHealth()==100,
+                        "victim restrained despite interception "+victim.position().distanceTo(start));
+                t.succeed();
+            } finally { SpellNet.leave(guard); finish(p,guard,victim); }
+        });
+    }
+
+    @GameTest(template="arena",batch="cleavetime_variants",timeoutTicks=140)
+    public static void canopyRequiresFullChargeAndLocksBearing(GameTestHelper t) {
+        var p=choose(t,160);
+        var target=dummy(p,0,16);
+        var side=dummy(p,15,0);
+        SpellNet.handle(p,Action.SELECT_VAULT_SKY);
+        SpellNet.handle(p,Action.VAULT_PRESS);
+        t.runAfterDelay(41,()-> SpellNet.handle(p,Action.VAULT_RELEASE));
+        t.runAfterDelay(51,()->SpellNet.handle(p,Action.VAULT_PRESS));
+        t.runAfterDelay(101,()->{
+            t.assertTrue(target.getHealth()==100,"early release or a stray flank shot");
+            SpellNet.handle(p,Action.VAULT_RELEASE);
+            p.setYRot(-90);
+        });
+        t.runAfterDelay(127,()->{
+            try {
+                t.assertTrue(target.getHealth()<=56 && side.getHealth()==100,
+                        "expected multiple waves along original bearing "+target.getHealth()+" / "+side.getHealth());
+                t.succeed();
+            } finally { finish(p,target,side); }
+        });
+    }
+
+    @GameTest(template="arena",batch="cleavetime_variants")
+    public static void canopyAndChainWireRoundTrip(GameTestHelper t) {
+        var p=choose(t,110);
+        var f=VaultPattern.Frame.of(p,1);
+        var buf=new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            var shots=new java.util.ArrayList<VaultPattern.Shot>();
+            for(int n=0;n<VaultPattern.SKY_COUNT;n++) {
+                int i=n+VaultPattern.SKY_FIRST;
+                int tick=VaultPattern.opens(i);
+                t.assertTrue(VaultPattern.skyCount(tick)>n && VaultPattern.skyCount(tick-1)<=n,"gate timing "+i);
+                var origin=f.gate(i);
+                t.assertTrue(shots.stream().noneMatch(s->s.gate().distanceToSqr(origin)<.25),"overlap "+i);
+                var axis=f.destination(i,f.position(0,0,35)).subtract(origin).normalize();
+                var shot=new VaultPattern.Shot(i,origin,axis,VaultPattern.skyDelay(i));
+                t.assertTrue(!shot.flank() && shot.sky() && shot.delay()<=32,"slot collision "+i);
+                shots.add(shot);
+            }
+            var horizon=new VaultSignal.Horizon(f.eye(),f.right(),f.position(0,0,35));
+            t.assertTrue(horizon.forward().distanceToSqr(f.forward())<1.e-8,"vault points backwards");
+            var v=new VaultSignal(8,20,73,VaultSignal.Stage.RELEASE_SKY,shots,horizon);
+            VaultSignal.CODEC.encode(buf,v);
+            p.setYRot(97);
+            t.assertTrue(buf.readableBytes()<12288 && v.equals(VaultSignal.CODEC.decode(buf)) && !buf.isReadable()
+                    && horizon.forward().dot(VaultPattern.Frame.of(p,1).forward())<0,"truncated or redirected canopy");
+            var h=new VaultSignal.Contacts(8,73,103,List.of(new VaultSignal.Hit(shots.getLast().slot(),
+                    f.eye(),f.up(),VaultSignal.Surface.SHIELD)));
+            VaultSignal.HIT_CODEC.encode(buf,h);
+            t.assertTrue(h.equals(VaultSignal.HIT_CODEC.decode(buf)),"high-index contact wrapped");
+            var q=new VaultSignal.Tether(8,2,73,160,f.eye(),List.of(f.gate(0),f.gate(1)));
+            VaultSignal.Tether.CODEC.encode(buf,q);
+            t.assertTrue(q.equals(VaultSignal.Tether.CODEC.decode(buf)) && !buf.isReadable(),"chain wire format");
+            t.succeed();
+        } finally { buf.release();finish(p); }
+    }
+
+    private static void finish(ServerPlayer p, Entity... others) {
+        SpellNet.leave(p);
+        p.discard();
+        for (var e : others) e.discard();
+    }
+
+    @GameTest(template="arena",batch="cleavetime_vault")
+    public static void tapHasFlightAndKeepsReleaseBearing(GameTestHelper t) {
+        var p = choose(t, 58);
+        var target = dummy(p, 0, 16);
+        var other = dummy(p, 12, 0);
+        SpellNet.handle(p, Action.VAULT_PRESS);
+        SpellNet.handle(p, Action.VAULT_RELEASE);
+        p.setYRot(-90);
+        SpellNet.handle(p, Action.SELECT_EA);
+        t.runAfterDelay(5, () -> t.assertTrue(target.getHealth() == 100, "tap was hitscan"));
+        t.runAfterDelay(15, () -> {
+            try {
+                t.assertTrue(target.getHealth() == 90 && other.getHealth() == 100, "a tap must hit once on the original bearing: "+target.getHealth()+"/"+other.getHealth()+" target "+target.position());
+                t.assertTrue(p.getMainHandItem().isEmpty(), "treasure leaked into inventory");
+                t.succeed();
+            } finally { finish(p, target, other); }
+        });
+    }
+
+    @GameTest(template="arena",batch="cleavetime_vault")
+    public static void newlyPlacedWallAndSlotChange(GameTestHelper t) {
+        var p = choose(t, 70);
+        var target = dummy(p, 0, 17);
+        var wall = BlockPos.containing(p.getEyePosition().add(0, 0, 10));
+        SpellNet.handle(p, Action.VAULT_PRESS);
+        SpellNet.handle(p, Action.VAULT_RELEASE);
+        t.runAfterDelay(5, () -> {
+            for (int x=-2;x<=2;x++) p.serverLevel().setBlockAndUpdate(wall.offset(x,0,0), Blocks.GLASS.defaultBlockState());
+            SpellNet.handle(p, Action.VAULT_PRESS);
+            p.getInventory().selected = 1;
+            SpellNet.afterTick(p);
+            p.getInventory().selected = 0;
+        });
+        t.runAfterDelay(14, () -> {
+            t.assertTrue(p.serverLevel().getBlockState(wall).is(Blocks.GLASS) && target.getHealth()==100, "wall was pierced or broken");
+            for (int x=-2;x<=2;x++) p.serverLevel().removeBlock(wall.offset(x,0,0), false);
+            SpellNet.handle(p, Action.VAULT_RELEASE);
+        });
+        t.runAfterDelay(32, () -> {
+            try {
+                t.assertTrue(target.getHealth()==100, "slot change left the bank armed");
+                t.succeed();
+            } finally { finish(p, target); }
+        });
+    }
+
+    @GameTest(template="arena",batch="cleavetime_vault", timeoutTicks=94)
+    public static void barrageThenAimSalvoAtDifferentTarget(GameTestHelper t) {
+        var p = choose(t, 83);
+        var a = dummy(p, 0, 13);
+        var b = dummy(p, 14, 0);
+        SpellNet.handle(p, Action.VAULT_PRESS);
+        t.runAfterDelay(44, () -> {
+            t.assertTrue(a.getHealth() <= 86 && b.getHealth() == 100, "held flank shots did not fire repeatedly");
+            p.setYRot(-90);
+            SpellNet.handle(p, Action.VAULT_RELEASE);
+        });
+        t.runAfterDelay(67, () -> {
+            try {
+                t.assertTrue(b.getHealth() < 80, "charged volley failed to converge on new aim: "+b.getHealth()+" pos="+b.position());
+                t.succeed();
+            } finally { finish(p, a, b); }
+        });
+    }
+
+    @GameTest(template="arena",batch="cleavetime_vault", timeoutTicks=94)
+    public static void sevenPetalsCatchApproachingTreasures(GameTestHelper t) {
+        var p = choose(t, 103);
+        var guard = MindMenuTests.equip(t);
+        var pos = p.position().add(0,0,14);
+        guard.moveTo(pos.x,pos.y,pos.z,180,0);
+        guard.setNoGravity(true);
+        SpellNet.handle(guard, Action.SELECT_RHO_AIAS);
+        SpellNet.handle(guard, Action.WARD_PRESS);
+        var a = dummy(p, 0, 13);
+        t.runAfterDelay(WardGeometry.FULLY_OPEN + 1, () -> SpellNet.handle(p,Action.VAULT_PRESS));
+        t.runAfterDelay(WardGeometry.FULLY_OPEN + 32, () -> {
+            try {
+                t.assertTrue(SpellNet.ward(guard).mask() < 127 && a.getHealth() == 100, "projectiles bypassed shield layers");
+                t.succeed();
+            } finally { SpellNet.leave(guard); finish(p, guard, a); }
+        });
+    }
+
+    @GameTest(template="arena",batch="cleavetime_vault")
+    public static void tapDoesNotSwallowNextHold(GameTestHelper t) {
+        var p = choose(t, 131);
+        var b = dummy(p, 15, 0);
+        SpellNet.handle(p, Action.VAULT_PRESS);
+        SpellNet.handle(p, Action.VAULT_RELEASE);
+        t.runAfterDelay(1, () -> {
+            p.setYRot(-90);
+            SpellNet.handle(p, Action.VAULT_PRESS);
+        });
+        t.runAfterDelay(29, () -> {
+            try {
+                t.assertTrue(b.getHealth()<100, "the next hold was ignored");
+                t.succeed();
+            } finally { finish(p, b); }
+        });
+    }
+
+    @GameTest(template="arena",batch="cleavetime_vault")
+    public static void cancelRetractsPrimedFlank(GameTestHelper t) {
+        var p = choose(t, 142);
+        var target = dummy(p, 0, 14);
+        SpellNet.handle(p, Action.VAULT_PRESS);
+        t.runAfterDelay(12, () -> SpellNet.handle(p, Action.CANCEL));
+        t.runAfterDelay(28, () -> {
+            try {
+                t.assertTrue(target.getHealth()==100, "a primed gate fired after cancellation: "+target.getHealth());
+                t.succeed();
+            } finally { finish(p, target); }
+        });
+    }
+
+    @GameTest(template="arena",batch="cleavetime_vault")
+    public static void interruptedFlightKeepsOnlyLaunchedShot(GameTestHelper t) {
+        var p = choose(t, 153);
+        var target = dummy(p, 0, 24);
+        SpellNet.handle(p, Action.VAULT_PRESS);
+        t.runAfterDelay(16, () -> {
+            t.assertTrue(target.getHealth()==100, "test target was too close");
+            p.getInventory().selected = 1;
+            SpellNet.afterTick(p);
+        });
+        t.runAfterDelay(31, () -> {
+            try {
+                t.assertTrue(target.getHealth()==93, "the launched flight must survive a slot change");
+                t.succeed();
+            } finally { finish(p, target); }
+        });
+    }
+
+    @GameTest(template="arena",batch="cleavetime_vault")
+    public static void batchedTapThenHold(GameTestHelper t) {
+        var p = choose(t, 167);
+        var a = dummy(p, 0, 15);
+        var b = dummy(p, 16, 0);
+        SpellNet.handle(p, Action.VAULT_PRESS);
+        SpellNet.handle(p, Action.VAULT_RELEASE);
+        p.setYRot(-90);
+        SpellNet.handle(p, Action.VAULT_PRESS);
+        t.runAfterDelay(27, () -> {
+            try {
+                t.assertTrue(a.getHealth()==90 && b.getHealth()<100, "batched second press lost: "+a.getHealth()+" / "+b.getHealth());
+                t.succeed();
+            } finally { finish(p, a, b); }
+        });
+    }
+
+    @GameTest(template="arena",batch="cleavetime_vault")
+    public static void interruptQueuedHoldBeforeItOpens(GameTestHelper t) {
+        var p = choose(t, 197);
+        var target = dummy(p, 16, 0);
+        SpellNet.handle(p, Action.VAULT_PRESS);
+        SpellNet.handle(p, Action.VAULT_RELEASE);
+        p.setYRot(-90);
+        SpellNet.handle(p, Action.VAULT_PRESS);
+        SpellNet.handle(p, Action.CANCEL);
+        t.runAfterDelay(28, () -> {
+            try {
+                t.assertTrue(target.getHealth()==100, "cancelled re-press still fired");
+                t.succeed();
+            } finally { finish(p, target); }
+        });
+    }
+
+    @GameTest(template="arena",batch="cleavetime_vault",timeoutTicks=92)
+    public static void volleyCannotCrossSolidWall(GameTestHelper t) {
+        var p = choose(t, 180);
+        var target = dummy(p, 0, 12);
+        var wall = BlockPos.containing(p.getEyePosition().add(0,0,1));
+        for (int i=-7;i<=7;i++) for (int j=-3;j<=8;j++)
+            p.serverLevel().setBlockAndUpdate(wall.offset(i,j,0),Blocks.GLASS.defaultBlockState());
+        var frame = VaultPattern.Frame.of(p,1);
+        var toward = VaultCast.aim(p,frame);
+        var side = frame.position(.32,0,.08);
+        var blade = new VaultPattern.Shot(0,side,toward.subtract(side).normalize(),0);
+        double shown = VaultCast.clearLength(p.level(),blade,blade.ready());
+        t.assertTrue(shown<blade.ready() && blade.point(shown).distanceTo(toward)<.001, "preview pokes through glass");
+        SpellNet.handle(p, Action.VAULT_PRESS);
+        t.runAfterDelay(41, () -> SpellNet.handle(p, Action.VAULT_RELEASE));
+        t.runAfterDelay(69, () -> {
+            try {
+                t.assertTrue(target.getHealth()==100, "near wall leaked a shot");
+                for (int i=-7;i<=7;i++) for (int j=-3;j<=8;j++)
+                    t.assertTrue(p.serverLevel().getBlockState(wall.offset(i,j,0)).is(Blocks.GLASS), "terrain damaged");
+                t.succeed();
+            } finally {
+                for (int i=-7;i<=7;i++) for (int j=-3;j<=8;j++)
+                    p.serverLevel().removeBlock(wall.offset(i,j,0),false);
+                finish(p,target);
+            }
+        });
+    }
+
+    @GameTest(template="arena",batch="cleavetime_vault")
+    public static void bankSequenceAndNetwork(GameTestHelper t) {
+        var p = choose(t, 116);
+        try {
+            t.assertTrue(VaultPattern.count(5)==1 && VaultPattern.count(40)==72, "tap / full bank");
+            p.setXRot(-90);
+            var f = VaultPattern.Frame.of(p,1);
+            Vec3 near = f.position(0,0,.75);
+            Vec3 front = VaultCast.origin(p,f,near,0);
+            t.assertTrue(front.subtract(f.eye()).dot(f.forward()) < .75 &&
+                    f.gate(71).equals(VaultCast.origin(p,f,near,71)), "near aim reverses a gate or collapses the arch");
+            var shots = new java.util.ArrayList<VaultPattern.Shot>();
+            for (int i=0;i<72;i++) {
+                Vec3 pos = f.gate(i);
+                Vec3 target = f.position(0,0,VaultPattern.RANGE);
+                var shot = new VaultPattern.Shot(i,pos,target.subtract(pos).normalize(),i/8);
+                t.assertTrue(shot.point(shot.limit(f.eye())).distanceTo(target)<.001, "range varies with row");
+                t.assertTrue(shots.stream().noneMatch(s -> s.gate().distanceToSqr(pos)<.36), "overlapping vertical gates");
+                int age = VaultPattern.opens(i);
+                t.assertTrue(VaultPattern.count(age)>i && (i==0 || VaultPattern.count(age-1)<=i), "activation order");
+                shots.add(shot);
+            }
+            var eyeRay = new VaultPattern.Shot(0, Vec3.ZERO, new Vec3(0,0,1),0);
+            t.assertTrue(eyeRay.visibleLength(new Vec3(0,0,.48),2)==0
+                    && Math.abs(eyeRay.visibleLength(new Vec3(0,0,2),2)-1.15)<.001
+                    && eyeRay.visibleLength(new Vec3(1.1,0,2),2)==2
+                    && eyeRay.visibleLength(new Vec3(0,0,-1),2)==2, "near clipping removed an off-axis blade");
+            var flank = new VaultSignal(78,182,192,VaultSignal.Stage.FLANK,
+                    List.of(new VaultPattern.Shot(72,f.gate(72),f.forward(),4)));
+            t.assertTrue(flank.primedFlank(78,182,195) && !flank.primedFlank(78,182,196)
+                    && !flank.primedFlank(79,182,195) && !flank.primedFlank(78,184,195), "retraction crossed a cast boundary");
+            var signal = new VaultSignal(78,182,222,VaultSignal.Stage.SALVO,List.copyOf(shots));
+            var buf = new FriendlyByteBuf(Unpooled.buffer());
+            try {
+                VaultSignal.CODEC.encode(buf, signal);
+                t.assertTrue(buf.readableBytes()<4096 && signal.equals(VaultSignal.CODEC.decode(buf)) && !buf.isReadable(), "volley packet");
+            } finally { buf.release(); }
+            t.succeed();
+        } finally { finish(p); }
+    }
+}
