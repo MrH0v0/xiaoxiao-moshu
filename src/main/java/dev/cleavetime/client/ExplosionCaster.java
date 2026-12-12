@@ -1,5 +1,7 @@
 package dev.cleavetime.client;
 
+import java.util.HashSet;
+import java.util.Set;
 import net.minecraft.world.phys.Vec3;
 import dev.cleavetime.CleaveTime;
 import dev.cleavetime.explosion.ExplosionCast;
@@ -10,6 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.EntityBoundSoundInstance;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
@@ -21,6 +24,8 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
 
 @EventBusSubscriber(modid=CleaveTime.ID,value=Dist.CLIENT)
 public final class ExplosionCaster {
+    private static final SoundEvent FRONT=SoundEvent.createFixedRangeEvent(CleaveTime.id("explosion_front"),160);
+    private static final Set<ExplosionCast> heard=new HashSet<>();
     private static LocalPlayer voiced;
     private static long started=-1;
     private static EntityBoundSoundInstance arraySound;
@@ -31,6 +36,22 @@ public final class ExplosionCaster {
     }
     @SubscribeEvent public static void listen(ClientTickEvent.Post e) {
         var game=Minecraft.getInstance(); var player=game.player;
+        // Each listener hears the boom at their own distance, even during a subsequent chant.
+        if (player==null || player!=voiced) heard.clear();
+        if (player!=null) {
+            var visible=ExplosionCast.visible(player.level());
+            heard.retainAll(visible);
+            Vec3 eye=game.gameRenderer.getMainCamera().getPosition();
+            for (var flight:visible) {
+                if (flight.stage()!=ExplosionCast.Stage.RELEASE || heard.contains(flight)) continue;
+                double age=flight.waveAge(eye,player.level().getGameTime());
+                if (age<-.5) continue;
+                heard.add(flight);
+                if (age>6) continue;
+                var at=flight.target();
+                player.level().playLocalSound(at.x,at.y,at.z,FRONT,SoundSource.PLAYERS,1.35f,1,false);
+            }
+        }
         var cast=current(player);
         if (cast==null || voiced!=player || framed==null || cast.opened()!=framed.opened()
                 || cast.stage()==ExplosionCast.Stage.RELEASE && framed.stage()!=cast.stage()) {

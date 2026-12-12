@@ -7,9 +7,12 @@ import dev.cleavetime.world.LoadedBlockView;
 import dev.cleavetime.world.TerrainDestruction;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -33,7 +36,8 @@ public final class ExplosionSpell {
     private static final Map<ServerLevel, List<ExplosionSpell>> committed = new WeakHashMap<>();
     private final ServerLevel level;
     private ExplosionCast cast;
-    private boolean sounded, struck;
+    private boolean sounded, excavationFinished;
+    private final Set<UUID> hit=new HashSet<>();
     private int nextColumn;
 
     public ExplosionSpell(ServerPlayer player, Vec3 target) {
@@ -83,12 +87,14 @@ public final class ExplosionSpell {
             level.playSound(null, p.x, p.y, p.z, CleaveTime.EXPLOSION_IMPACT.get(), SoundSource.PLAYERS, 1.35f, 1);
         }
         if (age < ExplosionCast.IMPACT) return false;
-        if (!struck) {
-            struck = true;
-            if (!level.hasChunkAt(BlockPos.containing(p))) return true;
-            strike(p);
-        }
-        return !TerrainDestruction.allowed(level) || excavate(p,age-ExplosionCast.IMPACT,budget);
+        long fire=age-ExplosionCast.IMPACT;
+        if (!level.hasChunkAt(BlockPos.containing(p))) return true;
+        double edge=(fire+1)*ExplosionCast.WAVE_SPEED;
+        if (edge-ExplosionCast.WAVE_SPEED < REACH) strike(p,edge);
+        // Disabling excavation is permanent for this cast, but the wave keeps travelling.
+        if (!excavationFinished)
+            excavationFinished=!TerrainDestruction.allowed(level) || excavate(p,fire,budget);
+        return excavationFinished && edge>=REACH;
     }
     private static List<BlockPos> columns() {
         var offsets = new ArrayList<BlockPos>();
@@ -100,7 +106,7 @@ public final class ExplosionSpell {
         return offsets;
     }
     public static double front(double ticks) {
-        return RADIUS * Math.sqrt(Math.clamp((ticks+1)/60,0.,1.));
+        return Math.clamp((ticks+1)*ExplosionCast.WAVE_SPEED,0.,RADIUS);
     }
     private static double thickness(Vec3 p, int x, int z) {
         double dx=x+.5-p.x, dz=z+.5-p.z;
@@ -143,13 +149,19 @@ public final class ExplosionSpell {
         if (!batch.isEmpty()) TerrainCut.apply(level,batch);
         return nextColumn==COLUMNS.size();
     }
-    private void strike(Vec3 p) {
+    private void strike(Vec3 p,double edge) {
         var caster = level.getPlayerByUUID(cast.owner());
-        for (var entity : level.getEntitiesOfClass(LivingEntity.class, AABB.ofSize(p,2*REACH,2*REACH,2*REACH),
-                e -> e.isAlive() && !e.isSpectator() && e != caster)) {
+        double diameter=2*Math.min(REACH,edge);
+        for (var entity : level.getEntitiesOfClass(LivingEntity.class, AABB.ofSize(p,diameter,diameter,diameter),
+                e -> e.isAlive() && !e.isSpectator() && e != caster && !hit.contains(e.getUUID()))) {
             Vec3 d = entity.getBoundingBox().getCenter().subtract(p);
-            double power = 1 - d.length()/REACH;
+            double distance=d.length();
+            if (distance>edge) continue;
+            Vec3 previous=d.add(entity.xo-entity.getX(),entity.yo-entity.getY(),entity.zo-entity.getZ());
+            if (previous.length()<edge-ExplosionCast.WAVE_SPEED) continue;
+            double power = 1 - distance/REACH;
             if (power <= 0) continue;
+            hit.add(entity.getUUID());
             entity.hurt(level.damageSources().explosion(null,caster), (float)(5 + 35*power));
             Vec3 kick = d.normalize().scale(1.4*power);
             entity.push(kick.x, Math.max(.15, kick.y) + .5*power, kick.z);

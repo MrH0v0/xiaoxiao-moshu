@@ -16,8 +16,10 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -27,6 +29,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder("cleavetime")
 @PrefixGameTestTemplate(false)
 public final class ExplosionGameTests {
+    private static final TicketType<BlockPos> WAVE_TEST = TicketType.create("explosion_wave_test", BlockPos::compareTo, 642);
     private static final String TERRAIN_RULE_BATCH = "cleavetime_explosion_terrain_rule";
     private static boolean previousTerrainRule;
 
@@ -170,6 +173,8 @@ public final class ExplosionGameTests {
         var target=test.absolutePos(new BlockPos(2,170,2));
         BlockPos protectedRock=target.east(), chest=target.west(), deep=target.below(17), rim=target.east(49);
         BlockPos inside=target.east(47), floor=target.below(15), second=target.above(75);
+        var farChunk=new ChunkPos(target.east(55));
+        level.getChunkSource().addRegionTicket(WAVE_TEST,farChunk,2,target);
         for (var p:List.of(target,floor,deep,inside,rim,second)) level.setBlockAndUpdate(p,Blocks.STONE.defaultBlockState());
         level.setBlockAndUpdate(protectedRock,Blocks.BEDROCK.defaultBlockState());
         level.setBlockAndUpdate(chest,Blocks.CHEST.defaultBlockState());
@@ -195,8 +200,15 @@ public final class ExplosionGameTests {
             test.runAfterDelay(ExplosionCast.IMPACT-1,()-> test.assertTrue(!level.getBlockState(target).isAir(),"White point or gold ring struck early"));
             test.runAfterDelay(ExplosionCast.IMPACT+1,()->{
                 test.assertTrue(level.getBlockState(target).isAir() && level.getBlockState(floor).isAir()
-                        && !pig.isAlive() && outer.getHealth()<outer.getMaxHealth(),"Released blast missed its locked surface or extended reach");
+                        && !pig.isAlive(),"Released blast missed its locked surface or inner target");
                 test.assertTrue(!level.getBlockState(inside).isAir(),"Outside of the bowl excavated before the wave arrived");
+            });
+            test.runAfterDelay(ExplosionCast.IMPACT+14,()->{
+                test.assertTrue(level.getEntity(outer.getUUID())==outer && outer.getHealth()==outer.getMaxHealth(),
+                        "The observer 55 blocks away must remain unharmed until the front arrives");
+            });
+            test.runAfterDelay(ExplosionCast.IMPACT+18,()->{
+                test.assertTrue(outer.getHealth()<outer.getMaxHealth(),"The front missed the target 55 blocks away");
             });
             test.runAfterDelay(ExplosionCast.CHARGE+2,()->{
                 test.assertTrue(level.getBlockState(inside).isAir(),"Bowl did not reach the 47th column");
@@ -215,6 +227,7 @@ public final class ExplosionGameTests {
             test.runAfterDelay((ExplosionCast.PROJECTION+ExplosionCast.CHARGE)+ExplosionCast.IMPACT+89,()->{
                 test.assertTrue(level.getBlockState(second).is(Blocks.STONE),"Repeated release struck twice");
                 for (var p:List.of(second,deep,rim,protectedRock,chest)) level.removeBlock(p,false);
+                level.getChunkSource().removeRegionTicket(WAVE_TEST,farChunk,2,target);
                 outer.discard(); pig.discard(); player.discard(); test.succeed();
             });
         });

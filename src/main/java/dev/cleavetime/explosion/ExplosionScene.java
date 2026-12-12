@@ -199,8 +199,8 @@ public final class ExplosionScene {
             cel(Kind.IGNITION,seed,burst,burst,fire,0,0,1-ease((fire-4)/7));
         }
         Vec3 footprint=new Vec3(ExplosionSpell.RADIUS,0,0);
-        plane(Kind.FRAGMENTS,target,footprint,UP,fire,0,0,1-ease((fire-62)/24));
-        plane(Kind.GROUND,target,footprint,UP,fire,ExplosionSpell.front(fire),0,1-ease((fire-102)/66));
+        plane(Kind.FRAGMENTS,target,footprint,UP,fire,ExplosionCast.WAVE_SPEED,0,1-ease((fire-62)/24));
+        plane(Kind.GROUND,target,footprint,UP,fire,ExplosionSpell.front(fire),ExplosionCast.WAVE_SPEED,1-ease((fire-102)/66));
         double rolled=ease((fire-32)/106);
         double capRadius=scale*(.81+.59*rolled)+.038*Math.max(0,fire-138);
         double capHeight=crown+scale*.92*rolled+.103*Math.max(0,fire-138);
@@ -256,10 +256,10 @@ public final class ExplosionScene {
         Vec3 focus=c.target().add(0,height,0);
         double face=ease((gaze.dot(focus.subtract(eye).normalize())-.33)/.54);
         double distance=eye.distanceTo(c.target());
-        if (t>ExplosionCast.IMPACT+distance/ExplosionView.WAVE_SPEED+19) return null;
+        if (c.waveAge(eye,now)>19) return null;
         if (t<ExplosionCast.POINT) face*=1-ease((eye.distanceTo(c.feet())-6)/15);
         if (face<.003) return null;
-        return new Plane(Kind.LENS,focus,UP,UP,t-ExplosionCast.IMPACT,ExplosionView.WAVE_SPEED,distance,face);
+        return new Plane(Kind.LENS,focus,UP,UP,t-ExplosionCast.IMPACT,ExplosionCast.WAVE_SPEED,distance,face);
     }
 
     /** Let the world fall into shadow so the ritual and the hot plume light the scene. */

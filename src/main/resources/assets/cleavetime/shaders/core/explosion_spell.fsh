@@ -188,7 +188,7 @@ vec4 atmosphere(bool bed,float t,float progress) {
         light+=power*vec3(.83,.14,.02)*exp(-dot(d,d)/(r*r*1.38));
         light+=vec3(.91,.40,.075)*heat*height*field*(1.-smoothstep(66.,128.,t));
         light+=vec3(.76,.14,.01)*edge*height*(1.-smoothstep(59.,105.,t));
-        float gust=exp(-abs(dist-2.5*t)*.32)*(1.-smoothstep(35.,56.,t));
+        float gust=exp(-abs(dist-Pass.w*t)*.32)*(1.-smoothstep(35.,56.,t));
         light+=vec3(.51,.29,.16)*gust*height;
     }
     return glow(light);

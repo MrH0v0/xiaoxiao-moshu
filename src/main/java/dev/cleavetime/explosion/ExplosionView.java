@@ -7,7 +7,6 @@ import org.joml.Vector3f;
 /** Render-camera offsets only. The target and the player's rotation stay in world space. */
 public record ExplosionView(double lift, double zoom, double pitch, double yaw, double roll) {
     public static final ExplosionView STILL = new ExplosionView(0,1,0,0,0);
-    public static final double WAVE_SPEED = 3.4; // blocks per tick
 
     private static double ramp(double t, double first, double last) {
         return ExplosionScene.ease((t-first)/(last-first));
@@ -38,7 +37,7 @@ public record ExplosionView(double lift, double zoom, double pitch, double yaw, 
             double hold=cancel ? 1-ramp(t,0,ExplosionCast.CANCEL_TAIL) : 1;
             return new Arms(ExplosionScene.ease(material*1.68)*hold,0,0,material>=1 ? 1 : material*hold);
         }
-        double arrival=t-ExplosionCast.IMPACT-eye.distanceTo(cast.target())/WAVE_SPEED;
+        double arrival=cast.waveAge(eye,now);
         return new Arms(1-ramp(t,0,21),pulse(t,0,2.3,5,21),pulse(arrival,-3.1,1.4,4,19),1);
     }
     public static ExplosionView sample(ExplosionCast cast, Vec3 eye, Vec3 gaze, double now) {
@@ -54,7 +53,7 @@ public record ExplosionView(double lift, double zoom, double pitch, double yaw, 
         }
         double t=now-cast.changed();
         double fire=t-ExplosionCast.IMPACT;
-        double arrival=fire-distance/WAVE_SPEED;
+        double arrival=cast.waveAge(eye,now);
         // Follow the path from the hand to the upper ring, then down to the point of ignition.
         double height=12*ramp(t,5,28)+17*pulse(t,14,35,41,62)
                 +17*ramp(fire,5,36)+29*ramp(fire,54,127);

@@ -15,7 +15,7 @@ void fragment() {
     p=vec2(gl_VertexID==0 || gl_VertexID==3 ? -1. : 1.,gl_VertexID<2 ? -1. : 1.);
     float angle=2.3999632*id+.32*rand(id);
     float launch=.10+.59*rand(id+1.8);
-    float t=max(0.,Pass.y-60.*launch*launch);
+    float t=max(0.,Pass.y-length(Across)*launch/Pass.z);
     vec3 outwards=vec3(cos(angle),0.,sin(angle));
     vec3 velocity=outwards*(.88+2.55*rand(id+.7))+vec3(0.,.70+1.51*rand(id+3.4),0.);
     vec3 pos=Center+length(Across)*launch*outwards+t*velocity;

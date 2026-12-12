@@ -8,8 +8,11 @@
     "sounds": [{"name": "cleavetime:explosion_call", "preload": true, "attenuation_distance": 128}]
   },
   "explosion_impact": {
-    "subtitle": "subtitles.cleavetime.explosion_impact",
     "sounds": [{"name": "cleavetime:explosion_impact", "preload": true, "attenuation_distance": 160}]
+  },
+  "explosion_front": {
+    "subtitle": "subtitles.cleavetime.explosion_impact",
+    "sounds": [{"name": "cleavetime:explosion_front", "preload": true, "attenuation_distance": 160}]
   },
   "excalibur_hold": {
     "sounds": [{"name": "cleavetime:excalibur_hold", "preload": true, "attenuation_distance": 64}]

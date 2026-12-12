@@ -24,6 +24,11 @@ public record ExplosionCast(UUID owner, Vec3 feet, Vec3 forward, Vec3 target, lo
     public static final int IMPACT = POINT + 9;    // F2439, the first fire after the negative
     public static final int END = IMPACT + 260;   // visual tail only
     public static final int CANCEL_TAIL = 8;
+    public static final double WAVE_SPEED = 3.4; // blocks per tick
+    /** Signed time relative to the instant the expanding front reaches this point. */
+    public double waveAge(Vec3 point,double now) {
+        return now-changed-IMPACT-point.distanceTo(target)/WAVE_SPEED;
+    }
     public static final Type<ExplosionCast> TYPE = new Type<>(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(CleaveTime.ID,"explosion_cast"));
     public static final StreamCodec<FriendlyByteBuf, ExplosionCast> CODEC = StreamCodec.of((b,c) -> {
         b.writeUUID(c.owner); b.writeVec3(c.feet); b.writeVec3(c.forward); b.writeVec3(c.target);
