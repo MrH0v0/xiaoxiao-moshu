@@ -65,9 +65,8 @@ public final class FoldSpell {
             Vec3 motion = player.getKnownMovement().multiply(1,0,1);
             preferred = motion.horizontalDistanceSqr() > .0025 ? motion : player.getLookAngle().reverse();
         } else {
-            if (!(level.getEntity(aim.target) instanceof LivingEntity target) || !target.isAlive() || target.isSpectator()
-                    || origin.distanceTo(target.getBoundingBox().getCenter()) > FoldField.RANGE + .25
-                    || !clear(player, player.getEyePosition(), target.getBoundingBox().getCenter())) return false;
+            LivingEntity target = selectedTarget(player, aim.target, origin, player.getEyePosition());
+            if (target == null) return false;
             Vec3 end = endpoint(origin, target);
             subjects = List.of(target);
             ends = List.of(end);
@@ -99,6 +98,14 @@ public final class FoldSpell {
     private static Vec3 endpoint(Vec3 origin, LivingEntity target) {
         Vec3 at = target.getBoundingBox().getCenter();
         return Math.abs(at.y-origin.y) < .85 ? new Vec3(at.x,origin.y,at.z) : at;
+    }
+
+    private static LivingEntity selectedTarget(ServerPlayer caster, UUID id, Vec3 origin, Vec3 sight) {
+        if (!(caster.serverLevel().getEntity(id) instanceof LivingEntity target)
+                || !target.isAlive() || target.isSpectator()) return null;
+        Vec3 center = target.getBoundingBox().getCenter();
+        if (origin.distanceTo(center) > FoldField.RANGE + .25 || !clear(caster, sight, center)) return null;
+        return target;
     }
 
     private static List<LivingEntity> nearbyTargets(ServerPlayer caster, Vec3 origin) {
@@ -182,15 +189,24 @@ public final class FoldSpell {
                 close(level, old);
                 it.remove();
             } else if ((now-old.opened()) % 4 == 0) {
-                boolean automatic = cast.aim.target == null;
+                boolean automatic = old.automatic();
                 List<LivingEntity> subjects;
-                if (automatic) subjects = nearbyTargets(cast.caster, old.origin());
-                else if (level.getEntity(cast.aim.target) instanceof LivingEntity target && target.isAlive() && !target.isSpectator()
-                        && target.getBoundingBox().getCenter().distanceTo(old.origin()) <= FoldField.RANGE + .25
-                        && clear(cast.caster, old.origin(), target.getBoundingBox().getCenter())) subjects = List.of(target);
-                else subjects = List.of();
-                List<Vec3> ends = automatic ? lanes(old.origin(), subjects) : old.ends();
-                Vec3 exit = retreat(cast.caster, old.origin(), cast.preferredExit, ends, automatic);
+                Vec3 preferred = cast.preferredExit;
+                if (automatic) {
+                    subjects = nearbyTargets(cast.caster, old.origin());
+                } else {
+                    LivingEntity target = selectedTarget(cast.caster, cast.aim.target, old.origin(), old.origin());
+                    if (target == null) {
+                        close(level, old);
+                        it.remove();
+                        continue;
+                    }
+                    subjects = List.of(target);
+                    Vec3 away = old.origin().subtract(target.getBoundingBox().getCenter()).multiply(1,0,1);
+                    if (away.lengthSqr() > 1e-6) preferred = away.normalize();
+                }
+                List<Vec3> ends = lanes(old.origin(), subjects);
+                Vec3 exit = retreat(cast.caster, old.origin(), preferred, ends, automatic);
                 var next = new FoldField(old.dimension(), old.owner(), old.opened(), old.origin(), automatic, ends, exit, FoldGait.snapshot(subjects));
                 if (!next.equals(old) || (now-old.opened()) % 16 == 0) {
                     entry.setValue(new Cast(cast.caster, cast.preferredExit, cast.aim, next));

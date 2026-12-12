@@ -262,6 +262,63 @@ public final class FoldGameTests {
     }
 
     @GameTest(template="arena",batch="cleavetime_fold")
+    public static void singleFoldFollowsItsTargetAndDropsTheOldRoad(GameTestHelper test) {
+        var mine=new Mine(test,128,true);
+        var target=mine.mob(EntityType.ZOMBIE,6,0,0);
+        mine.act(Action.SELECT_FOLD); mine.act(Action.FOLD_PRESS); mine.act(Action.FOLD_RELEASE);
+        var start=mine.field();
+        for (int z=-5;z<=6;z++) mine.block(0,-1,z);
+        target.setPos(mine.feet.add(0,0,6));
+        test.runAfterDelay(6, () -> {
+            try {
+                var field=mine.field();
+                test.assertTrue(field!=null && field.opened()==start.opened() && field.origin().equals(start.origin())
+                        && field.targets().containsKey(target.getId()),"Changing bearing lost or restarted the single cast");
+                test.assertTrue(field.ends().equals(List.of(start.origin().add(0,0,6))),
+                        "Single fold kept the old road after its target changed bearing");
+                test.assertTrue(field.retreat()!=null && field.retreat().z<field.origin().z-4.9,
+                        "The exit no longer faces away from the selected target");
+                var traveler=mine.mob(EntityType.PIG,3,0,0);
+                traveler.move(MoverType.SELF,new Vec3(-1,0,0));
+                test.assertTrue(Math.abs(traveler.getX()-mine.feet.x-2)<.005,"Vacated road still slowed a bystander");
+                traveler.setPos(mine.feet.add(0,0,3));
+                traveler.move(MoverType.SELF,new Vec3(0,0,-1));
+                test.assertTrue(Math.abs(traveler.getZ()-mine.feet.z-2.8)<.005,"Updated road was only cosmetic");
+                test.succeed();
+            } finally { mine.close(); }
+        });
+    }
+
+    @GameTest(template="arena",batch="cleavetime_fold")
+    public static void losingSingleTargetFreesTheSuspendedShot(GameTestHelper test) {
+        var mine=new Mine(test,174,true);
+        mine.mob(EntityType.ZOMBIE,7,0,0);
+        mine.act(Action.SELECT_FOLD); mine.act(Action.FOLD_PRESS); mine.act(Action.FOLD_RELEASE);
+        Vec3 origin=mine.field().origin();
+        var shot=EntityType.SNOWBALL.create(test.getLevel());
+        shot.setPos(origin.add(5,0,0));
+        shot.setDeltaMovement(-2.4,0,0);
+        shot.setNoGravity(true);
+        test.getLevel().addFreshEntity(shot);
+        mine.entities.add(shot);
+        test.runAfterDelay(3, () -> {
+            test.assertTrue(Math.abs(shot.getX()-origin.x-3)<.005,"Incoming shot never reached suspension");
+            mine.block(6,0,0);
+            mine.block(6,1,0);
+        });
+        test.runAfterDelay(10, () -> {
+            try {
+                test.assertTrue(mine.field()==null,"Occluded single target left an active lane and retreat");
+                test.assertTrue(shot.isRemoved() || shot.getX()<origin.x+2,"Invisible road still held an incoming shot");
+                mine.mob(EntityType.ZOMBIE,4,0,0);
+                mine.act(Action.FOLD_PRESS);
+                test.assertTrue(SpellNet.state(mine.player).aiming(),"Old cast consumed the next press");
+                test.succeed();
+            } finally { mine.close(); }
+        });
+    }
+
+    @GameTest(template="arena",batch="cleavetime_fold")
     public static void foldLosesObscuredTargetsAndCancelsInterruptedHolds(GameTestHelper test) {
         try (var mine=new Mine(test,84)) {
             mine.mob(EntityType.ZOMBIE,6,0,0);
