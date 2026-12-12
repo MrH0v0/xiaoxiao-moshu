@@ -87,9 +87,9 @@ public final class RhoAias {
     private record Contact(RhoAias ward, int layer, double time) {}
 
     /** The caller supplies the exact unobstructed part of vanilla's current movement step. */
-    public static boolean intercept(AbstractArrow arrow, ServerLevel level, Vec3 start, Vec3 end) {
+    private static Contact firstContact(ServerLevel level, Vec3 start, Vec3 end) {
         var map = fields.get(level);
-        if (map == null) return false;
+        if (map == null) return null;
         Vec3 step = end.subtract(start);
         Contact contact = null;
         for (var ward : map.values()) {
@@ -102,13 +102,24 @@ public final class RhoAias {
                 if (Double.isFinite(t) && (contact == null || t < contact.time)) contact = new Contact(ward,i,t);
             }
         }
-        if (contact == null) return false;
+        return contact;
+    }
+
+    /** A treasury projection has no arrow entity, but must still stop at the first standing layer. */
+    public static Vec3 interceptProjection(ServerLevel level, Vec3 start, Vec3 end, double damage) {
+        var contact = firstContact(level, start, end);
+        if (contact == null) return null;
+        strike(level, contact, start, end, damage);
+        return contact.ward.impact;
+    }
+
+    private static void strike(ServerLevel level, Contact contact, Vec3 start, Vec3 end, double damage) {
         var ward = contact.ward;
         int i = contact.layer;
-        ward.strength[i] = Math.max(0, ward.strength[i] - impactDamage(arrow));
+        ward.strength[i] = Math.max(0, ward.strength[i] - damage);
         ward.struck = level.getGameTime();
         ward.hitLayer = i;
-        ward.impact = start.add(step.scale(contact.time));
+        ward.impact = start.lerp(end, contact.time);
         if (ward.strength[i] < .0001) {
             ward.mask &= ~(1 << i);
             long beat = Math.max(ward.struck, ward.nextEcho);
@@ -125,6 +136,13 @@ public final class RhoAias {
                 ward.strength[ward.hitLayer] == 0 ? SoundEvents.AMETHYST_BLOCK_BREAK : SoundEvents.AMETHYST_BLOCK_HIT,
                 SoundSource.PLAYERS, .9f, .72f + .09f * ward.hitLayer);
         if (ward.mask == 0) ward.detach();
+    }
+
+    public static boolean intercept(AbstractArrow arrow, ServerLevel level, Vec3 start, Vec3 end) {
+        var contact = firstContact(level, start, end);
+        if (contact == null) return false;
+        strike(level, contact, start, end, impactDamage(arrow));
+        var ward = contact.ward;
         arrow.setPos(ward.impact.add(ward.normal.scale(.04)));
         if (arrow instanceof ThrownTrident trident) {
             ((WardTridentAccessor) trident).cleavetime$spent(true);
