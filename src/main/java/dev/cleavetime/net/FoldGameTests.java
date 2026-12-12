@@ -237,6 +237,31 @@ public final class FoldGameTests {
     }
 
     @GameTest(template="arena",batch="cleavetime_fold")
+    public static void singleFoldIgnoresObliqueShotsAtBothSpeeds(GameTestHelper test) {
+        try (var mine=new Mine(test,110,true)) {
+            var level=test.getLevel();
+            mine.mob(EntityType.ZOMBIE,7,0,0);
+            mine.act(Action.SELECT_FOLD); mine.act(Action.FOLD_PRESS); mine.act(Action.FOLD_RELEASE);
+            Vec3 center=mine.field().origin();
+            Vec3 side=new Vec3(.6,0,.8);
+            for (double speed : new double[]{3.8,.5}) {
+                var shot=EntityType.SNOWBALL.create(level);
+                shot.setPos(center.add(side.scale(5)));
+                shot.setNoGravity(true);
+                shot.setDeltaMovement(side.scale(-speed));
+                level.addFreshEntity(shot);
+                mine.entities.add(shot);
+                int ticks=speed>1 ? 1 : 8;
+                for (int i=0;i<ticks;i++) level.tickNonPassenger(shot);
+                test.assertTrue(shot.isAlive() && shot.position().distanceTo(center)<1.4,
+                        "Off-axis snowball was caught inside the boundary at speed "+speed+" distance "+shot.position().distanceTo(center));
+                shot.discard();
+            }
+            test.succeed();
+        }
+    }
+
+    @GameTest(template="arena",batch="cleavetime_fold")
     public static void foldLosesObscuredTargetsAndCancelsInterruptedHolds(GameTestHelper test) {
         try (var mine=new Mine(test,84)) {
             mine.mob(EntityType.ZOMBIE,6,0,0);

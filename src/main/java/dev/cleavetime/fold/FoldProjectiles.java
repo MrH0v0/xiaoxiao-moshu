@@ -80,9 +80,12 @@ public final class FoldProjectiles {
         double discriminant = inward*inward - lengthSqr*outside;
         if (discriminant <= 0) return Double.POSITIVE_INFINITY;
         // This form of the first ray/sphere root is stable for shots starting at the boundary.
-        double t = Math.max(0,outside / (inward + Math.sqrt(discriminant)));
+        double crossing = outside / (inward + Math.sqrt(discriminant));
+        double t = Math.max(0,crossing);
         if (t > 1 || field.automatic()) return t;
-        Vec3 entry = outward.add(step.scale(t));
+        // A slow shot that already passed outside the selected arc must not get caught
+        // just because every inward ray eventually gets close to the lane's axis.
+        Vec3 entry = outward.add(step.scale(crossing));
         for (Vec3 end : field.ends()) {
             Vec3 axis = end.subtract(field.origin()).normalize();
             double along = entry.dot(axis);
