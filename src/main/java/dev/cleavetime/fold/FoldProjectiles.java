@@ -2,16 +2,16 @@ package dev.cleavetime.fold;
 
 import dev.cleavetime.mixin.FoldProjectileAccess;
 import java.util.Collection;
-import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.Event;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
 @EventBusSubscriber(modid="cleavetime")
@@ -20,6 +20,13 @@ public final class FoldProjectiles {
 
     public interface ArrowState {
         boolean cleavetime$embedded();
+    }
+
+    /** Local render cue, emitted only on ticks this fold actually suspends. */
+    public static final class Suspended extends Event {
+        public final Projectile shot;
+
+        private Suspended(Projectile shot) { this.shot = shot; }
     }
 
     private FoldProjectiles() {}
@@ -45,12 +52,10 @@ public final class FoldProjectiles {
             if (ProjectileUtil.getEntityHitResult(level,shot,start,contact,swept,
                     ((FoldProjectileAccess)shot)::cleavetime$canHit) != null) return;
             shot.setPos(contact);
-            if (level instanceof ServerLevel server) {
-                server.sendParticles(ParticleTypes.END_ROD,contact.x,contact.y,contact.z,5,.065,.065,.065,.014);
-            }
         }
         // Keep its native velocity, gravity, owner and contents. The first unguarded tick resumes the flight.
         event.setCanceled(true);
+        if (shot.level().isClientSide()) NeoForge.EVENT_BUS.post(new Suspended(shot));
     }
 
     static Vec3 clipArrow(AbstractArrow shot, Vec3 folded, Collection<FoldField> fields) {
@@ -80,9 +85,12 @@ public final class FoldProjectiles {
         double discriminant = inward*inward - lengthSqr*outside;
         if (discriminant <= 0) return Double.POSITIVE_INFINITY;
         // This form of the first ray/sphere root is stable for shots starting at the boundary.
-        double t = Math.max(0,outside / (inward + Math.sqrt(discriminant)));
+        double crossing = outside / (inward + Math.sqrt(discriminant));
+        double t = Math.max(0,crossing);
         if (t > 1 || field.automatic()) return t;
-        Vec3 entry = outward.add(step.scale(t));
+        // A slow shot that already passed outside the selected arc must not get caught
+        // just because every inward ray eventually gets close to the lane's axis.
+        Vec3 entry = outward.add(step.scale(crossing));
         for (Vec3 end : field.ends()) {
             Vec3 axis = end.subtract(field.origin()).normalize();
             double along = entry.dot(axis);
