@@ -52,6 +52,17 @@ final class VaultMetal {
 
     void draw() {
         Station[] profile=BLADES[shape];
+        // At long range the whole blade is only a couple of pixels across. Keep
+        // the actual tip, taper and hilt, without drawing subpixel engraving.
+        if (tip.lengthSqr()>26*26) {
+            double root=profile[profile.length-1].z;
+            double mid=Math.min(.18,root*.46);
+            section(0,0,0,0,0,mid,0,0,.12,.047,GOLD);
+            section(mid,0,0,.12,.047,root,0,0,.074,.043,shape%2==0?SILVER:GOLD);
+            section(root-.04,0,0,.22,.055,root+.04,0,0,.086,.046,GOLD);
+            section(root,0,0,.047,.047,1,0,0,.038,.038,NIGHT);
+            return;
+        }
         for (int i=1;i<profile.length && profile[i-1].z<exposed;i++) {
             Station a=profile[i-1], b=profile[i];
             if (b.z>exposed) {

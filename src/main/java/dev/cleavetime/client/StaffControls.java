@@ -264,6 +264,17 @@ public final class StaffControls {
             game.mouseHandler.grabMouse();
             if (mode != Mode.EA) return;
         }
+        if (heldMode==null && (mode==Mode.VAULT || mode==Mode.VAULT_SKY)) {
+            if (VaultSignal.station(game.player.getId())!=null) {
+                SpellNet.send(Action.VAULT_FIRE);
+                return;
+            }
+            if (game.options.keyShift.isDown() || game.player.isShiftKeyDown()) {
+                sendCurrentRotation(game);
+                SpellNet.send(Action.VAULT_PARK);
+                return;
+            }
+        }
         if (!mode.cleave()) {
             if (heldMode == null) {
                 PalmCasting.begin(game, mode);
@@ -411,7 +422,13 @@ public final class StaffControls {
         GuiGraphics gui = event.getGuiGraphics();
         int cx = gui.guiWidth()/2, y = gui.guiHeight()-55;
         Component status;
-        if (mode == Mode.CHAIN) {
+        var station=VaultSignal.station(game.player.getId());
+        if ((mode==Mode.VAULT || mode==Mode.VAULT_SKY) && station!=null) {
+            long age=game.level.getGameTime()-station.opened();
+            int full=station.canopy()?dev.cleavetime.vault.VaultPattern.SKY_READY:dev.cleavetime.vault.VaultPattern.FULL;
+            status=Component.translatable(age>=full?"hud.cleavetime.vault_parked":"hud.cleavetime.vault_parking",
+                    station.shots().size(),dev.cleavetime.vault.VaultPattern.STATION_RANGE);
+        } else if (mode == Mode.CHAIN) {
             var lock=VaultSignal.tether(game.player.getId());
             long now=game.level.getGameTime();
             if (heldMode==mode) {

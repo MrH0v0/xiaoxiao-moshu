@@ -8,9 +8,21 @@ import net.minecraft.world.phys.Vec3;
 public final class VaultPattern {
     public static final int SIZE = 72, FULL = 40, FIRST_SHOT = 10, INTERVAL = 4;
     public static final double RANGE = 80;
-    // The six moving flank slots precede the ten ranks of the great vault.
-    public static final int SKY_FIRST = SIZE+6, SKY_COUNT = 224, SKY_READY = 48;
+    // Six moving flank slots precede the near arch and four outlying banks.
+    public static final int SKY_FIRST = SIZE+6, SKY_COUNT = 1000, SKY_READY = 48, STATION_RANGE = 32;
     private static final int[] SKY_ROWS = {8,11,14,17,20,23,26,29,32,36};
+
+    private static final int[] OUTER_ROWS={38,45,52,59};
+    private static final Vec3[] SKY=new Vec3[SKY_COUNT];
+    private static final int[] LIT=new int[SKY_COUNT];
+    static {
+        int tick=0;
+        for (int n=0;n<SKY_COUNT;n++) {
+            while (skyCount(tick)<=n) tick++;
+            LIT[n]=tick;
+            SKY[n]=canopy(n);
+        }
+    }
 
     public static int skyCount(double age) {
         if (age<0) return 0;
@@ -22,9 +34,9 @@ public final class VaultPattern {
 
     public static int skyDelay(int slot) {
         int n=slot-SKY_FIRST;
-        if (n<42) return n/9;
-        if (n<120) return 8+(n-42)/9;
-        return 20+(n-120)/8;
+        if (n<190) return n/38;
+        if (n<540) return 8+(n-190)/39;
+        return 20+(n-540)/36;
     }
     private static final int[] ROWS = {7, 10, 13, 16, 20};
     private VaultPattern() {}
@@ -37,11 +49,7 @@ public final class VaultPattern {
     }
 
     public static int opens(int slot) {
-        if (slot>=SKY_FIRST) {
-            int n=slot-SKY_FIRST;
-            for (int tick=0;tick<=SKY_READY;tick++) if (skyCount(tick)>n) return tick;
-            throw new IllegalArgumentException("Unknown great vault slot "+slot);
-        }
+        if (slot>=SKY_FIRST) return LIT[slot-SKY_FIRST];
         if (slot == 0 || slot >= SIZE) return 0;
         for (int tick = 6; tick < FULL; ++tick) if (count(tick) > slot) return tick;
         return FULL;
@@ -55,6 +63,43 @@ public final class VaultPattern {
         int h = i * 0x9e3779b9 + 0x71355f;
         h = (h ^ (h >>> 16)) * 0x45d9f3b;
         return ((h ^ (h >>> 16)) & 65535) / 65535.;
+    }
+
+    // Local coordinates are shared by the opening, the stationary cast and the
+    // network decoder. The three rear banks fan out. The fourth rolls over the target.
+    private static Vec3 canopy(int n) {
+        if (n<8) return switch (n) {
+            case 0 -> new Vec3(1.82,.16,2.06);
+            case 1 -> new Vec3(-2.26,.86,3.08);
+            case 2 -> new Vec3(-1.18,1.83,3.38);
+            case 3 -> new Vec3(2.08,1.96,4.66);
+            case 4 -> new Vec3(4.06,2.46,4.31);
+            case 5 -> new Vec3(-4.63,.27,4.86);
+            case 6 -> new Vec3(.43,3.87,6.53);
+            default -> new Vec3(-4.05,3.27,6.37);
+        };
+        boolean outer=n>=224;
+        int bank=outer?(n-224)%4:0;
+        int k=outer?(n-224)/4:n-8, row=0;
+        int[] rows=outer?OUTER_ROWS:SKY_ROWS;
+        while (k>=rows[row]) k-=rows[row++];
+        int size=rows[row];
+        int j=(k&1)==0 ? (size-1)/2-k/2 : (size+1)/2+k/2;
+        double a=Math.PI*(j+.33+.55*(noise(n)-.5))/(size-.66);
+        if (outer) {
+            double radius=25.5+row*5.35+bank*.47+1.7*(noise(n+108)-.5);
+            double y=radius*Math.sin(a);
+            double z=bank==3 ? 9+.47*y : -21-10*bank+.32*y;
+            // At low elevation a long diagonal from the rear can sweep across
+            // the caster's neighbours. Lift the lower rim into the overhead arc.
+            double lift=bank==3 ? 0 : 7.2*Math.exp(-.034*y);
+            return new Vec3(1.1*radius*Math.cos(a),y+.96+lift,z+4*(noise(n+245)-.5));
+        }
+        double radius=3.55+2.03*row+1.26*(noise(n+108)-.5);
+        double y=radius*Math.sin(a);
+        double lift=.2*radius*Math.exp(-.11*y);
+        return new Vec3(1.14*radius*Math.cos(a),y-.18+row*.12+lift,
+                -2.75-1.08*row+.62*y+3.85*(noise(n+245)-.5));
     }
 
     public record Frame(Vec3 eye, Vec3 forward, Vec3 right, Vec3 up, int hand) {
@@ -72,34 +117,11 @@ public final class VaultPattern {
             return eye.add(right.scale(x * hand)).add(up.scale(y)).add(forward.scale(z));
         }
 
-        // Rise from the casting hand, fill the arch behind the caster and curl over the head.
-        // Start each rank at its crown and alternate sides. A little stagger keeps grazing
-        // views from collapsing the rows to a single line.
-        private Vec3 canopy(int n) {
-            // Stagger the close apertures in depth. Keep an opening on the line of sight.
-            if (n<8) return switch (n) {
-                case 0 -> position(1.82,.16,2.06);
-                case 1 -> position(-2.26,.86,3.08);
-                case 2 -> position(-1.18,1.83,3.38);
-                case 3 -> position(2.08,1.96,4.66);
-                case 4 -> position(4.06,2.46,4.31);
-                case 5 -> position(-4.63,.27,4.86);
-                case 6 -> position(.43,3.87,6.53);
-                default -> position(-4.05,3.27,6.37);
-            };
-            int k=n-8, row=0;
-            while (k>=SKY_ROWS[row]) k-=SKY_ROWS[row++];
-            int size=SKY_ROWS[row];
-            int j=(k&1)==0 ? (size-1)/2-k/2 : (size+1)/2+k/2;
-            double a=Math.PI*(j+.33+.55*(noise(n)-.5))/(size-.66);
-            double radius=3.55+2.03*row+1.26*(noise(n+108)-.5);
-            double y=radius*Math.sin(a);
-            return position(1.14*radius*Math.cos(a),y-.18+row*.12,
-                    -2.75-1.08*row+.62*y+3.85*(noise(n+245)-.5));
-        }
-
         public Vec3 gate(int slot) {
-            if (slot>=SKY_FIRST) return canopy(slot-SKY_FIRST);
+            if (slot>=SKY_FIRST) {
+                Vec3 p=SKY[slot-SKY_FIRST];
+                return position(p.x,p.y,p.z);
+            }
             int sign = (slot & 1) == 0 ? 1 : -1;
             if (slot >= SIZE) {
                 int pair = (slot - SIZE) / 2;
@@ -123,6 +145,19 @@ public final class VaultPattern {
             double r = 2.82 + row*1.78 + 1.0*(noise(slot+98)-.5);
             return position(r*Math.cos(a), r*Math.sin(a) - .34 + .17*row,
                     -1.8 - 1.45*row + 2.44*(noise(slot+300)-.5) + 1.15*Math.abs(Math.cos(a)));
+        }
+
+        /** Clamp only the forward component so that even the overhead gates face the target. */
+        public Vec3 origin(int slot,Vec3 aim) {
+            Vec3 gate=gate(slot);
+            double ahead=gate.subtract(eye).dot(forward)-eye.distanceTo(aim)*.48;
+            return ahead>0 ? gate.subtract(forward.scale(ahead)) : gate;
+        }
+
+        public Shot skyShot(int slot,Vec3 aim) {
+            Vec3 gate=origin(slot,aim);
+            Vec3 axis=destination(slot,aim).subtract(gate).normalize();
+            return new Shot(slot,gate,axis.lengthSqr()<.99?forward:axis,skyDelay(slot));
         }
 
         public Vec3 destination(int slot, Vec3 aim) {

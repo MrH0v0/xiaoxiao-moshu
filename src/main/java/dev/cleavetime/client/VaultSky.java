@@ -9,7 +9,7 @@ import static dev.cleavetime.vault.VaultPattern.noise;
 /** Each unobstructed volley lane opens into a bank of receding mouths. The decorative
  * projections dissolve high above the target. Only the lead relic produces a contact. */
 final class VaultSky {
-    private static final int MOUTHS=32;
+    private static final int MOUTHS=7;
     private static final Mouth[] FIELD=field();
     private static final int SEGMENTS=36;
     private final Horizon sky;
@@ -44,7 +44,8 @@ final class VaultSky {
                 int index=n*MOUTHS+k, i=index*41+583;
                 double a=noise(i), b=noise(i+1), d=noise(i+2);
                 double x,y,z,r,spread;
-                if (k<18) {
+                int layer=index%32;
+                if (layer<18) {
                     // Several deep ranks behind the caster, spilling beyond either shoulder.
                     z=-8-62*d;
                     double span=26-z;
@@ -53,7 +54,7 @@ final class VaultSky {
                     y=1.2+span*(crown*b+.063*Math.sin(5*a+2*d)+.015);
                     r=span*(.011+.025*noise(i+3));
                     spread=Math.hypot(x/span,y/span)*.61;
-                } else if (k<28) {
+                } else if (layer<28) {
                     // The near lip rolls overhead and far downrange. Keep the reticle open.
                     z=12+53*d;
                     double lateral=(2*a-1)*1.47;

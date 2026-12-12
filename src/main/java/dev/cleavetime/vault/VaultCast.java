@@ -104,10 +104,7 @@ public final class VaultCast {
     }
 
     public static Vec3 origin(Player player, Frame frame, Vec3 aim, int slot) {
-        Vec3 gate = frame.gate(slot);
-        // Slip the leading gates to the sides for a close target. Keep the rear arch out of the camera.
-        double ahead = gate.subtract(frame.eye()).dot(frame.forward()) - frame.eye().distanceTo(aim) * .48;
-        if (ahead > 0) gate = gate.subtract(frame.forward().scale(ahead));
+        Vec3 gate = frame.origin(slot,aim);
         var wall = block(player, frame.eye(), gate);
         if (wall.getType() == HitResult.Type.MISS) return gate;
         if (slot>=VaultPattern.SKY_FIRST || slot != 0 && slot < VaultPattern.SIZE) return null;
@@ -118,22 +115,87 @@ public final class VaultCast {
         long tick = Math.max(opened,level.getGameTime());
         Frame f = Frame.of(player, 1);
         Vec3 aim = aim(player, f);
+        var shots=project(player,f,aim,first,count,flank,tick-opened);
+        Stage stage=opening==Stage.AIM_SKY ? Stage.RELEASE_SKY : flank ? Stage.FLANK : Stage.SALVO;
+        var horizon=stage==Stage.RELEASE_SKY ? new VaultSignal.Horizon(f,aim) : null;
+        var wave = new VaultSignal(player.getId(),opened,tick,stage,shots,horizon);
+        wave.broadcast(level, f.eye());
+        return shots.isEmpty() ? null : new Volley(level, wave, f.eye());
+    }
+
+    private static List<Shot> project(ServerPlayer player,Frame f,Vec3 aim,int first,int count,boolean flank,long age) {
         var shots = new ArrayList<Shot>(count);
         for (int slot = first; slot < first+count; ++slot) {
             Vec3 gate = origin(player, f, aim, slot);
             if (gate == null) continue;
-            int delay = opening==Stage.AIM_SKY ? VaultPattern.skyDelay(slot)
-                    : flank ? 4 : Math.max((int)Math.max(0, VaultPattern.opens(slot)+5-(tick-opened)),
+            if (slot>=VaultPattern.SKY_FIRST) {
+                shots.add(f.skyShot(slot,aim));
+                continue;
+            }
+            int delay = flank ? 4 : Math.max((int)Math.max(0, VaultPattern.opens(slot)+5-age),
                     slot/8 + (slot%4 == 3 ? 1 : 0));
             Vec3 axis = f.destination(slot, aim).subtract(gate).normalize();
             if (axis.lengthSqr() < .99) axis = f.forward();
             shots.add(new Shot(slot, gate, axis, delay));
         }
-        Stage stage=opening==Stage.AIM_SKY ? Stage.RELEASE_SKY : flank ? Stage.FLANK : Stage.SALVO;
-        var horizon=stage==Stage.RELEASE_SKY ? new VaultSignal.Horizon(f.eye(),f.right(),aim) : null;
-        var wave = new VaultSignal(player.getId(),opened,tick,stage,List.copyOf(shots),horizon);
-        wave.broadcast(level, f.eye());
-        return shots.isEmpty() ? null : new Volley(level, wave, f.eye());
+        return List.copyOf(shots);
+    }
+
+    /** A stationary bank owns the placement, not the player's hand or current spell. */
+    public static final class Station {
+        private final ServerLevel level;
+        private final Vec3 feet,eye;
+        private final VaultSignal bank;
+        private boolean requested;
+
+        public static Station place(ServerPlayer owner,boolean sky) {
+            Frame f=Frame.of(owner,1);
+            Vec3 aim=aim(owner,f);
+            var shots=project(owner,f,aim,sky?VaultPattern.SKY_FIRST:0,
+                    sky?VaultPattern.SKY_COUNT:VaultPattern.SIZE,false,sky?VaultPattern.SKY_READY:VaultPattern.FULL);
+            if (shots.isEmpty()) return null;
+            long now=owner.serverLevel().getGameTime();
+            var bank=new VaultSignal(owner.getId(),now,now,sky?Stage.PARK_SKY:Stage.PARK,shots,
+                    sky?new VaultSignal.Horizon(f,aim):null);
+            return new Station(owner,f.eye(),bank);
+        }
+
+        private Station(ServerPlayer owner,Vec3 eye,VaultSignal bank) {
+            this.level=owner.serverLevel();
+            this.feet=owner.position();
+            this.eye=eye;
+            this.bank=bank;
+            bank.broadcast(level,eye);
+            sound(level,eye,CleaveTime.VAULT_OPEN.get(),.62f,1);
+        }
+
+        public void trigger() { requested=true; }
+
+        private void send(Stage stage) {
+            boolean clear=stage==Stage.UNPARK;
+            new VaultSignal(bank.actor(),bank.opened(),level.getGameTime(),stage,
+                    clear?List.of():bank.shots(),clear?null:bank.horizon()).broadcast(level,eye);
+        }
+
+        public void close() { send(Stage.UNPARK); }
+
+        // Remember an early command, but never bypass the normal opening time.
+        public Volley tick(ServerPlayer owner) {
+            long now=level.getGameTime(), age=now-bank.opened();
+            if (owner.position().distanceToSqr(feet)>VaultPattern.STATION_RANGE*VaultPattern.STATION_RANGE) trigger();
+            boolean sky=bank.canopy();
+            int full=sky?VaultPattern.SKY_READY:VaultPattern.FULL;
+            if (requested && age>=full) {
+                var wave=new VaultSignal(bank.actor(),bank.opened(),now,sky?Stage.FIRE_SKY:Stage.FIRE,
+                        bank.shots(),bank.horizon());
+                wave.broadcast(level,eye);
+                return new Volley(level,wave,eye);
+            }
+            if (age>0 && age%20==0) send(bank.stage());
+            if (age==full || (sky ? age==10 || age==26 : age==17))
+                sound(level,eye,CleaveTime.VAULT_OPEN.get(),age==full?.77f:.45f,.88f);
+            return null;
+        }
     }
 
     static void sound(ServerLevel level, Vec3 pos, SoundEvent sound, float gain, float pitch) {

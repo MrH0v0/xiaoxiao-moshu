@@ -78,7 +78,7 @@ public final class VaultEffects {
             return new double[]{1-ease((age-7)/7),.97*ease(age/3)-1.52*ease((age-5)/3)};
         }
         for (var v : VaultSignal.waves().reversed()) {
-            if (v.actor()!=player.getId() || v.stage()!=Stage.SALVO && !v.canopy()) continue;
+            if (v.actor()!=player.getId() || v.stage().detached() || v.stage()!=Stage.SALVO && !v.canopy()) continue;
             double age = now-v.stamp();
             if (v.canopy() && age>=0 && age<39)
                 return new double[]{1-ease((age-30)/9),.58+.34*Math.cos(.61*age)};
@@ -98,7 +98,7 @@ public final class VaultEffects {
         double now = mc.level.getGameTime()+event.getPartialTick();
         double pitch=0, roll=0;
         for (var v : VaultSignal.waves()) {
-            if (v.actor()!=mc.player.getId() || v.shots().isEmpty()) continue;
+            if (v.actor()!=mc.player.getId() || v.stage().detached() || v.shots().isEmpty()) continue;
             double t = now-v.stamp()-v.shots().getFirst().delay();
             if (v.canopy()) t-=t>=20 ? 20 : t>=8 ? 8 : 0;
             if (t<0 || t>16) continue;
@@ -117,9 +117,10 @@ public final class VaultEffects {
         if (mc.level==null) return;
         VaultSignal.bind(mc.level);
         if (VaultSignal.waves().isEmpty() && !VaultSignal.banks().iterator().hasNext()
-                && !VaultSignal.tethers().iterator().hasNext()) return;
+                && !VaultSignal.tethers().iterator().hasNext() && !VaultSignal.stations().iterator().hasNext()) return;
         var pass = new VaultEffects(event);
         for (var v : VaultSignal.banks()) pass.bank(v,0);
+        for (var v : VaultSignal.stations()) pass.station(v);
         for (var v : VaultSignal.waves()) {
             if (v.stage()==Stage.CANCEL) pass.bank(v,pass.now-v.stamp());
             else {
@@ -319,6 +320,23 @@ public final class VaultEffects {
         }
     }
 
+    private void station(VaultSignal v) {
+        double age=now-v.opened();
+        VaultSky sky=null;
+        if (v.canopy()) {
+            sky=new VaultSky(v.horizon(),age,-100);
+            skies.add(sky);
+        }
+        for (var shot:v.shots()) {
+            double a=age-VaultPattern.opens(shot.slot());
+            if (a<0) continue;
+            if (sky!=null) sky.admit(shot.slot());
+            if (!visible(shot.gate(),3)) continue;
+            double lead=VaultCast.clearLength(Minecraft.getInstance().level,shot,shot.ready()*ease((a-1)/4));
+            items.add(new Item(shot,shot.gate().subtract(eye),shot.point(lead).subtract(eye),lead,a,-100,1,null,-1));
+        }
+    }
+
     private void bank(VaultSignal v, double closing) {
         if (closing>=5) return;
         if (!(Minecraft.getInstance().level.getEntity(v.actor()) instanceof Player p) || !p.isAlive()) return;
@@ -334,7 +352,7 @@ public final class VaultEffects {
         Vec3 aim=VaultCast.aim(p,frame);
         VaultSky sky=null;
         if (v.canopy()) {
-            sky=new VaultSky(new VaultSignal.Horizon(frame.eye(),frame.right(),aim),age,-100);
+            sky=new VaultSky(new VaultSignal.Horizon(frame,aim),age,-100);
             skies.add(sky);
         }
         boolean local=p==Minecraft.getInstance().player && v.stage()!=Stage.CANCEL;
@@ -371,11 +389,11 @@ public final class VaultEffects {
         var impact=v.impact(s.slot());
         // Render one simulation step behind in flight, so the confirmed surface wins over extrapolation.
         double landed=impact==null ? -1 : now-impact.when();
-        if (landed>28 || flight>37 && impact==null) return;
+        if (landed>28 || flight>(s.sky()?54:37) && impact==null) return;
         var hit=impact==null || landed<0 ? null : impact.hit();
         boolean block=hit!=null && hit.surface()==Surface.BLOCK;
         if (hit!=null && !block && landed>10 && flight>9) return;
-        double dist=flight<0 ? lead(s,a) : s.distance(Math.max(0,flight-1));
+        double dist=flight<0 ? (v.stage().detached()?s.ready():lead(s,a)) : s.distance(Math.max(0,flight-1));
         if (hit==null && flight<=1) dist=VaultCast.clearLength(Minecraft.getInstance().level,s,dist);
         Vec3 tip=s.point(dist);
         if (hit!=null) {
@@ -384,7 +402,7 @@ public final class VaultEffects {
             dist=s.gate().distanceTo(tip);
         }
         if (!(flight<9 && visible(s.gate(),3)) && !visible(tip,s.sky()?22:12)) return;
-        double show=hit==null ? 1-ease((flight-32)/4) : block ? 1-ease((landed-19)/8) : 1-ease(landed/3);
+        double show=hit==null ? 1-ease((flight-(s.sky()?50:32))/4) : block ? 1-ease((landed-19)/8) : 1-ease(landed/3);
         items.add(new Item(s,s.gate().subtract(eye),tip.subtract(eye),Math.min(dist,s.length())*show,a,flight,1,hit,landed));
     }
 
@@ -505,8 +523,8 @@ public final class VaultEffects {
         double alpha=end*item.fade;
         if (s.sky() && !lead) {
             double far=ease((item.gate.length()-9)/22);
-            size*=1-.12*far;
-            alpha*=1-.12*far;
+            size*=1-.21*far;
+            alpha*=1-.29*far;
         } else if (!s.sky() && !s.flank() && i>=6) {
             double far=ease((item.gate.length()-6)/19);
             size*=1-.105*far;
@@ -545,9 +563,10 @@ public final class VaultEffects {
 
     private void fly(Item item) {
         var s=item.shot;
-        double t=item.flight, fade=(1-ease((t-32)/4))*(1-ease(item.landed/4))*ease((item.tip.length()-.55)/1.2);
+        double t=item.flight, fade=(1-ease((t-(s.sky()?50:32))/4))*(1-ease(item.landed/4))*ease((item.tip.length()-.55)/1.2);
         if (fade<.01) return;
         double dist=item.tip.distanceTo(item.gate);
+        if (s.sky()) fade*=.69+.24*noise(s.slot()+416);
         double len=s.visibleLength(item.tip,Math.min(dist,(s.sky()?17.:9.6)+noise(s.slot())*4));
         Vec3 behind=s.axis().reverse();
         Vec3 side=behind.cross(item.tip).normalize();
@@ -558,7 +577,7 @@ public final class VaultEffects {
         else ribbon(item.tip,tail,side,width,fade);
         flare(item.tip,.55+width,.84*fade,.27);
         Vec3 lift=side.cross(behind);
-        for (int j=0;j<(s.sky()?11:20);j++) {
+        for (int j=0;j<(s.sky()?(item.tip.lengthSqr()>256?2:6):20);j++) {
             int seed=23*j+s.slot();
             double u=(noise(seed)+t*.24)%1;
             double spread=Math.sqrt(u)*Math.min(1,len*.36);
@@ -580,12 +599,13 @@ public final class VaultEffects {
         double distance=p.length();
         double scale=Math.min(1,distance/3.8);
         double gain=(.22+.78*ease((distance-.28)/2.55))*(distance<5 ? nearImpactGain : 1);
+        if (item.shot.sky()) gain*=.39;
         double fade=(1-ease((age-.5)/7))*gain;
         if (age<9 && fade>.001) {
             double size=(.38+1.56*ease(age/7))*scale;
             quad(p,x.scale(size),y.scale(size),12,0,noise(item.shot.slot()),0,fade*.83);
             flare(p,2.63*scale*Math.sqrt(fade),fade*.83,1);
-            for (int j=0;j<11;j++) {
+            for (int j=0;j<(item.shot.sky()?3:11);j++) {
                 int seed=19*item.shot.slot()+j;
                 double a=noise(seed)*Math.PI*2;
                 Vec3 dir=x.scale(Math.cos(a)).add(y.scale(Math.sin(a))).add(normal.scale(.24+noise(seed+36)));

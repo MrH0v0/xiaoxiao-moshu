@@ -201,11 +201,12 @@ public final class VaultGameTests {
         });
     }
 
-    @GameTest(template="arena",batch="cleavetime_variants",timeoutTicks=140)
+    @GameTest(template="arena",batch="cleavetime_variants",timeoutTicks=200)
     public static void canopyRequiresFullChargeAndLocksBearing(GameTestHelper t) {
         var p=choose(t,160);
         var target=dummy(p,0,16);
         var side=dummy(p,15,0);
+        var opposite=dummy(p,-15,0);
         SpellNet.handle(p,Action.SELECT_VAULT_SKY);
         SpellNet.handle(p,Action.VAULT_PRESS);
         t.runAfterDelay(41,()-> SpellNet.handle(p,Action.VAULT_RELEASE));
@@ -215,12 +216,14 @@ public final class VaultGameTests {
             SpellNet.handle(p,Action.VAULT_RELEASE);
             p.setYRot(-90);
         });
-        t.runAfterDelay(127,()->{
+        t.runAfterDelay(127,()->t.assertTrue(target.getHealth()<=56 && side.getHealth()==100,
+                "expected multiple waves along original bearing "+target.getHealth()+" / "+side.getHealth()));
+        t.runAfterDelay(188,()->{
             try {
-                t.assertTrue(target.getHealth()<=56 && side.getHealth()==100,
-                        "expected multiple waves along original bearing "+target.getHealth()+" / "+side.getHealth());
+                t.assertTrue(side.getHealth()==100 && opposite.getHealth()==100,
+                        "a delayed diagonal crossed a flank "+side.getHealth()+" / "+opposite.getHealth());
                 t.succeed();
-            } finally { finish(p,target,side); }
+            } finally { finish(p,target,side,opposite); }
         });
     }
 
@@ -237,12 +240,15 @@ public final class VaultGameTests {
                 t.assertTrue(VaultPattern.skyCount(tick)>n && VaultPattern.skyCount(tick-1)<=n,"gate timing "+i);
                 var origin=f.gate(i);
                 t.assertTrue(shots.stream().noneMatch(s->s.gate().distanceToSqr(origin)<.25),"overlap "+i);
-                var axis=f.destination(i,f.position(0,0,35)).subtract(origin).normalize();
-                var shot=new VaultPattern.Shot(i,origin,axis,VaultPattern.skyDelay(i));
+                var shot=f.skyShot(i,f.position(0,0,35));
                 t.assertTrue(!shot.flank() && shot.sky() && shot.delay()<=32,"slot collision "+i);
                 shots.add(shot);
             }
-            var horizon=new VaultSignal.Horizon(f.eye(),f.right(),f.position(0,0,35));
+            t.assertTrue(shots.size()==1000 && shots.getLast().slot()==1077
+                    && shots.stream().anyMatch(s->s.axis().x>.65)
+                    && shots.stream().anyMatch(s->s.axis().x<-.65)
+                    && shots.stream().anyMatch(s->s.axis().y<-.8),"missing diagonal or overhead approaches");
+            var horizon=new VaultSignal.Horizon(f,f.position(0,0,35));
             t.assertTrue(horizon.forward().distanceToSqr(f.forward())<1.e-8,"vault points backwards");
             var v=new VaultSignal(8,20,73,VaultSignal.Stage.RELEASE_SKY,shots,horizon);
             VaultSignal.CODEC.encode(buf,v);
@@ -259,6 +265,80 @@ public final class VaultGameTests {
                     && q.until(130).mask()==0b100010,"missing gate shifted chain positions");
             t.succeed();
         } finally { buf.release();finish(p); }
+    }
+
+    @GameTest(template="arena",batch="cleavetime_stations",timeoutTicks=120)
+    public static void standingBankSurvivesToolsAndDifferentSpell(GameTestHelper t) {
+        var p=choose(t,76);
+        var front=dummy(p,0,15);
+        var side=dummy(p,15,0);
+        SpellNet.handle(p,Action.VAULT_PARK);
+        SpellNet.handle(p,Action.VAULT_RELEASE);
+        t.runAfterDelay(6,()->{
+            SpellNet.handle(p,Action.SELECT_CHAIN);
+            p.setYRot(-90);
+            p.getInventory().setItem(1,new net.minecraft.world.item.ItemStack(Blocks.STONE));
+            p.getInventory().selected=1;
+            p.setPos(p.position().add(-7,0,0));
+        });
+        t.runAfterDelay(65,()->{
+            t.assertTrue(front.getHealth()==100 && side.getHealth()==100,"parked normal bank fired by itself");
+            p.getInventory().selected=0;
+            SpellNet.handle(p,Action.SELECT_VAULT);
+            SpellNet.handle(p,Action.VAULT_FIRE);
+            SpellNet.handle(p,Action.VAULT_FIRE);
+        });
+        t.runAfterDelay(71,()->SpellNet.handle(p,Action.VAULT_FIRE));
+        t.runAfterDelay(99,()->{
+            try {
+                t.assertTrue(front.getHealth()<75 && side.getHealth()==100,"station turned, vanished or fired on stale click");
+                t.succeed();
+            } finally { finish(p,front,side); }
+        });
+    }
+
+    @GameTest(template="arena",batch="cleavetime_stations",timeoutTicks=145)
+    public static void fullSkyFiresOnlyBeyondAnchorRadius(GameTestHelper t) {
+        var p=choose(t,170);
+        var front=dummy(p,0,16);
+        var origin=p.position();
+        SpellNet.handle(p,Action.SELECT_VAULT_SKY);
+        SpellNet.handle(p,Action.VAULT_PARK);
+        SpellNet.handle(p,Action.SELECT_CLEAVE);
+        t.runAfterDelay(7,()->{
+            p.setYRot(180);
+            p.setPos(origin.add(VaultPattern.STATION_RANGE,0,0));
+        });
+        t.runAfterDelay(73,()->{
+            t.assertTrue(front.getHealth()==100,"standing sky fired within the radius");
+            p.setPos(origin.add(VaultPattern.STATION_RANGE+.2,0,0));
+        });
+        t.runAfterDelay(128,()->{
+            try {
+                t.assertTrue(front.getHealth()<=56,"leaving the radius did not release the locked sky");
+                t.succeed();
+            } finally { finish(p,front); }
+        });
+    }
+
+    @GameTest(template="arena",batch="cleavetime_stations",timeoutTicks=106)
+    public static void earlyTriggerWaitsForOpeningAndDepartureDisarms(GameTestHelper t) {
+        var p=choose(t,246);
+        var other=choose(t,270);
+        var a=dummy(p,0,16);
+        var b=dummy(other,0,16);
+        for (var owner:List.of(p,other)) {
+            SpellNet.handle(owner,Action.VAULT_PARK);
+            SpellNet.handle(owner,Action.VAULT_FIRE);
+        }
+        t.runAfterDelay(19,()->SpellNet.leave(other));
+        t.runAfterDelay(39,()->t.assertTrue(a.getHealth()==100,"trigger bypassed opening time"));
+        t.runAfterDelay(78,()->{
+            try {
+                t.assertTrue(a.getHealth()<75 && b.getHealth()==100,"lost early trigger or fired after leaving");
+                t.succeed();
+            } finally { finish(p,a); finish(other,b); }
+        });
     }
 
     private static void finish(ServerPlayer p, Entity... others) {

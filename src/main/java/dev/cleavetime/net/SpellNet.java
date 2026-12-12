@@ -49,7 +49,7 @@ public final class SpellNet {
                          SELECT_RHO_AIAS, WARD_PRESS, WARD_RELEASE,
                          SELECT_EXPLOSION, EXPLOSION_PRESS, EXPLOSION_RELEASE, HOUR_CUT, SELECT_UNBOUND, SELECT_SKY,
                          SELECT_EA, EA_PRESS, EA_RELEASE, EA_RISE, SELECT_VAULT, VAULT_PRESS, VAULT_RELEASE,
-                         SELECT_CHAIN, SELECT_VAULT_SKY }
+                         SELECT_CHAIN, SELECT_VAULT_SKY, VAULT_PARK, VAULT_FIRE }
     public enum Mode {
         CLEAVE(Action.SELECT_CLEAVE, null), TIME(Action.SELECT_TIME, null),
         EXCALIBUR(Action.SELECT_EXCALIBUR, SwordForm.EXCALIBUR), MORGAN(Action.SELECT_MORGAN, SwordForm.MORGAN),
@@ -208,6 +208,7 @@ public final class SpellNet {
         ExplosionSpell explosion;
         EaCast ea;
         VaultCast vault;
+        VaultCast.Station station;
         HeavenChain chain;
         long nextVault;
         boolean queuedVault;
@@ -275,6 +276,10 @@ public final class SpellNet {
             slot=-1;
         }
         void stopVolleys() {
+            if (station!=null) {
+                station.close();
+                station=null;
+            }
             if (chain!=null) {
                 chain.end();
                 chain=null;
@@ -305,7 +310,7 @@ public final class SpellNet {
 
     public static void register(RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar("hand-4");
-        VaultSignal.register(registrar.versioned("vault-3"));
+        VaultSignal.register(registrar.versioned("vault-4"));
         EaSignal.register(registrar.versioned("ea-7"));
         MindMenu.register(registrar.versioned("mind-1"));
         HourField.register(registrar.versioned("hour-1"));
@@ -507,8 +512,21 @@ public final class SpellNet {
                         control.lastHurt = player.hurtTime;
                     }
                 }
-                case VAULT_PRESS -> {
+                case VAULT_PARK, VAULT_FIRE, VAULT_PRESS -> {
                     if (!selected.treasury() || control.slot >= 0) break;
+                    if (selected!=Mode.CHAIN && control.station!=null) {
+                        control.station.trigger();
+                        break;
+                    }
+                    // A stale fire request just after a distance trigger must not start a second cast.
+                    if (action==Action.VAULT_FIRE) break;
+                    if (action==Action.VAULT_PARK) {
+                        if (selected==Mode.CHAIN) break;
+                        control.station=VaultCast.Station.place(player,selected==Mode.VAULT_SKY);
+                        if (control.station==null)
+                            player.displayClientMessage(Component.translatable("hud.cleavetime.sky_blocked"),true);
+                        break;
+                    }
                     control.slot = player.getInventory().selected;
                     control.lastHurt = player.hurtTime;
                     control.startVault(player);
@@ -745,6 +763,19 @@ public final class SpellNet {
         control.lastHurt = player.hurtTime;
         if (control.ward != null) control.ward.tick(player);
         if (control.chain!=null && control.chain.advance(player)) control.chain=null;
+        if (control.station!=null) {
+            if (!player.isAlive() || player.isRemoved() || player.isSpectator() || !player.mayBuild()) {
+                control.station.close();
+                control.station=null;
+            } else {
+                var shot=control.station.tick(player);
+                if (shot!=null) {
+                    control.volleys.add(shot);
+                    control.station=null;
+                    control.nextVault=player.serverLevel().getGameTime()+1;
+                }
+            }
+        }
         if (control.queuedVault) control.startVault(player);
         if (control.vault != null) {
             var shot = control.vault.tick();
