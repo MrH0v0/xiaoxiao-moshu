@@ -128,7 +128,9 @@ public record FoldField(ResourceLocation dimension, UUID owner, long opened, Vec
         double reach = budget * SCALE;
         List<Span> spans = null;
         for (FoldField field : fields) {
-            if (!field.live(entity.level().getGameTime()) ||
+            // The caster steers normally on both of their roads, even while sprinting.
+            // Other fields, travelers and projectiles still use the folded distances.
+            if (field.owner.equals(entity.getUUID()) || !field.live(entity.level().getGameTime()) ||
                     start.distanceTo(field.origin) > RANGE + RADIUS + reach + 1) continue;
             if (spans == null) spans = new ArrayList<>();
             for (Vec3 end : field.ends) field.intersect(start, direction, end, SCALE, reach, spans);

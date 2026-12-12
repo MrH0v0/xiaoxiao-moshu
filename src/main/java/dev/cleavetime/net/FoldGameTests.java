@@ -86,6 +86,29 @@ public final class FoldGameTests {
     }
 
     @GameTest(template="arena",batch="cleavetime_fold")
+    public static void foldNeverRescalesItsCastersMovement(GameTestHelper test) {
+        try (var mine=new Mine(test,290,true)) {
+            mine.mob(EntityType.ZOMBIE,6,0,0);
+            for(var mode:List.of(Action.SELECT_FOLD,Action.SELECT_FOLD_AUTO)) {
+                mine.act(mode); mine.act(Action.FOLD_PRESS); mine.act(Action.FOLD_RELEASE);
+                for (boolean sprint:List.of(false,true)) {
+                    mine.player.setSprinting(sprint);
+                    for(var step:List.of(new Vec3(-.25,0,0),new Vec3(.3,0,0),new Vec3(-.2,.12,.1))) {
+                        mine.player.setPos(mine.feet);
+                        mine.player.move(MoverType.SELF,step);
+                        test.assertTrue(mine.player.position().distanceTo(mine.feet.add(step))<1e-5,
+                                "Own field altered caster movement "+mode+" sprint="+sprint+" step="+step);
+                    }
+                }
+                mine.player.setPos(mine.feet);
+                mine.player.setSprinting(false);
+                mine.act(Action.FOLD_PRESS); mine.act(Action.FOLD_RELEASE);
+            }
+            test.succeed();
+        }
+    }
+
+    @GameTest(template="arena",batch="cleavetime_fold")
     public static void foldOneTargetChangesTheRoadForEveryTraveler(GameTestHelper test) {
         try (var mine=new Mine(test,44)) {
             var target=mine.mob(EntityType.ZOMBIE,6,0,0);
@@ -120,9 +143,12 @@ public final class FoldGameTests {
             double ordinary=mine.feet.x+4-outside.getX(), folded=mine.feet.x+4-inside.getX();
             test.assertTrue(ordinary>.1 && Math.abs(ordinary-5*folded)<.005,"A moving minecart did not share the fivefold distance");
             mine.player.move(MoverType.SELF,new Vec3(-1,0,0));
-            test.assertTrue(Math.abs(mine.player.getX()-mine.feet.x+5)<.005,"Caster did not traverse five blocks in one ordinary step");
-            mine.player.move(MoverType.SELF,new Vec3(-1,0,0));
-            test.assertTrue(Math.abs(mine.player.getX()-mine.feet.x+6)<.005,"Compression leaked beyond the short lane");
+            test.assertTrue(Math.abs(mine.player.getX()-mine.feet.x+1)<.005,"The caster lurched down the short road");
+            passer.setPos(mine.feet);
+            passer.move(MoverType.SELF,new Vec3(-1,0,0));
+            test.assertTrue(Math.abs(passer.getX()-mine.feet.x+5)<.005,"Short road lost its fivefold compression for travelers");
+            passer.move(MoverType.SELF,new Vec3(-1,0,0));
+            test.assertTrue(Math.abs(passer.getX()-mine.feet.x+6)<.005,"Compression leaked beyond the short lane");
             var buf=new FriendlyByteBuf(Unpooled.buffer());
             try {
                 FoldField.CODEC.encode(buf,field);
@@ -158,9 +184,11 @@ public final class FoldGameTests {
                     "Arrow must fly the longer path without repeatedly damping its stored velocity");
             mine.block(-3,0,0);
             mine.block(-3,1,0);
-            mine.player.move(MoverType.SELF,new Vec3(-1,0,0));
-            double moved=mine.feet.x-mine.player.getX();
+            var traveler=mine.mob(EntityType.PIG,0,0,0);
+            traveler.move(MoverType.SELF,new Vec3(-1,0,0));
+            double moved=mine.feet.x-traveler.getX();
             test.assertTrue(moved>1.9 && moved<2.5,"New obstruction was skipped by compressed travel");
+            traveler.discard();
             mine.player.setPos(mine.feet.add(0,0,4));
             var backArrow=EntityType.ARROW.create(test.getLevel());
             backArrow.setNoGravity(true); backArrow.setPos(mine.feet.add(-.4,1,0));
