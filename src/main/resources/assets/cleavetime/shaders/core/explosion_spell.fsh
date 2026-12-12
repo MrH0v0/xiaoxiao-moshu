@@ -250,7 +250,7 @@ float window(float t, float a, float b, float c, float d) {
     return smoothstep(a,b,t)*(1.-smoothstep(c,d,t));
 }
 
-// Several depths of four-pointed stars converge on the ring. Near ones sweep past the lens.
+// A sparse gold field behind the tiers as they unfold.
 vec3 starfield(vec2 offset, float phase) {
     vec3 light=vec3(0.);
     for (int i=0; i<4; i++) {
@@ -265,8 +265,7 @@ vec3 starfield(vec2 offset, float phase) {
         d*=.77/(pulse*mix(.23,.85,pick*pick));
         float flare=exp(-length(d)*22.)*.94+exp(-sqrt(abs(d.x*d.y))*52.)*exp(-length(d)*5.);
         float halo=exp(-length(d)*12.);
-        vec3 color=.52+.48*cos(29.*pick+vec3(0.,2.1,4.2));
-        color=mix(color,vec3(1.,.59,.05),window(phase,27.,40.,49.,60.)*.85);
+        vec3 color=mix(vec3(1.,.36,.045),vec3(1.,.86,.54),pick);
         light+=window(z,0.,.09,.81,1.)*(color*(1.4*halo+2.1*flare)+.68*flare);
     }
     return light;
@@ -284,8 +283,7 @@ vec4 lens(float fire, float speed, float distance) {
     float radius=length(offset);
     float edge=smoothstep(.26,1.62,radius);
     float flight=fire+76.;
-    float kick=window(flight,0.,2.5,5.,14.);
-    float converge=window(flight,4.,14.,30.,54.);
+    float converge=window(flight,7.,17.,31.,54.);
     float flash=window(fire,-.35,.7,1.9,6.);
     float arrival=fire-distance/speed;
     float push=window(arrival,-2.3,.8,2.,10.);
@@ -304,7 +302,7 @@ vec4 lens(float fire, float speed, float distance) {
 
     float visible=depth>=.999999?1.:smoothstep(.54,.90,length(surface)/max(1.,distance));
     if(visible<=.001) discard;
-    float velocity=edge*(.062*kick+.006*converge+.033*flash+.117*push+.025*tail);
+    float velocity=edge*(.003*converge+.033*flash+.117*push+.025*tail);
     vec2 bent=uv+delta*(refraction*.065-.009*push*radius*radius);
     vec2 stepUV=delta*velocity*.13;
     vec3 color=screen(bent)*.44;
@@ -312,10 +310,10 @@ vec4 lens(float fire, float speed, float distance) {
     vec2 fringe=delta*(.074*velocity+.0055*lip);
     color.r=mix(color.r,screen(bent+fringe).r,.42);
     color.b=mix(color.b,screen(bent-fringe).b,.42);
-    float force=kick+.16*converge+flash+.81*push+.22*tail;
+    float force=.16*converge+flash+.81*push+.22*tail;
     color*=1.-min(.52,edge*force*.36);
     color+=vec3(1.,.88,.72)*(lip*.73+.075*push);
-    if(converge>.001) color+=starfield(offset,flight)*converge*(.24+.23*edge);
+    if(converge>.001) color+=starfield(offset,flight)*converge*(.058+.11*edge);
     color*=1.-.67*window(flight,60.,64.,66.,67.)-.17*window(arrival,-4.,-2.5,-1.8,-.7);
     return ink(color,visible);
 }
@@ -348,6 +346,35 @@ void main() {
         vec4 letters=ink(min(plate.rgb*1.3+vec3(.26,.08,.025),1.),draw*plate.a);
         c=letters+flame*(1.-letters.a*.6);
         c+=glow(vec3(1.,.77,.30)*sparks(p*16.,t)*draw);
+    } else if(kind==16) {
+        float h=.5+.5*p.y;
+        float width=mix(1.,progress,h);
+        float u=h*progress/width;
+        float x=p.x/width;
+        float shape=sin(3.14159*u);
+        float jitter=(noise(vec2(19.*u,t*.21))-.5)*shape;
+        float strand=x+.27*shape+.091*jitter;
+        float twist=sin(11.*u-.32*t)*shape;
+        float wing=abs(strand-.71*twist);
+        float vein=abs(strand+.48*twist+.11*jitter);
+        float thread=band(strand,.024);
+        float braid=.67*band(wing,.009)+.54*band(vein,.009);
+        float light=exp(-abs(strand)*7.)+.25*exp(-wing*15.);
+        c=glow(vec3(1.,.103,.012)*light+vec3(1.,.66,.13)*braid+vec3(1.,1.,.85)*thread);
+    } else if(kind==17) {
+        float h=.5+.5*p.y;
+        float k=floor(t*1.5);
+        float crack=noise(vec2(h*26.,k*.047))-.5;
+        float turn=17.*h+t*.18;
+        float sheath=sin(turn)*.22+.12*crack;
+        float x=p.x+.067*crack;
+        float a=abs(x),taper=1.-smoothstep(.78,1.,h);
+        float ripple=noise(vec2(9.*p.x,h*6.+.22*t));
+        float core=band(x,.030+.094*progress+.025*ripple);
+        float coil=band(abs(x+sheath),.009)+.71*band(abs(x-.84*sheath),.014);
+        float thunder=exp(-a*(6.2-2.7*progress))*(.93+.53*ripple);
+        vec3 color=vec3(1.15,.103,.025)*thunder+vec3(1.,.62,.10)*coil*.65;
+        c=glow((color+vec3(1.32,1.12,.94)*core)*taper);
     } else if(kind==1 || kind==7) {
         float along=.5+.5*p.y;
         float taper=sin(along*3.14159);
@@ -359,14 +386,13 @@ void main() {
         float halo=exp(-abs(x)*(kind==1?3.8:7.));
         float main=exp(-thread*(kind==1?14.:22.));
         vec3 col=kind==1?vec3(.045,.16,1.):vec3(1.,.43,.04);
-        if(kind==1 && seed>=10.) col=.51+.49*cos(vec3(0.,2.,4.)+seed*1.09);
         vec3 lit=kind==1?vec3(.42,.92,1.):vec3(1.,.97,.68);
         vec3 ribbon=col*(halo+main)*1.50+lit*main*streak;
         if(kind==1) {
             ribbon+=lit*exp(-braid*25.)*.52;
             ribbon+=vec3(.68,.85,1.)*sparks(vec2(x*3.+seed,along*14.-t*.21),t);
         }
-        if(kind==1 && seed<10.) {
+        if(kind==1) {
             // Blue in front of orange occludes the inscriptions at the centre of each current.
             c=ink(vec3(.025,.08,.54),(.61*halo+.30*main)*taper)
                     +glow(ribbon*vec3(.61,.77,.82)*taper);
@@ -374,9 +400,8 @@ void main() {
     } else if(kind==2) {
         float spike=exp(-min(abs(p.x),abs(p.y))*39.)*exp(-r*3.);
         float base=exp(-r*4.);
-        vec3 edge=seed>=2.?vec3(.93,.80,1.):vec3(.81,.14,1.);
+        vec3 edge=seed==4.?vec3(1.,.28,.04):seed>=2.?vec3(.93,.80,1.):vec3(.81,.14,1.);
         float star=exp(-r*9.)*2.35+spike*1.62;
-        if(seed==1.) star+=base*(.9+.5*sin(t*1.7));
         c=glow(base*edge*1.6+star*vec3(1.,.98,1.));
     } else if(kind==5 || (kind==3 && seed==0.)) {
         float angle=kind==5?0.:.68-progress*2.38;

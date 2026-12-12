@@ -58,12 +58,21 @@ public record ExplosionView(double lift, double zoom, double pitch, double yaw, 
         // after it has left a readable silhouette against the ground.
         double far=ramp(distance,25,80);
         double close=1-ramp(distance,10,42);
-        double height=ExplosionScene.focusHeight(t)+ (15+5*far)*ramp(fire,2,38)
-                +(12+23*far)*ramp(fire,39,133);
-        double base=Math.atan2(aim.y,aim.horizontalDistance());
-        double lift=Math.toDegrees(Math.atan2(aim.y+height,aim.horizontalDistance())-base);
-        double limit=39-12*close+close*22*pulse(t,0,25,45,63);
-        lift=Math.min(limit,lift)*framing*ramp(aim.horizontalDistance(),.1,3)*(1-ramp(fire,187,249));
+        double flat=aim.horizontalDistance();
+        double base=Math.atan2(aim.y,flat);
+        double spark=aim.y+ExplosionScene.SPARK_HEIGHT;
+        double lift;
+        if (fire<0) {
+            // Ease between viewing angles. Following a linearly rising point at close
+            // range would whip the camera past the horizon and stop it abruptly.
+            double low=Math.min(39-12*close,Math.toDegrees(Math.atan2(spark,flat)-base));
+            double high=Math.min(39+16*close,Math.toDegrees(Math.atan2(spark+17,flat)-base));
+            lift=low*ramp(t,1,17)+(high-low)*pulse(t,5,25,45,62);
+        } else {
+            double height=spark+(15+5*far)*ramp(fire,2,38)+(12+23*far)*ramp(fire,39,133);
+            lift=Math.min(39-12*close,Math.toDegrees(Math.atan2(height,flat)-base));
+        }
+        lift*=framing*ramp(flat,.1,3)*(1-ramp(fire,187,249));
         double push=ramp(t,12,44)*(1-ramp(fire,32,90));
         double zoom=1+framing*(-.17*far*push
                 +(.13+.11*close)*(1-far)*ramp(t,7,27)*(1-ramp(fire,104,192))

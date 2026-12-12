@@ -56,6 +56,8 @@ void main() {
     rock=vec4(0.);
     if(Pass.x==14.) { fragment(); return; }
     p=Position.xy;
+    // Widen the distant end of the channel while keeping its origin on the gem.
+    if(Pass.x==16.) p.x*=mix(1.,Pass.z,.5+.5*p.y);
     vec3 xyz=Center+Across*p.x+Up*p.y;
     gl_Position=(Pass.x==9. || Pass.x==10. || Pass.x==13. || Pass.x==15.)?vec4(p,0.,1.):WorldToClip*vec4(xyz,1.);
 }

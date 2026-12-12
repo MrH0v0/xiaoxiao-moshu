@@ -154,6 +154,42 @@ public final class ExplosionGameTests {
         test.succeed();
     }
     @GameTest(template="arena",batch="cleavetime_explosion")
+    public static void explosionConnectsTheRubyAndDropsTheColumnOnTheLockedPoint(GameTestHelper test) {
+        Vec3 point=new Vec3(0,0,-9);
+        Vec3 seed=point.add(0,ExplosionScene.SPARK_HEIGHT,0);
+        Vec3 eye=new Vec3(0,1.62,0);
+        Vec3 gaze=point.subtract(eye).normalize();
+        var cast=new ExplosionCast(UUID.randomUUID(),Vec3.ZERO,gaze,point,0,ExplosionCast.Stage.RELEASE,160);
+        double last=0;
+        for (int i=1;i<ExplosionCast.POINT;i++) {
+            double now=cast.changed()+i;
+            Vec3 tip=eye.add(.6+.01*i,.46,-1.2);
+            var planes=ExplosionScene.collect(cast,cast.feet(),eye,gaze,1,now,tip);
+            var links=planes.stream().filter(p->p.kind()==ExplosionScene.Kind.LINK).toList();
+            test.assertTrue(links.size()==(i<ExplosionScene.LINK_END?1:0),"Link cut early or lingered at tick "+i);
+            for(var line:links) {
+                test.assertTrue(line.center().subtract(line.up()).distanceTo(tip)<1e-6 &&
+                                line.center().add(line.up()).distanceTo(seed)<1e-6,
+                        "Link slipped off the moving ruby or retargeted the cast");
+            }
+            for (var p:planes) {
+                if (p.kind()==ExplosionScene.Kind.CORE)
+                    test.assertTrue(p.center().equals(tip) || p.center().equals(seed),"A loose projectile reappeared");
+            }
+            if (i==25) test.assertTrue(planes.stream().anyMatch(p->p.kind()==ExplosionScene.Kind.PILLAR &&
+                            p.center().subtract(p.up()).distanceTo(point)<1e-6 && p.up().y>0),
+                    "No downward column reached the locked point");
+            double lift=ExplosionView.sample(cast,eye,gaze,now).lift();
+            test.assertTrue(Math.abs(lift-last)<4.4,"Close framing snapped at tick "+i);
+            last=lift;
+        }
+        var detached=ExplosionScene.collect(cast,cast.feet(),eye,gaze,1,cast.changed()+25);
+        test.assertTrue(detached.stream().noneMatch(p->p.kind()==ExplosionScene.Kind.LINK)
+                        && detached.stream().anyMatch(p->p.kind()==ExplosionScene.Kind.PILLAR),
+                "Switching away must release only the connection to the staff");
+        test.succeed();
+    }
+    @GameTest(template="arena",batch="cleavetime_explosion")
     public static void explosionFramesOnlyTheTargetAndBracesAsTheWaveArrives(GameTestHelper test) {
         var gaze=new Vec3(0,0,-1);
         var near=new Vec3(0,0,34);
@@ -243,6 +279,7 @@ public final class ExplosionGameTests {
             SpellNet.handle(player,SpellNet.Action.EXPLOSION_RELEASE);
             var staff=player.getMainHandItem();
             test.assertTrue(staff.is(CleaveTime.EXPLOSION_STAFF.get()),"First release consumed the projected staff");
+            test.assertTrue(!player.swinging,"A vanilla swing was layered over the channelled release");
             player.getInventory().selected=1;
             SpellNet.handle(player,SpellNet.Action.SELECT_CLEAVE);
             player.getInventory().selected=0;

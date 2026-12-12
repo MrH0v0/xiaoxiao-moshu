@@ -92,7 +92,7 @@ public final class ExplosionCaster {
         return new SwordRelic.Pose(hand.add(axis.normalize().scale(.135*units)),axis,edge,units);
     }
     static SwordRelic.Pose inHand(ExplosionView.Arms p,int sign) {
-        Vec3 axis=new Vec3(sign*(.085-.17*p.lift()-.245*p.drive()+.073*p.brace()),
+        Vec3 axis=new Vec3(sign*(.085-.17*p.lift()-.153*p.drive()+.073*p.brace()),
                 .96,-.22-.097*p.drive()-.10*p.brace());
         return heldAt(p.grip(sign),axis,new Vec3(-sign,-.08,-.30));
     }

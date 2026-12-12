@@ -8,8 +8,9 @@ import net.minecraft.world.phys.Vec3;
 /** World-space arrays and cel effects shared by the game and the offscreen preview. */
 public final class ExplosionScene {
     public enum Kind { ARRAY, FLOW, CORE, WAVE, FIRE, CROSS, NEGATIVE, RAY, EJECTA, GROUND, EXPOSURE, ARC, IGNITION,
-        CLOUD, FRAGMENTS, LENS }
+        CLOUD, FRAGMENTS, LENS, LINK, PILLAR }
     public static final int FRAGMENTS=320;
+    public static final int LINK_END=42;
     public record Plane(Kind kind, Vec3 center, Vec3 across, Vec3 up, double clock, double progress, double seed, double alpha) {}
     private static final Vec3 UP = new Vec3(0,1,0);
     private static final double TURN = Math.PI*2;
@@ -20,9 +21,10 @@ public final class ExplosionScene {
         return SPARK_HEIGHT*ease((t-4)/20)+17*ease((t-9)/22)*(1-ease((t-43)/19));
     }
     private final Vec3 eye, feet, target, forward, right, palm;
+    private final boolean attached;
     private final List<Plane> planes = new ArrayList<>(48);
 
-    private ExplosionScene(ExplosionCast cast, Vec3 feet, Vec3 eye, Vec3 gaze, int hand, Vec3 glow,double now) {
+    private ExplosionScene(ExplosionCast cast, Vec3 feet, Vec3 eye, Vec3 gaze, int hand, Vec3 glow) {
         this.feet = feet; this.target = cast.target(); this.eye = eye;
         Vec3 aim = target.subtract(feet).multiply(1,0,1);
         if (aim.lengthSqr()<.001) aim = cast.forward().multiply(1,0,1);
@@ -31,8 +33,8 @@ public final class ExplosionScene {
         Vec3 handRight=gaze.cross(UP);
         if (handRight.lengthSqr()<.001) handRight=right;
         Vec3 source=feet.add(0,1.86,0).add(gaze.scale(1.08)).add(handRight.normalize().scale(.55*hand));
-        double detach=cast.stage()==ExplosionCast.Stage.RELEASE ? ease((now-cast.changed()-6)/12) : 0;
-        palm=glow==null ? source : glow.lerp(source,detach);
+        attached=glow!=null;
+        palm=attached ? glow : source;
     }
     public static List<Plane> collect(ExplosionCast cast, Vec3 feet, Vec3 eye, Vec3 gaze, int hand, double now) {
         return collect(cast,feet,eye,gaze,hand,now,null);
@@ -40,14 +42,14 @@ public final class ExplosionScene {
     public static List<Plane> collect(ExplosionCast cast, Vec3 feet, Vec3 eye, Vec3 gaze, int hand, double now, Vec3 glow) {
         if (now<cast.opened() || cast.stage()==ExplosionCast.Stage.CANCEL && cast.changed()<cast.opened())
             return List.of();
-        var scene = new ExplosionScene(cast, feet, eye, gaze, hand,glow,now);
+        var scene = new ExplosionScene(cast, feet, eye, gaze, hand,glow);
         double age = Math.max(0,now-cast.opened());
         double change = Math.max(0,now-cast.changed());
         switch (cast.stage()) {
             case CHANT -> scene.array(age,1);
             case CANCEL -> scene.array(Math.max(0,cast.changed()-cast.opened()),1-ease(change/ExplosionCast.CANCEL_TAIL));
             case RELEASE -> {
-                if (change < 21) scene.array(cast.changed()-cast.opened()+change,1-ease(change/21));
+                if (change < 10) scene.array(cast.changed()-cast.opened()+change,1-ease(change/10));
                 if (change < ExplosionCast.POINT) scene.discharge(change);
                 else scene.impact(change-ExplosionCast.POINT);
             }
@@ -146,40 +148,49 @@ public final class ExplosionScene {
     }
     private void discharge(double t) {
         Vec3 seed=target.add(0,SPARK_HEIGHT,0);
-        double span=.32+.68*ease((target.distanceTo(feet)-8)/57);
+        double span=.225+.775*ease((target.distanceTo(feet)-8)/57);
         Vec3 apex=seed.add(0,10+11*span,0);
-        double surge=ease(t/10);
-        cel(Kind.CORE,palm,.56+.94*surge,.60+1.01*surge,t,1,1,1-ease((t-5)/9));
-        double travel=ease((t-4)/32);
-        Vec3 nose=palm.lerp(apex,travel).add(0,Math.sin(travel*Math.PI)*6.5,0);
-        // Rainbow streams leave the hand together, then break into a rain of gold threads.
-        for (int i=0;i<7;i++) {
-            double old=ease((t-15-i*1.4)/32);
-            double s=Math.sin(old*Math.PI);
-            Vec3 tail=palm.lerp(apex,old).add(0,s*(6.5+Math.sin(i*2.4)*2.5),0)
-                    .add(right.scale(Math.cos(i*2.4)*3*s));
-            ribbon(Kind.FLOW,tail,nose,1.2+travel*1.45,t,1,10+i,1-ease((t-38)/13));
+        // The ruby and the locked point ignite together. Only the ruby follows the hand.
+        double charge=ease(t/3);
+        double link=charge*(1-ease((t-29)/(LINK_END-29)));
+        if (attached && link>.003) {
+            double taper=Math.clamp(eye.distanceTo(seed)/Math.max(.5,eye.distanceTo(palm)),1.,48.);
+            ribbon(Kind.LINK,palm,seed,.175,t,taper,0,link);
+            cel(Kind.CORE,palm,.32,.32,t,1,2,.74*link);
+            Vec3 axis=seed.subtract(palm).normalize();
+            Vec3 across=cameraRight(axis);
+            double seal=ease((t-1)/5);
+            disk(Kind.ARRAY,palm.add(axis.scale(.10)),across,across.cross(axis),
+                    .13+.16*seal,-.048*t,t,seal,7,.84*link*seal);
         }
-        double size=.45+9.6*span*travel;
-        cel(Kind.CORE,nose,size,size,t,1,1,1-ease((t-36)/12));
-        double open=ease((t-17)/16), collapse=ease((t-52)/11);
+        double collapse=ease((t-51)/12);
+        double live=charge*(1-collapse);
+        double ground=span*(3.8+9.8*ease((t-3)/16))*(1-.81*collapse);
+        disk(Kind.ARRAY,target.add(0,.125,0),right,forward,ground,-t*.028,t,charge,5,.96*live);
+        cel(Kind.CORE,seed,span*4.7,span*4.7,t,1,2,live);
+        cel(Kind.CORE,seed,26*span,2.4*span,t,1,4,live*(1-ease((t-9)/13)));
+        // The tiers unfold over the target, then a stroke descends through them.
+        double strike=ease((t-35)/9);
+        double open=ease((t-1)/14);
         double halo=open*(1-collapse);
         Vec3 throat=apex.lerp(seed,collapse);
-        if (halo<.002) return;
+        Vec3 top=throat.add(0,span*8*halo,0);
+        Vec3 base=top.lerp(target,ease((t-11)/12));
+        ribbon(Kind.PILLAR,base,top,span*(2.95+3.2*strike),t,strike,0,live);
         for (int i=0;i<3;i++) {
-            double fill=ease((t-17-i*3)/15);
-            Vec3 center=throat.add(0,(i-1)*8*span*halo,0);
+            double fill=ease((t-1-(2-i)*3)/12);
+            Vec3 center=throat.add(0,(i-1)*8*span*(1-collapse),0);
             disk(Kind.ARRAY,center,right,forward,(20+i*13)*span*halo,t*(i==1?-.026:.035),
                     t,fill,5,halo*fill);
         }
-        for (int i=0;i<36;i++) {
+        if (t>16 && halo>.003) for (int i=0;i<36;i++) {
             double a=i*2.40+t*.009;
             double r=(7+33*Math.sqrt((i+.5)/36))*span*halo;
             Vec3 start=throat.add(r*Math.cos(a),8*span*halo,r*Math.sin(a));
-            double progress=ease((t-26-(i*7)%13)/13);
+            double progress=ease((t-16-(i*7)%13)/15);
             ribbon(Kind.RAY,start,start.lerp(seed,progress),i%6==0?2.2:.91,t,1,i,halo);
         }
-        cel(Kind.CORE,seed,5.5,5.5,t,1,2,halo*ease((t-46)/9));
+        cel(Kind.CORE,seed,5.5,5.5,t,1,2,halo*strike);
     }
     private void impact(double t) {
         double frame=t*1.5;

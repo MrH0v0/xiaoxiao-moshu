@@ -18,7 +18,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -57,7 +56,6 @@ public final class ExplosionSpell {
         if (level.getGameTime() - cast.opened() < ExplosionCast.CHARGE) { cancel(); return; }
         change(Stage.RELEASE, player.position(), player.getLookAngle());
         committed.computeIfAbsent(level, ignored -> new ArrayList<>()).add(this);
-        player.swing(InteractionHand.MAIN_HAND, false);
         level.playSound(null, player.getX(), player.getEyeY(), player.getZ(), CleaveTime.EXPLOSION_CALL.get(),
                 SoundSource.PLAYERS, 1, 1);
     }

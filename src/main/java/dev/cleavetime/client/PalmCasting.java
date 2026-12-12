@@ -114,7 +114,9 @@ public final class PalmCasting {
             var a=ExplosionCaster.inHand(staff,side);
             Vec3 axis=right.scale(a.axis().x).add(up.scale(a.axis().y)).subtract(forward.scale(a.axis().z));
             Vec3 edge=right.scale(a.cross().x).add(up.scale(a.cross().y)).subtract(forward.scale(a.cross().z));
-            ProjectedRelic.draw(mat,out,light,null,ExplosionCaster.heldAt(grip,axis,edge),staff.material());
+            var pose=ExplosionCaster.heldAt(grip,axis,edge);
+            ProjectedRelic.draw(mat,out,light,null,pose,staff.material());
+            if(staff.lift()>0) ExplosionEffects.bodyTip(p.getUUID(),mat.last().pose(),pose);
         }else{
             new Pattern(mat,out,s,grip.add(forward.scale(.19)),right,up).draw();
         }
