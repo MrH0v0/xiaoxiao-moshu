@@ -86,16 +86,15 @@ public final class ExplosionCaster {
         if (solid) return new ExplosionView.Arms(p.lift(),p.drive(),p.brace(),1);
         return p.material()>0 ? p : null;
     }
-    static SwordRelic.Pose inHand(ExplosionView.Arms p,int sign) {
-        Vec3 axis=new Vec3(.52*sign,.83-.35*p.drive(),-.18-.47*p.drive()).normalize();
-        Vec3 edge=axis.cross(new Vec3(.78*sign,-.36,-.60)).scale(sign);
-        double idle=p.material()*(1-p.lift())*(1-p.brace());
-        var grip=p.grip(sign).add(.055*sign*idle,-.12*idle,-.05*idle);
-        return new SwordRelic.Pose(grip,axis,edge);
+    // Put the fist on the lower part of the white binding in both cameras.
+    static SwordRelic.Pose heldAt(Vec3 hand,Vec3 axis,Vec3 edge) {
+        double units=1.075;
+        return new SwordRelic.Pose(hand.add(axis.normalize().scale(.135*units)),axis,edge,units);
     }
-    static Vec3 contact(ExplosionView.Arms p,SwordRelic.Pose pose) {
-        double hold=ExplosionScene.ease(Math.max(p.lift(),p.brace())*1.45);
-        return pose.grip().subtract(pose.axis().scale(.54*p.material()*(1-hold)));
+    static SwordRelic.Pose inHand(ExplosionView.Arms p,int sign) {
+        Vec3 axis=new Vec3(sign*(.085-.17*p.lift()-.245*p.drive()+.073*p.brace()),
+                .96,-.22-.097*p.drive()-.10*p.brace());
+        return heldAt(p.grip(sign),axis,new Vec3(-sign,-.08,-.30));
     }
     public static void poseBody(PlayerModel<?> m,LivingEntity actor,float partial) {
         var p=pose(actor,partial);
@@ -104,8 +103,8 @@ public final class ExplosionCaster {
         var hand=left?m.leftArm:m.rightArm;
         double hold=Math.max(p.lift(),p.drive());
         if (hold+p.brace()<.001) return;
-        hand.xRot+=(float)((-1.95+m.head.xRot-hand.xRot)*hold+.63*p.drive()-.79*p.brace());
-        hand.zRot+=(float)((left?1:-1)*(.31*p.lift()+.12*p.drive()-.48*p.brace()));
+        hand.xRot+=(float)((-1.53+m.head.xRot-hand.xRot)*hold-.10*p.drive()-.79*p.brace());
+        hand.zRot+=(float)((left?1:-1)*(.22*p.lift()-.10*p.drive()-.32*p.brace()));
         m.leftSleeve.copyFrom(m.leftArm); m.rightSleeve.copyFrom(m.rightArm);
     }
     private static ExplosionView lens(Minecraft game,double partial) {

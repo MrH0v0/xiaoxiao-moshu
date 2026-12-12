@@ -135,6 +135,25 @@ public final class ExplosionGameTests {
         test.succeed();
     }
     @GameTest(template="arena",batch="cleavetime_explosion")
+    public static void explosionKeepsTheWristPlantedDuringRelease(GameTestHelper test) {
+        var eye=new Vec3(0,1.62,32);
+        var gaze=eye.reverse().normalize();
+        var cast=new ExplosionCast(UUID.randomUUID(),eye,gaze,Vec3.ZERO,0,ExplosionCast.Stage.RELEASE,160);
+        var held=ExplosionView.arms(cast,eye,cast.changed()).grip(1);
+        for (int tick=0;tick<=36;tick++) {
+            double now=cast.changed()+tick;
+            var arm=ExplosionView.arms(cast,eye,now);
+            var hand=arm.grip(1);
+            test.assertTrue(arm.lift()==1 && hand.distanceTo(held)<.06 && hand.x>.6
+                            && arm.grip(-1).equals(hand.multiply(-1,1,1)),
+                    "The casting wrist thrust forward, dropped or crossed the sight line at tick "+tick);
+            if (tick>=6) test.assertTrue(arm.drive()==1,"The staff returned before the seal was established");
+            var view=ExplosionView.sample(cast,eye,gaze,now);
+            test.assertTrue(view.pitch()==0 && view.roll()==0,"Early throw recoil before ignition");
+        }
+        test.succeed();
+    }
+    @GameTest(template="arena",batch="cleavetime_explosion")
     public static void explosionFramesOnlyTheTargetAndBracesAsTheWaveArrives(GameTestHelper test) {
         var gaze=new Vec3(0,0,-1);
         var near=new Vec3(0,0,34);

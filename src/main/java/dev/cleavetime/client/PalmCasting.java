@@ -70,14 +70,12 @@ public final class PalmCasting {
             e.setCanceled(true);
             var pose=ExplosionCaster.inHand(staff,sign);
             mat.pushPose();
-            if(staff.material()<1 || staff.lift()>0 || staff.brace()>0) {
-                Vec3 contact=ExplosionCaster.contact(staff,pose);
-                SwordArms.drawViewArm(mat,out,SwordRelic.lit(e.getPackedLight(),.32+.4*staff.brace()),p,p.getMainArm(),
-                        SwordArms.centered(contact,p.getMainArm()));
-            } else {
+            if(staff.material()==1 && staff.lift()==0 && staff.brace()==0) {
                 SwordCarry.moveHand(mat,p.getMainArm(),e.getSwingProgress(),e.getEquipProgress());
                 mat.translate(-.56F*sign,.52F,.72F);
             }
+            SwordArms.drawViewArm(mat,out,SwordRelic.lit(e.getPackedLight(),.32+.4*staff.brace()),p,p.getMainArm(),
+                    SwordArms.centered(staff.grip(sign),p.getMainArm()));
             ProjectedRelic.draw(mat,out,e.getPackedLight(),null,pose,staff.material());
             mat.popPose();
             return;
@@ -116,7 +114,7 @@ public final class PalmCasting {
             var a=ExplosionCaster.inHand(staff,side);
             Vec3 axis=right.scale(a.axis().x).add(up.scale(a.axis().y)).subtract(forward.scale(a.axis().z));
             Vec3 edge=right.scale(a.cross().x).add(up.scale(a.cross().y)).subtract(forward.scale(a.cross().z));
-            ProjectedRelic.draw(mat,out,light,null,new SwordRelic.Pose(grip,axis,edge),staff.material());
+            ProjectedRelic.draw(mat,out,light,null,ExplosionCaster.heldAt(grip,axis,edge),staff.material());
         }else{
             new Pattern(mat,out,s,grip.add(forward.scale(.19)),right,up).draw();
         }
