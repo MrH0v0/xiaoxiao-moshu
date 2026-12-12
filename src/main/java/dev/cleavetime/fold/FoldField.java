@@ -18,14 +18,24 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.Event;
+import net.neoforged.neoforge.common.NeoForge;
 
 /** The same finite lengths drive movement, arrows and the world-space refraction. */
 public record FoldField(ResourceLocation dimension, UUID owner, long opened, Vec3 origin, boolean automatic,
                         List<Vec3> ends, Vec3 retreat, Map<Integer, Integer> targets) implements CustomPacketPayload {
-    public static final int DURATION = 100;
+    public static final int DURATION_SECONDS = 10;
+    public static final int DURATION = DURATION_SECONDS * 20;
     public static final int RANGE = 16;
     public static final double RADIUS = 1.55;
     public static final double SCALE = 5;
+    // Negative opening times are close notices. Both forms close a field on older clients.
+    private static final long CLOSED = -1, RETURNED = -2;
+
+    public static final class StarReturn extends Event {
+        public final FoldField previous;
+        private StarReturn(FoldField previous) { this.previous = previous; }
+    }
     static final int MAX_ENDS = 96;
     private static final double EPS = 1e-7;
     private static final Map<Level, Map<UUID, FoldField>> FIELDS = new ConcurrentHashMap<>();
@@ -68,14 +78,31 @@ public record FoldField(ResourceLocation dimension, UUID owner, long opened, Vec
 
     @Override public Type<FoldField> type() { return TYPE; }
 
-    public boolean live(long tick) { return opened >= 0 && tick < opened + DURATION; }
+    public int remainingTicks(long tick) {
+        return opened < 0 ? 0 : (int)Math.clamp(opened + DURATION - tick, 0L, (long)DURATION);
+    }
+
+    public boolean live(long tick) { return remainingTicks(tick) > 0; }
+
+    public static FoldField active(Entity owner) {
+        var level = owner.level();
+        var fields = FIELDS.get(level);
+        FoldField field = fields == null ? null : fields.get(owner.getUUID());
+        return field != null && field.live(level.getGameTime()) ? field : null;
+    }
+
+    public FoldField closing(boolean turned) {
+        return new FoldField(dimension,owner,turned ? RETURNED : CLOSED,origin,automatic,List.of(),null,Map.of());
+    }
 
     public void apply(Level level) {
         if (!level.dimension().location().equals(dimension)) return;
         if (live(level.getGameTime())) FIELDS.computeIfAbsent(level, l -> new ConcurrentHashMap<>()).put(owner, this);
         else {
             var fields = FIELDS.get(level);
-            if (fields != null) fields.remove(owner);
+            FoldField previous = fields == null ? null : fields.remove(owner);
+            if (opened == RETURNED && previous != null && level.isClientSide())
+                NeoForge.EVENT_BUS.post(new StarReturn(previous));
         }
     }
 
@@ -113,7 +140,9 @@ public record FoldField(ResourceLocation dimension, UUID owner, long opened, Vec
         double reach = budget * SCALE;
         List<Span> spans = null;
         for (FoldField field : fields) {
-            if (!field.live(entity.level().getGameTime()) ||
+            // The caster steers normally on both of their roads, even while sprinting.
+            // Other fields, travelers and projectiles still use the folded distances.
+            if (field.owner.equals(entity.getUUID()) || !field.live(entity.level().getGameTime()) ||
                     start.distanceTo(field.origin) > RANGE + RADIUS + reach + 1) continue;
             if (spans == null) spans = new ArrayList<>();
             for (Vec3 end : field.ends) field.intersect(start, direction, end, SCALE, reach, spans);

@@ -197,7 +197,7 @@ public final class SpellNet {
         final List<SwordBeam.Flight> strokes = new ArrayList<>();
         int slot = -1;
         Vec3 aimForward;
-        FoldSpell.Aim foldAim;
+        boolean foldHeld;
         RhoAias ward;
         ExplosionSpell explosion;
         EaCast ea;
@@ -217,7 +217,7 @@ public final class SpellNet {
         Controls(ServerLevel level) { this.level = level; }
         boolean casting() { return phase == Phase.CHARGING || phase == Phase.READY; }
         State state() {
-            return new State(activeMode(), aimForward != null || foldAim != null, phase, ticks, sealOrigin, facing, castId,
+            return new State(activeMode(), aimForward != null || foldHeld, phase, ticks, sealOrigin, facing, castId,
                     phase == Phase.RELEASED ? rewoundBlocks : List.of(), center, swordTicks, phase == Phase.RELEASED ? releasedAt : -1, introTicks);
         }
         void end(Phase result) {
@@ -234,7 +234,7 @@ public final class SpellNet {
             if (explosion != null) { explosion.cancel(); explosion = null; }
             if (ward != null) { ward.close(); ward = null; }
             aimForward = null;
-            foldAim = null;
+            foldHeld = false;
             swordTicks = introTicks = -1;
             pressure = null;
             if (casting()) end(Phase.CANCELLED);
@@ -426,7 +426,12 @@ public final class SpellNet {
                     }
                     for (Mode mode : Mode.values()) {
                         if (mode.select == action && mode != control.mode) {
-                            control.interrupt();
+                            if (mode.fold() && !FoldSpell.switchMode(player,mode == Mode.FOLD_AUTO)) {
+                                player.displayClientMessage(Component.translatable("message.cleavetime.fold_target", FoldField.RANGE),true);
+                                control.last = null; // Correct the client's optimistic key switch.
+                                break;
+                            }
+                            if (!(control.foldHeld && mode.fold())) control.interrupt();
                             control.mode = mode;
                             break;
                         }
@@ -485,20 +490,16 @@ public final class SpellNet {
                     control.slot = -1;
                 }
                 case FOLD_PRESS -> {
-                    if (!control.mode.fold() || control.foldAim != null || FoldSpell.dispel(player)) break;
-                    control.foldAim = FoldSpell.aim(player, control.mode == Mode.FOLD_AUTO);
-                    if (control.foldAim == null) {
-                        player.displayClientMessage(Component.translatable("message.cleavetime.fold_target", FoldField.RANGE), true);
-                    } else {
-                        control.slot = player.getInventory().selected;
-                        control.lastHurt = player.hurtTime;
-                    }
+                    if (!control.mode.fold() || control.foldHeld || FoldSpell.dispel(player)) break;
+                    control.foldHeld = true;
+                    control.slot = player.getInventory().selected;
+                    control.lastHurt = player.hurtTime;
                 }
                 case FOLD_RELEASE -> {
-                    if (!control.mode.fold() || control.foldAim == null) break;
-                    var aim = control.foldAim;
+                    if (!control.mode.fold() || !control.foldHeld) break;
+                    var aim = FoldSpell.aim(player, control.mode == Mode.FOLD_AUTO);
                     control.interrupt();
-                    if (FoldSpell.open(player, aim)) player.swing(InteractionHand.MAIN_HAND, false);
+                    if (aim != null && FoldSpell.open(player, aim)) player.swing(InteractionHand.MAIN_HAND, false);
                     else player.displayClientMessage(Component.translatable("message.cleavetime.fold_target", FoldField.RANGE), true);
                 }
                 case TIME_PRESS -> {

@@ -11,6 +11,7 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.cleavetime.CleaveTime;
 import dev.cleavetime.fold.FoldField;
 import dev.cleavetime.fold.FoldGait;
+import dev.cleavetime.fold.FoldProjectiles;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
@@ -18,8 +19,10 @@ import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -31,6 +34,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL14;
 import org.lwjgl.opengl.GL30;
 
 @EventBusSubscriber(modid="cleavetime", value=Dist.CLIENT)
@@ -50,7 +54,26 @@ public final class AbyssFoldEffects {
                     * Mth.clamp(1-(now-seen)/6,0,1));
         }
     }
-    private static ShaderInstance shader, roadShader, composite;
+    private static final Map<Integer, Contact> contacts = new HashMap<>();
+    private static final class Contact {
+        final long caught;
+        final UUID owner;
+        final long opened;
+        long seen;
+        double primed = -1, returned = -1;
+        Vec3 point, axis;
+
+        Contact(long caught, FoldField field) {
+            this.caught = caught;
+            owner = field.owner();
+            opened = field.opened();
+        }
+
+        boolean belongsTo(FoldField field) {
+            return opened == field.opened() && owner.equals(field.owner());
+        }
+    }
+    private static ShaderInstance shader, roadShader, composite, contactShader;
     private static TextureTarget scene, moving;
     private static ClientLevel world;
     private static int lastStride = -1;
@@ -67,6 +90,8 @@ public final class AbyssFoldEffects {
                     DefaultVertexFormat.BLOCK), compiled -> roadShader = compiled);
             event.registerShader(new ShaderInstance(event.getResourceProvider(), CleaveTime.id("fold_composite"),
                     DefaultVertexFormat.POSITION), compiled -> composite = compiled);
+            event.registerShader(new ShaderInstance(event.getResourceProvider(), CleaveTime.id("fold_contact"),
+                    DefaultVertexFormat.POSITION), compiled -> contactShader = compiled);
         }
     }
 
@@ -81,6 +106,31 @@ public final class AbyssFoldEffects {
     private static void clearEchoes() {
         echoes.values().forEach(e -> e.roads.close());
         echoes.clear();
+        contacts.clear();
+    }
+
+    @SubscribeEvent public static void suspended(FoldProjectiles.Suspended event) {
+        var shot = event.shot;
+        if (shot.level() != world) return;
+        long tick = world.getGameTime();
+        Contact contact = contacts.get(shot.getId());
+        if (contact == null || tick - contact.seen > 1 || !contact.belongsTo(event.field)) {
+            contact = new Contact(tick,event.field);
+            contacts.put(shot.getId(), contact);
+        }
+        contact.seen = tick;
+        contact.point = shot.position();
+        // The suspension check accepts nonzero speeds below Vec3.normalize's cutoff.
+        Vec3 speed = shot.getDeltaMovement();
+        contact.axis = speed.scale(1 / speed.length());
+    }
+
+    @SubscribeEvent public static void returned(FoldField.StarReturn event) {
+        if (world == null) return;
+        long now = world.getGameTime();
+        for (Contact contact : contacts.values()) {
+            if (contact.belongsTo(event.previous) && now-contact.seen<=1) contact.returned = now;
+        }
     }
 
     @SubscribeEvent public static void walkingInput(ClientTickEvent.Post event) {
@@ -117,7 +167,9 @@ public final class AbyssFoldEffects {
             e.roads.close();
             return true;
         });
-        if (echoes.isEmpty()) return;
+        contacts.values().removeIf(contact -> contact.returned >= 0
+                ? now-contact.returned >= 9 : now-contact.seen >= 5);
+        if (echoes.isEmpty() && contacts.isEmpty()) return;
 
         var main = game.getMainRenderTarget();
         copyScene(main);
@@ -164,6 +216,7 @@ public final class AbyssFoldEffects {
                 }
             }
             if (count > 0) flush(count);
+            if (!contacts.isEmpty() && contactShader != null) drawContacts(projection,event.getFrustum(),eye,now,partial,bend);
         } finally {
             main.bindWrite(false);
             for (int i=0;i<textures.length;i++) RenderSystem.setShaderTexture(i,textures[i]);
@@ -172,6 +225,53 @@ public final class AbyssFoldEffects {
             RenderSystem.depthMask(write);
             if (test) RenderSystem.enableDepthTest(); else RenderSystem.disableDepthTest();
             if (blend) RenderSystem.enableBlend();
+        }
+    }
+
+    // Each facet occupies a small world-space quad. The mine occludes it and the projectile renders over it.
+    private static void drawContacts(Matrix4f projection, Frustum frustum, Vec3 eye, double now, float partial, float bend) {
+        int src = GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB), dst = GL11.glGetInteger(GL14.GL_BLEND_DST_RGB);
+        int srcAlpha = GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA), dstAlpha = GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA);
+        try {
+            RenderSystem.enableDepthTest();
+            RenderSystem.depthFunc(GL11.GL_LEQUAL);
+            RenderSystem.enableBlend();
+            RenderSystem.blendFuncSeparate(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            RenderSystem.setShader(() -> contactShader);
+            contactShader.getUniform("WorldToClip").set(projection);
+            contactShader.getUniform("Bend").set(bend);
+            var player = Minecraft.getInstance().player;
+            for (var entry : contacts.entrySet()) {
+                Contact contact = entry.getValue();
+                boolean ready = player != null && player.isShiftKeyDown() && player.getUUID().equals(contact.owner);
+                if (!ready) contact.primed = -1;
+                else if (contact.primed < 0) contact.primed = now;
+                Vec3 p = contact.point.subtract(eye);
+                if (p.lengthSqr() < .25 || p.lengthSqr() > 48*48) continue;
+                double size = contact.returned < 0 ? 1.4 : 2.1;
+                if (!frustum.isVisible(AABB.ofSize(contact.point,size,size,size))) continue;
+                Vec3 axis = contact.axis;
+                float burst = contact.returned < 0 ? -1 : (float)(now-contact.returned);
+                float release = burst >= 0 ? 0 : Mth.clamp((float)(now-contact.seen-1)/4,0,1);
+                float prime = burst >= 0 ? 1 : ready ? Mth.clamp((float)(now-contact.primed)/4,0,1) : 0;
+                contactShader.getUniform("Contact").set((float)p.x,(float)p.y,(float)p.z,(float)(now-contact.caught));
+                contactShader.getUniform("Flight").set((float)axis.x,(float)axis.y,(float)axis.z,release);
+                contactShader.getUniform("Star").set(prime,burst,0f);
+                quad();
+                // The second crease follows the real flight. Do not draw a predicted trail through an obstruction.
+                if (burst < 0 || burst >= 4) continue;
+                var shot = world.getEntity(entry.getKey());
+                if (shot == null) continue;
+                Vec3 step = shot.getPosition(partial).subtract(contact.point);
+                if (step.dot(axis) >= -.02 || step.lengthSqr() >= 36) continue;
+                Vec3 echo = p.add(step.scale(.62));
+                contactShader.getUniform("Contact").set((float)echo.x,(float)echo.y,(float)echo.z,(float)(now-contact.caught));
+                contactShader.getUniform("Star").set(1f,burst,1f);
+                quad();
+            }
+        } finally {
+            RenderSystem.blendFuncSeparate(src,dst,srcAlpha,dstAlpha);
+            RenderSystem.disableBlend();
         }
     }
 

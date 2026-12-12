@@ -165,6 +165,8 @@ public final class StaffControls {
     @SubscribeEvent
     public static void key(InputEvent.Key event) {
         Minecraft game = Minecraft.getInstance();
+        // Consume the binding before a right-button release in the same tick.
+        switchFoldIfPressed(game);
         if (event.getKey() == GLFW.GLFW_KEY_ESCAPE && event.getAction() == GLFW.GLFW_PRESS) endHold(false);
         if (event.getKey() != GLFW.GLFW_KEY_TAB) return;
         if (event.getAction() == GLFW.GLFW_RELEASE) tabTicks = -1;
@@ -172,10 +174,22 @@ public final class StaffControls {
                 && game.mouseHandler.isMouseGrabbed()) tabTicks = 0;
     }
 
+    private static void switchFoldIfPressed(Minecraft game) {
+        if (!FoldControls.switchPressed() || !mode.fold() || !holding(game) || !available(game)
+                || game.screen != null || !game.mouseHandler.isMouseGrabbed()) return;
+        tabTicks = -1;
+        select(mode == Mode.FOLD ? Mode.FOLD_AUTO : Mode.FOLD);
+    }
+
     static void select(Mode next) {
-        spellSlot = Minecraft.getInstance().player.getInventory().selected;
+        Minecraft game = Minecraft.getInstance();
+        spellSlot = game.player.getInventory().selected;
         if (mode == next) return;
-        endHold(false);
+        if (next.fold()) sendCurrentRotation(game);
+        if (next.fold() && heldMode != null && heldMode.fold() && canHold(game)) {
+            heldMode = next;
+            PalmCasting.begin(game, next);
+        } else endHold(false);
         mode = next;
         resetGesture();
         modeGrace = 12;
@@ -216,8 +230,11 @@ public final class StaffControls {
         }
         if (event.getButton() != GLFW.GLFW_MOUSE_BUTTON_RIGHT) return;
         Minecraft game = Minecraft.getInstance();
+        if (heldMode != null && heldMode.fold()) switchFoldIfPressed(game);
         if (event.getAction() == GLFW.GLFW_RELEASE && heldMode != null) {
-            endHold(canHold(game));
+            boolean release = canHold(game);
+            if (release && heldMode.fold()) sendCurrentRotation(game);
+            endHold(release);
             event.setCanceled(true);
             return;
         }
@@ -323,6 +340,7 @@ public final class StaffControls {
         if (resultTicks > 0 && !awaitingReveal) resultTicks--;
         if (!available(game) || game.screen != null) tabTicks = -1;
         if (heldMode != null && !canHold(game)) endHold(false);
+        switchFoldIfPressed(game); // Also support mouse-button bindings.
         if (heldMode == Mode.EA && !eaLiftRequested && game.options.keyJump.isDown()) {
             eaLiftRequested = true;
             SpellNet.send(Action.EA_RISE);
@@ -362,7 +380,10 @@ public final class StaffControls {
     @SubscribeEvent
     public static void hud(RenderGuiEvent.Post event) {
         Minecraft game = Minecraft.getInstance();
-        if (!holding(game) || game.screen != null || game.options.hideGui) return;
+        if (game.player == null || game.screen != null || game.options.hideGui) return;
+        FoldField fold = FoldField.active(game.player);
+        if (fold != null) FoldControls.timer(event.getGuiGraphics(),game,fold);
+        if (!holding(game)) return;
         Mode mode = activeMode(game);
         if (mode.cleave() && (awaitingReveal || pendingCutResult != null || now() - revealTime < RESULT_DELAY_MS
                 || releasedAt != 0 && resultTicks == 0 && now() - releasedAt < 295)) return;
@@ -400,11 +421,7 @@ public final class StaffControls {
                         ? "hud.cleavetime.ward_forming" : "hud.cleavetime.ward_layers",standing);
             }
         } else if (mode.fold()) {
-            String key = mode == Mode.FOLD_AUTO ? "fold_auto" : "fold";
-            if (FoldField.in(game.level).stream().anyMatch(field -> field.owner().equals(game.player.getUUID()) && field.live(game.level.getGameTime())))
-                key = "fold_active";
-            else if (state.aiming() && state.mode() == mode) key = "fold_ready";
-            status = Component.translatable("hud.cleavetime." + key);
+            status = FoldControls.hint(gui,game,mode,heldMode == mode && state.aiming(),fold);
         } else if (mode.sword != null) {
             int ticks = state.mode() == mode ? state.swordTicks() : -1;
             if (ticks < 0 && state.introTicks()<0 && SwordEffects.discharging(mode.sword)) return;
