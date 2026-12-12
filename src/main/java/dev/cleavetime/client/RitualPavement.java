@@ -101,10 +101,12 @@ final class RitualPavement {
     }
 
     static final class Dial {
+        private final double originY;
         private final double[] heights = new double[SIDE * SIDE];
         private final List<List<TileRun>> chapters = new ArrayList<>(12);
 
         Dial(ClientLevel level, Vec3 anchor) {
+            originY = anchor.y+TemporalEffects.SURFACE_OFFSET;
             for (int hour=0; hour<12; hour++) chapters.add(new ArrayList<>());
             int cx = (int)Math.floor(anchor.x), cz = (int)Math.floor(anchor.z);
             int seat = (int)Math.floor(anchor.y);
@@ -117,7 +119,7 @@ final class RitualPavement {
                     int wx = cx+x, wz = cz+z, i = index(x,z);
                     if (x == -R || (wx & 15) == 0) chunk = level.getChunkSource().getChunkNow(wx >> 4,wz >> 4);
                     heights[i] = x*x+z*z > R*R || chunk == null ? Double.NaN
-                            : top(level,chunk,pos,wx,wz,seat,underground) - (anchor.y+.055);
+                            : top(level,chunk,pos,wx,wz,seat,underground) - originY;
                 }
                 int x = -R;
                 while (x <= R) {
@@ -164,7 +166,7 @@ final class RitualPavement {
             if (frame.released()) RewindFinale.chapter(mesh,frame.releaseTicks(),hour);
             for (TileRun row : dial.chapters.get(hour)) {
                 double coverage = Math.clamp(opening * 1.42 - .40 * row.radius / R - withdrawing,0,1);
-                if (coverage > .002) tile(mesh,row.x,row.end,row.z,row.height+.075,row.color,(int)(255*coverage));
+                if (coverage > .002) tile(mesh,dial,row.x,row.end,row.z,row.height+.075,row.color,(int)(255*coverage));
             }
         }
         if (frame.released()) RewindFinale.place(mesh,frame,RewindFinale.Body.FLOOR);
@@ -178,7 +180,7 @@ final class RitualPavement {
             for (int x = -3; x <= 3; x++) {
                 int d = x*x+z*z;
                 double h = dial.heights[index(x,z)];
-                if (d <= 11 && Double.isFinite(h)) tile(mesh,x,x+1,z,h+.42,d <= 3 ? CREAM : BRASS,alpha);
+                if (d <= 11 && Double.isFinite(h)) tile(mesh,dial,x,x+1,z,h+.42,d <= 3 ? CREAM : BRASS,alpha);
             }
         }
     }
@@ -207,14 +209,20 @@ final class RitualPavement {
                     case 1 -> side < width*.62 ? CREAM : BLUE;
                     default -> along > length-4 ? GOLD : RED;
                 };
-                tile(mesh,x,x+1,z,height+lift,color,alpha);
+                tile(mesh,dial,x,x+1,z,height+lift,color,alpha);
             }
         }
     }
 
-    private static void tile(RitualMesh m,int x,int end,int z,double y,int color,int alpha) {
-        m.quad(m.world(x-.5,y,z-.5),m.world(x-.5,y,z+.5),
-                m.world(end-.5,y,z+.5),m.world(end-.5,y,z-.5),color,alpha);
+    private static void tile(RitualMesh m,Dial dial,int x,int end,int z,double y,int color,int alpha) {
+        while (x < end) {
+            int a = RewindReflection.enamel(x,z,dial.originY+y,alpha);
+            int stop = x+1;
+            while (stop < end && RewindReflection.enamel(stop,z,dial.originY+y,alpha) == a) stop++;
+            m.quad(m.world(x-.5,y,z-.5),m.world(x-.5,y,z+.5),
+                    m.world(stop-.5,y,z+.5),m.world(stop-.5,y,z-.5),color,a);
+            x = stop;
+        }
     }
 
     private RitualPavement() {}

@@ -113,6 +113,12 @@ function verify({foundation, strokes, spells}) {
           && e.anchor === 'Cleave.castPath(player.serverLevel(), stroke.eye, stroke.rays, player)') {
         const call = 'Component result = Cleave.castPath(player.serverLevel(), stroke.eye, stroke.rays, player, unbound, sky);';
         assert(source.split('\n').some(line => line.trim() === call),e.file+' missing '+call);
+      } else if (s.id === 'rewind' && e.id === 'restore' && e.kind === 'implementation'
+          && e.file === 'src/main/java/dev/cleavetime/net/SpellNet.java'
+          && e.anchor === 'LocalTime.restore(player, release.targetBlock, pending.point,') {
+        // The sealed restore call predates the landing callback. Verify the locked block and release point.
+        const call = 'LocalTime.Result result = LocalTime.restoreWithLanding(player, release.targetBlock, pending.point, (samples, landing) -> {';
+        assert(source.split('\n').some(line => line.trim() === call),e.file+' missing '+call);
       } else {
         assert(source.includes(e.anchor),e.file+' missing '+e.anchor);
       }

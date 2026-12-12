@@ -1,0 +1,13 @@
+{
+  "vertex": "cleavetime:rewind_model",
+  "fragment": "cleavetime:rewind_model",
+  "samplers": [{"name":"Sampler0"}],
+  "uniforms": [
+    {"name":"WorldToClip","type":"matrix4x4","count":16,"values":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
+    {"name":"Origin","type":"float","count":3,"values":[0,0,0]},
+    {"name":"Wet","type":"int","count":1,"values":[0]},
+    {"name":"Clock","type":"float","count":1,"values":[0]},
+    {"name":"Plane","type":"float","count":1,"values":[0]},
+    {"name":"Lit","type":"float","count":1,"values":[0]}
+  ]
+}

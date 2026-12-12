@@ -24,6 +24,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockEventData;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -432,6 +433,42 @@ public final class LocalTime {
         return timeline == null || timeline.history.size() < HISTORY_TICKS ? null : new RewindPoint(timeline);
     }
 
+    /** Read the first edit at or after the earliest possible release minus twenty seconds.
+     * Never reserve a rewind, load a chunk, serialize a container or write to the world here. */
+    public static Map<BlockPos,BlockState> preview(ServerLevel level, BlockPos center, int ticksUntilReady) {
+        Timeline t = LEVELS.get(level);
+        if (t == null || ticksUntilReady < 0 || ticksUntilReady >= HISTORY_TICKS) return Map.of();
+        long target = t.tick + ticksUntilReady - HISTORY_TICKS;
+        if (target < t.tick - t.history.size()) return Map.of();
+        long tick = t.tick - t.history.size();
+        var seen = new LongOpenHashSet();
+        var cells = new TreeMap<BlockPos,BlockState>(Comparator.comparingDouble((BlockPos p) -> p.distSqr(center))
+                .thenComparingLong(BlockPos::asLong));
+        // Bound work even after a very large terrain cut. Oldest first preserves the
+        // correct historical state of every selected cell even if the scan ends early.
+        int budget = 32768;
+        boolean protectedTerrain = !TerrainDestruction.allowed(level);
+        var frames = new ArrayList<>(t.history);
+        frames.add(t.open);
+        scan: for (Frame f : frames) {
+            if (tick++ < target) continue;
+            for (var entry : f.blocks.entrySet()) {
+                if (--budget < 0) break scan;
+                BlockPos p = entry.getKey();
+                if (p.distSqr(center) > RewindMemory.RADIUS*RewindMemory.RADIUS || !seen.add(p.asLong())) continue;
+                ChunkHistory chunk = t.chunks.get(ChunkPos.asLong(p));
+                if (chunk == null || chunk.since > target ||
+                        level.getChunkSource().getChunkNow(p.getX()>>4,p.getZ()>>4) != chunk.chunk) continue;
+                BlockState old = entry.getValue().state, live = chunk.chunk.getBlockState(p);
+                if (old == live || protectedTerrain && !live.isAir() && live.getBlock() != old.getBlock()) continue;
+                if (old.getRenderShape() != RenderShape.MODEL && live.getRenderShape() != RenderShape.MODEL) continue;
+                cells.put(p,old);
+                if (cells.size() > RewindMemory.LIMIT) cells.pollLastEntry();
+            }
+        }
+        return cells;
+    }
+
     public static Result check(ServerPlayer caster, BlockPos center, RewindPoint point) {
         return rewind(caster, center, point, false, null);
     }
@@ -448,11 +485,16 @@ public final class LocalTime {
 
     public static Result restore(ServerPlayer caster, BlockPos center, RewindPoint point,
                                  java.util.function.Consumer<List<BlockPos>> onRestored) {
+        return rewind(caster, center, point, true, onRestored == null ? null : (samples, landing) -> onRestored.accept(samples));
+    }
+
+    public static Result restoreWithLanding(ServerPlayer caster, BlockPos center, RewindPoint point,
+                                 java.util.function.BiConsumer<List<BlockPos>,BlockPos> onRestored) {
         return rewind(caster, center, point, true, onRestored);
     }
 
     private static Result rewind(ServerPlayer caster, BlockPos center, RewindPoint point, boolean apply,
-                                 java.util.function.Consumer<List<BlockPos>> onRestored) {
+                                 java.util.function.BiConsumer<List<BlockPos>,BlockPos> onRestored) {
         ServerLevel level=caster.serverLevel();
         Timeline t=LEVELS.get(level);
         if (point==null || point.timeline!=t || t.tick-point.releaseTick>t.history.size())
@@ -585,6 +627,20 @@ public final class LocalTime {
             Comparator<BlockPos> nearest = Comparator.comparingDouble((BlockPos p) -> p.distSqr(observer))
                     .thenComparingLong(BlockPos::asLong);
             PriorityQueue<BlockPos> samples = new PriorityQueue<>(MAX_REWOUND_BLOCKS, nearest.reversed());
+            // Keep the existing twelve nearest samples in their original order. A
+            // restored lamp at the break can be farther away than all twelve.
+            class Landing {
+                BlockPos pos;
+                double score = Double.POSITIVE_INFINITY;
+                void consider(BlockPos p, BlockState state) {
+                    if (state.getRenderShape() != RenderShape.MODEL) return;
+                    double d = p.distSqr(center);
+                    if (d <= RewindMemory.RADIUS*RewindMemory.RADIUS && state.getLightEmission(level,p) > 0)
+                        d -= RewindMemory.RADIUS*RewindMemory.RADIUS + 1;
+                    if (d < score || d == score && p.asLong() < pos.asLong()) { score = d; pos = p; }
+                }
+            }
+            Landing landing = new Landing();
             plan.entities.forEach((id,before) -> {
                 if (before==null) level.getEntity(id).discard();
             });
@@ -595,6 +651,7 @@ public final class LocalTime {
                     level.removeBlockEntity(pos);
                     boolean changed = level.setBlock(pos,before.state,2|16|32);
                     if (changed && onRestored != null && level.getBlockState(pos) == before.state) {
+                        landing.consider(pos,before.state);
                         if (samples.size() < MAX_REWOUND_BLOCKS) samples.add(pos);
                         else if (nearest.compare(pos, samples.element()) < 0) {
                             samples.remove();
@@ -644,7 +701,7 @@ public final class LocalTime {
                 });
             }
             sample(level,t,false);
-            if (onRestored != null) onRestored.accept(samples.stream().sorted(nearest).toList());
+            if (onRestored != null) onRestored.accept(samples.stream().sorted(nearest).toList(),landing.pos);
             return Result.SUCCESS;
         } finally {
             t.reservation=null;

@@ -1,6 +1,8 @@
 package dev.cleavetime.client;
 
 import dev.cleavetime.net.SpellNet;
+import dev.cleavetime.time.RewindMemory;
+import dev.cleavetime.time.RewindScene;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.phys.Vec3;
@@ -23,6 +25,7 @@ public final class TemporalEffects {
     private static Release release;
     private record Recovery(SpellNet.State state, double start) {}
     private static Recovery recovery;
+    private static RewindScene.Coda coda;
     private static boolean snapPlayed, recoverySoundPlayed;
 
     @SubscribeEvent
@@ -37,6 +40,8 @@ public final class TemporalEffects {
         }
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
         if (level != game.level) {
+            RewindReflection.reset();
+            coda = null;
             phase = null;
             release = null;
             recovery = null;
@@ -63,9 +68,13 @@ public final class TemporalEffects {
             // that has already finished. The server receipt is required even at the scheduled tick.
             double start = restored.releasedAt() < 0 ? now : restored.releasedAt() + SpellNet.REWIND_RECOVERY_TICK;
             recovery = new Recovery(restored,start);
+            coda = null;
             recoverySoundPlayed = false;
         }
-        if (recovery != null && now-recovery.start >= SpellNet.RELEASE_EFFECT_TICKS) recovery = null;
+        if (recovery != null && now-recovery.start >= RewindScene.END_TICK) {
+            recovery = null;
+            coda = null;
+        }
         if (release != null && now-release.start >= SpellNet.REWIND_RECOVERY_TICK + SpellNet.RELEASE_EFFECT_TICKS) release = null;
         if (phase != state.phase() || cast != state.castId()) {
             if (cast != state.castId() || state.phase() == SpellNet.Phase.IDLE) footprints = null;
@@ -75,6 +84,21 @@ public final class TemporalEffects {
             phase = state.phase();
             cast = state.castId();
             phaseStart = now;
+        }
+        double memoryOpacity = switch (phase) {
+            case CHARGING, READY -> RitualFrame.smooth((state.ticks()-16+partial)/31);
+            case RELEASED -> release == null || release.state.castId() != cast ? 0 :
+                    1-RitualFrame.smooth((now-release.start)/11);
+            case CANCELLED -> (1-RitualFrame.smooth((now-phaseStart)/11))*RitualFrame.smooth((state.ticks()-16)/31.0);
+            default -> 0;
+        };
+        var memory = RewindMemory.forCast(level,cast,state.targetBlock(),false);
+        boolean visible = RewindReflection.show(event,game,memory,now,memoryOpacity);
+        if (!visible && memoryOpacity > 0 && state.anchor() != null &&
+                (phase == SpellNet.Phase.CHARGING || phase == SpellNet.Phase.READY)) {
+            var mesh = mesh(event,game,state,1);
+            RewindReflection.trace(mesh,now,memoryOpacity);
+            mesh.finish();
         }
         if (release != null && now-release.start < RewindFinale.DURATION) {
             double age = Math.max(0,now-release.start);
@@ -86,7 +110,7 @@ public final class TemporalEffects {
             var frame = new RitualFrame(SpellNet.Phase.RELEASED,1,release.held+age,end,release.held);
             draw(event,game,release.state,frame,release.surface,cast == release.state.castId());
         }
-        if (recovery != null && now >= recovery.start) {
+        if (recovery != null && now >= recovery.start && now-recovery.start < SpellNet.RELEASE_EFFECT_TICKS) {
             double age = now-recovery.start;
             if (!recoverySoundPlayed && !game.isPaused()) {
                 recoverySoundPlayed = true;
@@ -97,6 +121,16 @@ public final class TemporalEffects {
                 RewindVerdict.drawRestored(mesh,recovery.state,age/SpellNet.RELEASE_EFFECT_TICKS);
                 mesh.finish();
             }
+        } else if (recovery != null && now-recovery.start >= SpellNet.RELEASE_EFFECT_TICKS) {
+            var committed = recovery.state;
+            var eye = event.getCamera().getPosition();
+            if (coda == null) {
+                var landing = RewindMemory.forCast(level,committed.castId(),committed.targetBlock(),true);
+                coda = RewindScene.coda(level,eye,committed.anchor(),landing,committed.rewoundBlocks());
+            }
+            var mesh = mesh(event,game,committed,1);
+            RewindCoda.draw(mesh,coda,eye,now-recovery.start);
+            mesh.finish();
         }
         if (phase == SpellNet.Phase.IDLE || phase == SpellNet.Phase.RELEASED || state.anchor() == null) return;
         if (phase == SpellNet.Phase.CANCELLED && release != null && release.state.castId() == cast) return;
