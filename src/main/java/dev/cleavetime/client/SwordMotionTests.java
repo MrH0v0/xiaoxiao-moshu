@@ -85,6 +85,24 @@ public final class SwordMotionTests {
     }
 
     @GameTest(template="arena", batch="cleavetime_swords")
+    public static void morganWakeOnlyClearsAtTheHiltDuringConfinement(GameTestHelper test) {
+        Vec3 aim=new Vec3(0,0,1), hilt=new Vec3(.3,-.5,2);
+        double burst=SwordForm.MORGAN_BURST;
+        test.assertTrue(SwordDischarge.containmentView(hilt,aim,15,0)==0
+                && SwordDischarge.containmentView(hilt,aim,15,burst+3)==0,
+                "Wake changed outside the containment window");
+        test.assertTrue(SwordDischarge.containmentView(hilt,aim,15,burst)==1
+                && SwordDischarge.containmentView(hilt,aim,15,1.1)>.4
+                && SwordDischarge.containmentView(hilt,aim,15,1.1)<.6,
+                "The near wake should settle gradually until the core erupts");
+        test.assertTrue(SwordDischarge.containmentView(hilt,aim,2.5,6)==0
+                && SwordDischarge.containmentView(new Vec3(37,-7,8),aim,15,6)==0
+                && SwordDischarge.containmentView(aim.scale(60),aim,15,6)==0,
+                "Normal casts, side views and distant views must retain the whole bank");
+        test.succeed();
+    }
+
+    @GameTest(template="arena", batch="cleavetime_swords")
     public static void projectionKeepsItsLengthAndGrip(GameTestHelper test) {
         // Minecraft projects the hand pass at 70 degrees even when
         // the player's world FOV changes. Verify the solid mesh, not its aura.

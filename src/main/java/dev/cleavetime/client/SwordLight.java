@@ -445,7 +445,8 @@ final class SwordLight {
     }
 
     static void channel(RitualMesh m,Vec3 a,Vec3 b,Vec3 side,double length,double ageA,double ageB,
-                        boolean dark,int segment,double distance,double distanceEnd,boolean water,double dropA,double dropB) {
+                        boolean dark,int segment,double distance,double distanceEnd,boolean water,double dropA,double dropB,
+                        double clearance) {
         double span=a.distanceTo(b);
         if(ageB<0 || ageA>44 || span<.001)return;
         Vec3 along=b.subtract(a).normalize();
@@ -457,6 +458,10 @@ final class SwordLight {
         // Its phase is continuous across segments and uses fractional time, not 8-bit age.
         double scale=Math.sqrt(side.length());
         double frequency=.25/scale;
+        // The roots span the full channel. Flaring the tips by the same
+        // factor a second time folds neighbouring quads across a near camera.
+        double loaded=ease((side.length()-3)/9);
+        double flare=1-loaded*(1-1/scale);
         // Use a common horizontal tangent. Adjacent pieces must meet even at a sharp drop.
         Vec3 forward=UP.cross(side).normalize();
         boolean stream=SwordWake.stream(m.transform(),a.add(0,.14,0),b.add(0,.14,0),side,
@@ -489,12 +494,15 @@ final class SwordLight {
                     double pulse=lift*(1-.85*spent);
                     double depth=Math.clamp(j==0?dropA:dropB,0,(dark?7.:5.8)*scale);
                     double throat=ease((d-2.)/Math.min(14*scale,.54*length));
-                    double swell=(dark?5.55:5.1)*(.83+.29*packet+.15*leading)*(.34+.66*scale);
-                    double rise=pulse*(depth*(1.12+.40*throat)+throat*swell);
+                    double swell=(dark?5.55:5.1)*(.83+.29*packet+.15*leading)*(.34+.66*scale)*(1-.34*loaded);
+                    // Keep the floor current and far bank. Lower only the
+                    // foreground tongues as the remote core starts to swell.
+                    double near=clearance*(1-ease((d/length-.36)/.62));
+                    double rise=pulse*(depth*(1.12+(.40-.26*loaded)*throat)+throat*swell)*(1-.67*near);
                     Vec3 crown=root.add(0,rise,0)
-                            .add(forward.scale(-throat*pulse*(1.+1.03*packet+.50*leading)*scale))
-                            .add(side.scale(sign*pulse*(.68+.62*packet)*convergence));
-                    int opacity=alpha(255*full*ease(age/.74)*(1-spent*spent));
+                            .add(forward.scale(-throat*pulse*(1.+1.03*packet+.50*leading)*scale*(1-.53*loaded)))
+                            .add(side.scale(sign*pulse*(.68+.62*packet)*convergence*flare));
+                    int opacity=alpha(255*full*ease(age/.74)*(1-spent*spent)*(1-.64*near));
                     if(j==0) { firstRoot=root;firstCrown=crown;firstOpacity=opacity; }
                     else {
                         SwordWake.sheet(m.transform(),firstRoot,root,crown,firstCrown,
@@ -506,7 +514,7 @@ final class SwordLight {
                                 alpha(opacity*.16*pulse*(distanceEnd-distance)/scale));
                         if(throat>.01 && age>.74)
                             bankEmbers(m,root.add(0,depth,0),forward,side.scale(sign*convergence),
-                                    age,scale,throat*swell,full*throat,segment*47+sign*181,dark);
+                                    age,scale,throat*swell*(1-.67*near),full*throat,segment*47+sign*181,dark);
                     }
                 }
                 Vec3 fold=root.add(along.scale(-lift*(.38+.74*crest)))
