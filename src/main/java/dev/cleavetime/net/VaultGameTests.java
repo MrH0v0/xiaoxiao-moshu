@@ -1,20 +1,28 @@
 package dev.cleavetime.net;
 
+import dev.cleavetime.CleaveTime;
 import dev.cleavetime.net.SpellNet.Action;
 import dev.cleavetime.vault.VaultCast;
 import dev.cleavetime.vault.VaultPattern;
 import dev.cleavetime.vault.VaultSignal;
+import dev.cleavetime.vault.VaultTreasure;
 import dev.cleavetime.ward.WardGeometry;
 import io.netty.buffer.Unpooled;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -23,6 +31,36 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder("cleavetime")
 @PrefixGameTestTemplate(false)
 public final class VaultGameTests {
+    @GameTest(template="arena",batch="cleavetime_vault")
+    public static void creativeShelvesSeparateTreasureFromCastingItems(GameTestHelper t) {
+        var level = t.getLevel();
+        var parameters = new CreativeModeTab.ItemDisplayParameters(level.enabledFeatures(), false, level.registryAccess());
+        var vault = CleaveTime.VAULT_TAB.get();
+        var magic = CleaveTime.MAGIC_TAB.get();
+        vault.buildContents(parameters);
+        magic.buildContents(parameters);
+        var treasures = List.copyOf(vault.getDisplayItems());
+        t.assertTrue(treasures.size() == 24 && treasures.size() == VaultTreasure.values().length,
+                "Expected one item per treasure, not one per firing slot");
+        var diamond = Items.DIAMOND_SWORD.getDefaultInstance();
+        int index = 0;
+        for (var treasure : VaultTreasure.values()) {
+            var stack = treasures.get(index++);
+            t.assertTrue(BuiltInRegistries.ITEM.getKey(stack.getItem()).equals(CleaveTime.id(treasure.itemId()))
+                    && stack.is(ItemTags.SWORDS) && stack.getMaxDamage() == diamond.getMaxDamage()
+                    && diamond.get(DataComponents.ATTRIBUTE_MODIFIERS).equals(stack.get(DataComponents.ATTRIBUTE_MODIFIERS))
+                    && SpellNet.relic(stack) == null && vault.getSearchTabDisplayItems().contains(stack),
+                    "Missing, unusable or spell-bound treasure: " + treasure);
+        }
+        var casters = magic.getDisplayItems().stream().map(ItemStack::getItem).toList();
+        t.assertTrue(casters.equals(List.of(CleaveTime.EXCALIBUR.get(), CleaveTime.MORGAN.get(),
+                        CleaveTime.EA.get(), CleaveTime.EXPLOSION_STAFF.get()))
+                && magic.getSearchTabDisplayItems().size() == 4
+                && magic.getDisplayItems().stream().allMatch(stack -> SpellNet.relic(stack) != null),
+                "Casting tab must contain exactly the four usable foci");
+        t.succeed();
+    }
+
     private static ServerPlayer choose(GameTestHelper t, int height) {
         var p = MindMenuTests.equip(t);
         var pos = Vec3.atBottomCenterOf(t.absolutePos(new BlockPos(3, height, 3)));
