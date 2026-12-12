@@ -27,9 +27,10 @@ final class ExplosionStaff {
         box(WOOD,-2,2,-51,-48,2);
         box(WOOD,-3,3,-48,35,3);
         box(BRASS,-4,4,-47,-45,4);
-        box(CLOTH,-4,4,-13,14,4);
-        box(BRASS,-5,5,-15,-13,5);
-        box(BRASS,-5,5,14,16,5);
+        // Thin wrap on the same six-pixel core, with a one-pixel lip at either end.
+        box(CLOTH,-3,3,-13,14,3);
+        box(BRASS,-4,4,-14,-13,4);
+        box(BRASS,-4,4,14,15,4);
         box(BRASS,-4,4,27,29,4);
         box(BRASS,-4,4,31,33,4);
 
@@ -81,8 +82,9 @@ final class ExplosionStaff {
             return STONE[FACETS[4-y].charAt(col)-'0'];
         }
         if(m==CLOTH) {
-            int around=axis==0?(sign<0?z+4:19-z):(sign<0?27-x:x+12);
-            int wrap=Math.floorMod(y+around*5/16,5);
+            // The seam climbs five pixels every half-turn around the square grip.
+            int around=axis==0?(sign<0?z+3:14-z):(sign<0?20-x:x+9);
+            int wrap=Math.floorMod(y+around*5/12,5);
             return LINEN[Math.clamp((wrap==0?1:wrap==1?4:3)+light,1,4)];
         }
         if(m==BRASS) {
