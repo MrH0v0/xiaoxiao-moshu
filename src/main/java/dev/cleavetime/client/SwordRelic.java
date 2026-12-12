@@ -288,7 +288,7 @@ final class SwordRelic {
     static void icon(GuiGraphics gui,int x,int y,boolean dark) {
         gui.blit(dark ? BLACK_ICON : GOLD_ICON,x-13,y-14,27,29,0,0,48,70,48,70);
     }
-    static void heldHint(GuiGraphics gui, Font font, Component text, HumanoidArm arm, int cx, int y, boolean dark) {
+    static void heldHint(GuiGraphics gui, Font font, Component text, HumanoidArm arm, int cx, int y, int color) {
         int margin=SwordStance.hintMargin(gui.guiWidth(),gui.guiHeight());
         int side=arm==HumanoidArm.RIGHT ? -1 : 1;
         // Only move a label that crosses the guard. Wrap long translations before
@@ -297,10 +297,11 @@ final class SwordRelic {
         int width=0;
         for(var line:lines)width=Math.max(width,font.width(line));
         int x=cx+side*Math.max(0,(width+1)/2-margin);
-        y-=(lines.size()-1)*font.lineHeight;
+        int step = font.lineHeight + 2;
+        y-=(lines.size()-1)*step;
         for(var line:lines) {
-            gui.drawCenteredString(font,line,x,y,dark?0xff889c:0xffdc88);
-            y+=font.lineHeight;
+            RelicText.hint(gui, font, line, x, y, color);
+            y+=step;
         }
     }
 

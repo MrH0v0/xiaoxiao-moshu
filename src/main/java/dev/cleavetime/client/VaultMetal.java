@@ -54,6 +54,19 @@ final class VaultMetal {
         form(GOLD,Crest.FORK, .13,0,.091, .25,0,.12, .33,0,.071, .51,0,.073),
         form(RUBY,Crest.FIN, .08,.095,.058, .23,.105,.122, .38,.094,.18, .53,.043,.083, .67,0,.07)
     };
+    // Use the blade's actual finish, lifted for legibility against a dark inventory tooltip.
+    static int titleColor(VaultTreasure treasure) {
+        return switch (TREASURES[treasure.ordinal()].finish) {
+            case SILVER -> 0xd6f1ff;
+            case NIGHT -> 0xc5b5ff;
+            case JADE -> 0x72eed2;
+            case RUBY -> 0xff9189;
+            case PEARL -> 0xffead3;
+            case LAPIS -> 0x83c8ff;
+            default -> 0xffdb78;
+        };
+    }
+
     private final Design design;
     private static final double[] WIDTH = {0,.16,.69,1};
     private static final double[] HEIGHT = {1,.71,.49,0};

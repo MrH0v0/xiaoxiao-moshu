@@ -1,4 +1,4 @@
-# 乖离剑 Ea 的第一人称演出
+# 乖离剑EA 的第一人称演出
 
 > 本文与各版试玩记录保留了制作时的帧号和本地路径。`build/` 下的参考帧与回放已单独归档，仓库不含这些素材。当前操作与蓄力数值见[玩法说明](../../README.md#选法术)。
 
@@ -8,7 +8,7 @@
 
 誓约胜利之剑的手、剑和剑光曾经各动各的。制作时先在固定机位关掉强光，检查握点、剑尖经过胸高线的速度以及接触后的收势，再接上沿地面前进的波头。河对岸的喷举单独从波头抵达时计时。按旧脚本每 0.2 秒抽一格，《Fate/Zero》剪辑的第 893 帧近白、894–895 帧近黑，抽样只留下其中一格暗场。[金剑动作设计](../holy-swords/motion/excalibur-notes.md) · [实机动作复审](../../docs/playtest/excalibur/grip/visual-audit/visual-review.md)
 
-反转圣剑摩根的远景大 X 在《Heaven’s Feel II》参考剪辑第 2144 帧只亮一格。下一格已收成长刺。它发生在施术者身边，终点的金核与暗紫外域有另一套时间。盲审还记录过侧面有长度、从玩家眼里却只剩一块黑面的版本。因此这次量握持、观察风向和对齐受击，都从施法者第一人称开始。[摩根分镜与动作设计](../holy-swords/motion/morgan-notes.md) · [两剑片源版本](../holy-swords/film-sources.json) · [玩家视角返工记录](../../docs/playtest/excalibur/player-view/reviews.md)
+誓约胜利之剑·摩根的远景大 X 在《Heaven’s Feel II》参考剪辑第 2144 帧只亮一格。下一格已收成长刺。它发生在施术者身边，终点的金核与暗紫外域有另一套时间。盲审还记录过侧面有长度、从玩家眼里却只剩一块黑面的版本。因此这次量握持、观察风向和对齐受击，都从施法者第一人称开始。[摩根分镜与动作设计](../holy-swords/motion/morgan-notes.md) · [两剑片源版本](../holy-swords/film-sources.json) · [玩家视角返工记录](../../docs/playtest/excalibur/player-view/reviews.md)
 
 ## 《Fate/Zero》第 23 话的取剑和地裂
 

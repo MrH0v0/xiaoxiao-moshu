@@ -11,6 +11,7 @@ import dev.cleavetime.net.SpellNet.Action;
 import dev.cleavetime.net.SpellNet.Mode;
 import dev.cleavetime.net.MindMenu;
 import dev.cleavetime.sword.ProjectedSword;
+import dev.cleavetime.sword.SwordForm;
 import java.util.List;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
@@ -45,6 +46,8 @@ public final class StaffControls {
     private static int tabTicks = -1, modeGrace;
     private static final int RESULT_DELAY_MS = 100;
     private static int resultTicks;
+    private static int clockNoticeTicks;
+    private static Component clockNotice;
     private static boolean awaitingReveal, swingFramePending, contactPose;
     private static long releasedAt, revealTime, showResultAfter;
     private static int gestureSlot = -1;
@@ -94,7 +97,7 @@ public final class StaffControls {
         eclipse = null;
         awaitingReveal = swingFramePending = contactPose = false;
         pendingCutResult = null;
-        resultTicks = 0;
+        resultTicks = clockNoticeTicks = 0;
     }
 
     static double strokeAngle() { return preparation > 0 ? Math.atan2(-strokeY,strokeX) : .38; }
@@ -370,6 +373,8 @@ public final class StaffControls {
         if (awaitingReveal && pendingCutResult == null && !CasterImpact.waitingForReveal()
                 && now() - releasedAt > 2500) onCleaveRevealed();
         if (resultTicks > 0 && !awaitingReveal) resultTicks--;
+        if (clockNoticeTicks > 0)
+            clockNoticeTicks = holding(game) && activeMode(game) == Mode.TIME ? clockNoticeTicks - 1 : 0;
         if (!available(game) || game.screen != null) tabTicks = -1;
         if (heldMode != null && !canHold(game)) endHold(false);
         switchFoldIfPressed(game); // Also support mouse-button bindings.
@@ -396,17 +401,48 @@ public final class StaffControls {
     @SubscribeEvent
     public static void cutFeedback(ClientChatReceivedEvent.System event) {
         if (!event.isOverlay() || !(event.getMessage().getContents() instanceof TranslatableContents text)) return;
-        switch (text.getKey()) {
+        String key = text.getKey();
+        Mode source = switch (key) {
             case "message.cleavetime.sun", "message.cleavetime.moon", "message.cleavetime.gash", "message.cleavetime.mob_cut", "message.cleavetime.mob_gash" -> {
-                if (!holding(Minecraft.getInstance())) return;
-                event.setCanceled(true);
-                if (mode.cleave()) {
-                    pendingCutResult = event.getMessage();
-                    showResultAfter = 0;
+                if (holding(Minecraft.getInstance())) {
+                    event.setCanceled(true);
+                    if (mode.cleave()) {
+                        pendingCutResult = event.getMessage();
+                        showResultAfter = 0;
+                    }
                 }
+                yield null;
             }
-            case "message.cleavetime.short_swipe", "message.cleavetime.no_cut" -> onCleaveRevealed();
+            case "message.cleavetime.short_swipe", "message.cleavetime.no_cut" -> {
+                onCleaveRevealed();
+                yield Mode.CLEAVE;
+            }
+            case "message.cleavetime.explosion_aim" -> Mode.EXPLOSION;
+            case "message.cleavetime.fold_target" -> Mode.FOLD;
+            case "hud.cleavetime.vault_recalled", "hud.cleavetime.sky_blocked" -> Mode.VAULT;
+            case "mind.cleavetime.loaded", "message.cleavetime.history_unavailable" -> Mode.TIME;
+            default -> key.startsWith("mind.cleavetime.h") || key.startsWith("message.cleavetime.time_") ? Mode.TIME : null;
+        };
+        if (source == null) return;
+        var message = event.getMessage().copy().withColor(RelicText.color(source));
+        var game = Minecraft.getInstance();
+        // When the clock owns the hotbar, replace the idle hint instead of stacking another
+        // copy of the hour above it. Keep late notices for other slots on vanilla's action bar.
+        boolean loaded = key.equals("mind.cleavetime.loaded");
+        if (source == Mode.TIME && game.screen == null && !game.options.hideGui && holding(game) && activeMode(game) == Mode.TIME
+                && (loaded || key.startsWith("mind.cleavetime.h" + MindMenu.clientHour() + "."))) {
+            clockNotice = message;
+            clockNoticeTicks = loaded ? 18 : 54;
+            event.setCanceled(true);
+            game.getNarrator().say(message);
+        } else {
+            event.setMessage(message);
         }
+    }
+
+    private static Component power(double power) {
+        return RelicText.value(power >= SwordForm.MAX_POWER ? Integer.toString(SwordForm.MAX_POWER)
+                : String.format(java.util.Locale.ROOT, "%.2f", power));
     }
 
     private static void stationMeter(GuiGraphics gui, Minecraft game, VaultSignal station) {
@@ -452,7 +488,7 @@ public final class StaffControls {
             int full=station.canopy()?dev.cleavetime.vault.VaultPattern.SKY_READY:dev.cleavetime.vault.VaultPattern.FULL;
             status=station.anchor().queued() ? Component.translatable("hud.cleavetime.vault_committed")
                     : Component.translatable(age>=full?"hud.cleavetime.vault_parked":"hud.cleavetime.vault_parking",
-                            station.shots().size());
+                            RelicText.value(station.shots().size()));
         } else if (mode == Mode.CHAIN) {
             var lock=VaultSignal.tether(game.player.getId());
             long now=game.level.getGameTime();
@@ -460,11 +496,12 @@ public final class StaffControls {
                 var f=dev.cleavetime.vault.VaultPattern.Frame.of(game.player,1);
                 var target=dev.cleavetime.vault.HeavenChain.select(game.player,f);
                 status=target==null ? Component.translatable("hud.cleavetime.chain_aim")
-                        : Component.translatable("hud.cleavetime.chain_lock",target.getDisplayName());
+                        : Component.translatable("hud.cleavetime.chain_lock",
+                                game.font.plainSubstrByWidth(target.getDisplayName().getString(), Math.min(128, cx)));
             } else if (lock!=null && lock.end()>now) {
                 status=now<lock.start()+dev.cleavetime.vault.HeavenChain.TRAVEL
                         ? Component.translatable("hud.cleavetime.chain_flight")
-                        : Component.translatable("hud.cleavetime.chain_bound",(lock.end()-now+19)/20);
+                        : Component.translatable("hud.cleavetime.chain_bound",RelicText.value((lock.end()-now+19)/20));
             } else status=Component.translatable("hud.cleavetime.chain");
         } else if (mode==Mode.VAULT_SKY) {
             var open=VaultSignal.held(game.player.getId());
@@ -472,11 +509,11 @@ public final class StaffControls {
             boolean full=open!=null && game.level.getGameTime()-open.opened()>=dev.cleavetime.vault.VaultPattern.SKY_READY;
             status=open==null ? Component.translatable("hud.cleavetime.vault_sky")
                     : n==0 ? Component.translatable("hud.cleavetime.sky_blocked")
-                    : Component.translatable(full?"hud.cleavetime.sky_ready":"hud.cleavetime.sky_open",n);
+                    : Component.translatable(full?"hud.cleavetime.sky_ready":"hud.cleavetime.sky_open",RelicText.value(n));
         } else if (mode == Mode.VAULT) {
             int n = VaultEffects.ready(game.player);
             status = n == 0 ? Component.translatable("hud.cleavetime.vault")
-                    : Component.translatable("hud.cleavetime.vault_ready", n);
+                    : Component.translatable("hud.cleavetime.vault_ready", RelicText.value(n));
         } else if (mode == Mode.EA) {
             int actor = game.player.getId();
             var hold = EaSignal.held(game.level, actor);
@@ -485,7 +522,7 @@ public final class StaffControls {
             String key = age < 0 ? "ea" : hold.summoning() && age < EaCast.DRAW_TICKS ? "ea_draw"
                     : age < hold.readyTicks() ? "ea_rise" : "ea_ready";
             status = hold != null && age >= hold.readyTicks()
-                    ? Component.translatable("hud.cleavetime.ea_ready", Math.round(100 * hold.powerAt(age)))
+                    ? Component.translatable("hud.cleavetime.ea_ready", RelicText.inscription("ea"), power(hold.powerAt(age)))
                     : Component.translatable("hud.cleavetime." + key);
         } else if (mode == Mode.EXPLOSION) {
             var cast = ExplosionCast.get(game.level, game.player.getUUID());
@@ -493,8 +530,9 @@ public final class StaffControls {
                 status = Component.translatable("hud.cleavetime.explosion");
             else {
                 long left = cast.opened() + ExplosionCast.CHARGE - game.level.getGameTime();
-                status = left > ExplosionCast.CHARGE ? Component.translatable("hud.cleavetime.project_staff") : left > 0 ? Component.translatable("hud.cleavetime.explosion_chant", (left+19)/20)
-                        : Component.translatable("hud.cleavetime.explosion_ready");
+                status = left > ExplosionCast.CHARGE ? Component.translatable("hud.cleavetime.project_staff")
+                        : left > 0 ? Component.translatable("hud.cleavetime.explosion_chant", RelicText.value((left+19)/20))
+                        : Component.translatable("hud.cleavetime.explosion_ready", RelicText.inscription("explosion_staff"));
             }
         } else if (mode == Mode.RHO_AIAS) {
             var ward = dev.cleavetime.ward.WardFrame.get(game.level, game.player.getUUID());
@@ -504,45 +542,46 @@ public final class StaffControls {
                 int standing=dev.cleavetime.ward.WardGeometry.standing(ward.mask(),age);
                 SpellWheelScreen.countMark(gui,cx,y-11,standing);
                 status=Component.translatable(age<dev.cleavetime.ward.WardGeometry.FULLY_OPEN
-                        ? "hud.cleavetime.ward_forming" : "hud.cleavetime.ward_layers",standing);
+                        ? "hud.cleavetime.ward_forming" : "hud.cleavetime.ward_layers",RelicText.value(standing));
             }
         } else if (mode.fold()) {
             status = FoldControls.hint(gui,game,mode,heldMode == mode && state.aiming(),fold);
         } else if (mode.sword != null) {
             int ticks = state.mode() == mode ? state.swordTicks() : -1;
             if (ticks < 0 && state.introTicks()<0 && SwordEffects.discharging(mode.sword)) return;
-            Component name = Component.translatable(mode == Mode.MORGAN ? "wheel.cleavetime.morgan" : "wheel.cleavetime.excalibur");
+            Component name = Component.translatable(mode == Mode.MORGAN ? "item.cleavetime.morgan" : "item.cleavetime.excalibur")
+                    .withColor(RelicText.color(mode));
             if (state.mode()==mode && state.introTicks()>=0)
                 status = Component.translatable(state.introTicks()<mode.sword.projectionTicks()
                         ? "hud.cleavetime.project_sword" : "hud.cleavetime.catch_sword", name);
             else if (ticks < 0) {
                 boolean held = !game.player.getMainHandItem().isEmpty();
                 status = Component.translatable(held ? "hud.cleavetime.held_sword" : "hud.cleavetime.sword",
-                        name, mode.sword.chargeTicks / 20);
+                        name, RelicText.value(mode.sword.chargeTicks / 20));
                 if (held && game.options.getCameraType().isFirstPerson()) {
-                    SwordRelic.heldHint(gui, game.font, status, game.player.getMainArm(), cx, y, mode == Mode.MORGAN);
+                    SwordRelic.heldHint(gui, game.font, status, game.player.getMainArm(), cx, y, RelicText.color(mode));
                     return;
                 }
             } else if (ticks < mode.sword.chargeTicks) status = Component.translatable("hud.cleavetime.sword_charging",
-                    name, (mode.sword.chargeTicks - ticks + 19) / 20);
-            else if(ticks >= mode.sword.fullChargeTicks()) status = Component.translatable("hud.cleavetime.sword_peak", name, dev.cleavetime.sword.SwordForm.MAX_POWER);
-            else status = Component.translatable("hud.cleavetime.sword_ready", name,
-                    String.format(java.util.Locale.ROOT, "%.2f", mode.sword.power(ticks)));
+                    name, RelicText.value((mode.sword.chargeTicks - ticks + 19) / 20));
+            else status = Component.translatable(ticks >= mode.sword.fullChargeTicks()
+                    ? "hud.cleavetime.sword_peak" : "hud.cleavetime.sword_ready", name, power(mode.sword.power(ticks)));
             if (ticks >= 0) SwordRelic.covenant(gui,cx,y-11,ticks >= mode.sword.chargeTicks ? 2 : mode == Mode.MORGAN ? 1 : 0);
         } else if (mode.cleave()) status = resultTicks > 0 ? cutResult : Component.translatable(mode == Mode.SKY ? "hud.cleavetime.sky" : mode == Mode.UNBOUND ? "hud.cleavetime.unbound" : "hud.cleavetime.cut");
+        else if (clockNoticeTicks > 0 && (MindMenu.clientHour() != 12 || state.phase() == SpellNet.Phase.IDLE)) status = clockNotice;
         else if (MindMenu.clientHour()!=12) {
             int h=MindMenu.clientHour();
             status=Component.translatable("mind.cleavetime.equipped",SpellWheelScreen.hourName(h),
-                    Component.translatable("mind.cleavetime.h"+h+".hint"));
+                    Component.translatable("mind.cleavetime.h"+h+".hint").withColor(0xffefdc));
         }
         else switch (state.phase()) {
             case CHARGING -> status = Component.translatable("hud.cleavetime.charging",
-                    (SpellNet.CAST_TICKS - state.ticks() + 19) / 20);
+                    RelicText.value((SpellNet.CAST_TICKS - state.ticks() + 19) / 20));
             case READY -> status = Component.translatable("hud.cleavetime.ready");
             case RELEASED, CANCELLED -> { return; }
             default -> status = Component.translatable("hud.cleavetime.time");
         }
-        gui.drawCenteredString(game.font, status, cx, y, mode == Mode.MORGAN ? 0xff889c : mode.cleave() ? 0xe2ddea : 0xffdc88);
+        RelicText.hint(gui, game.font, status.getVisualOrderText(), cx, y, RelicText.color(mode));
     }
 
     private static void aimGuide(GuiGraphics gui, List<SwipePath.Point> points) {
@@ -675,7 +714,7 @@ public final class StaffControls {
             var type=SlashInscription.Texture.TYPE;
             SlashInscription.hud(points,width,height,SlashInscription.textured(gui.bufferSource().getBuffer(type),gui.pose().last().pose()));
             gui.flush();
-            gui.drawCenteredString(font,title,width/2,height-40,0xffedc3);
+            RelicText.hint(gui, font, title.getVisualOrderText(), width/2, height-40, RelicText.color(mode));
         }
     }
 }

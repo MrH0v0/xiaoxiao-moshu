@@ -1,0 +1,16 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "cleavetime:font/inscription.png",
+      "height": 8,
+      "ascent": 7,
+      "chars": [
+        "ABCDEFGHIJKLM",
+        "NOPQRSTUVWXYZ",
+        "0123456789!·✦"
+      ]
+    },
+    { "type": "reference", "id": "minecraft:default" }
+  ]
+}

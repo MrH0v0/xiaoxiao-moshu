@@ -60,10 +60,10 @@ public final class FoldControls {
                 key = target == null ? "fold_search" : "fold_ready";
             }
         }
-        var status = Component.translatable("hud.cleavetime."+key,FoldField.DURATION_SECONDS);
+        var status = Component.translatable("hud.cleavetime."+key,RelicText.value(FoldField.DURATION_SECONDS));
         if (!SWITCH.isUnbound()) {
             status.append("  ").append(Component.translatable(auto ? "hud.cleavetime.fold_to_single"
-                    : "hud.cleavetime.fold_to_auto",SWITCH.getTranslatedKeyMessage()));
+                    : "hud.cleavetime.fold_to_auto",SWITCH.getTranslatedKeyMessage()).withColor(0xc2d6df));
         }
         return status;
     }

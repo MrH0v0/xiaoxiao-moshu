@@ -211,12 +211,15 @@ final class SpellWheelScreen extends StaffControls.StaffScreen {
         Component hint=clock?(hour==0?Component.translatable("mind.cleavetime.clock_hint"):Component.translatable("mind.cleavetime.h"+hour+".hint"))
                 : Component.translatable(seal==null?"mind.cleavetime.brain_hint":"mind.cleavetime."+sealKey()+".hint");
         int cy=Math.round(top()+219*scale());
-        caption(g,label,cy,sky()&&!clock?0xffce76:clock?0xffe29b:seal!=null?seal.color:0xc1f9fa);
+        int tint = clock ? RelicText.color(Mode.TIME) : seal == null ? 0xc1f9fa
+                : RelicText.color(sky() ? Mode.SKY : seal.mode);
+        caption(g,label,cy,tint);
         caption(g,hint,cy+12,0xd9d4db);
         if (!clock && seal==Seal.VAULT)
             caption(g,Component.translatable("mind.cleavetime.vault_scroll",vault+1),cy+24,0xffda93);
         if (!clock && seal==Seal.CLEAVE && !sky())
-            caption(g,Component.literal(unbound()?"Ctrl + Shift · ✦":"Shift · "+Component.translatable("mind.cleavetime.unlock").getString()),cy+24,0xbba9cd);
+            caption(g,Component.literal(unbound() ? "Ctrl + Shift · " : "Shift · ")
+                    .append(Component.translatable(unbound() ? "mind.cleavetime.sky" : "mind.cleavetime.unlock")),cy+24,0xbba9cd);
     }
     static Component hourName(int h) { return Component.translatable("mind.cleavetime.h"+h); }
     private void caption(GuiGraphics g,Component message,int y,int color) {
