@@ -66,15 +66,15 @@ final class HarvestEffect {
         }
         m.quad(corona.at(-size,-size,0),corona.at(size,-size,0),corona.at(size,size,0),
                 corona.at(-size,size,0),0xfffcd9,255);
-        m.spark(sun,size*5,HONEY,235);
-        m.spark(sun,size*2,WHITE,245);
+        m.spark(sun,size*4.3,HONEY,165);
+        m.spark(sun,size*1.9,WHITE,173);
         if (age<HarvestHour.RISE-3 || age>HarvestHour.DURATION-6) return;
         // The lit edge crosses each plant on exactly the tick used by HarvestHour.Dial.when.
         Vec3 far=c.at(x,.12,0),near=far.add(c.front.scale(dial.depth()));
-        m.shaft(sun,far.lerp(near,.63),size*1.1,2.36,HONEY,55,83);
+        m.shaft(sun,far.lerp(near,.63),size*1.1,2.36,HONEY,32,63);
         for(int i=0;i<=8;i++) {
             Vec3 spot=far.lerp(near,i*.125);
-            m.shaft(sun,spot,size*.58,.74,0xffc351,14,44);
+            m.shaft(sun,spot,size*.58,.74,0xffc351,8,33);
             m.spark(spot,.86,HONEY,83);
         }
         m.glow(far,near,.24,HONEY,213);

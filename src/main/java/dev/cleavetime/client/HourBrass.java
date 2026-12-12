@@ -32,7 +32,8 @@ final class HourBrass {
     }
 
     void band(double r,double w,double z,double from,double arc,int color) {
-        int n=Math.max(1,(int)Math.ceil(Math.abs(arc)*16));
+        // A small gear hub needs far fewer faces than the sun rail across the field.
+        int n=Math.max(1,(int)Math.ceil(Math.abs(arc)*Math.clamp(12*r,4,16)));
         Vec3 a=rim(r-w*.5,from,z), b=rim(r+w*.5,from,z);
         for (int i=1;i<=n;i++) {
             double t=from+arc*i/n;
@@ -45,7 +46,7 @@ final class HourBrass {
     }
 
     void edge(double r,double width,double depth,double start,double arc) {
-        int edges=Math.max(1,(int)Math.ceil(arc*14));
+        int edges=Math.max(1,(int)Math.ceil(arc*Math.clamp(r*12,6,14)));
         Vec3 a=rim(r,start,depth);
         for (int i=1;i<=edges;i++) {
             Vec3 b=rim(r,start+i*arc/edges,depth);
@@ -65,7 +66,7 @@ final class HourBrass {
         mesh.chased(right,top,tip,tip,BRASS,255);
         Vec3 dx=x.scale(.63*radius), dy=y.scale(.63*radius);
         mesh.quad(tip.add(dy),tip.subtract(dx),tip.subtract(dy),tip.add(dx),gem,255);
-        mesh.spark(tip.add(front.scale(radius*.04)),radius*2.4,gem,142);
+        mesh.spark(tip.add(front.scale(radius*.04)),radius*2.16,gem,91);
     }
 
     void gear(double size, double angle, int teeth) {
