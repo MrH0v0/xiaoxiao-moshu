@@ -76,7 +76,7 @@ public final class PalmCasting {
             }
             SwordArms.drawViewArm(mat,out,SwordRelic.lit(e.getPackedLight(),.32+.4*staff.brace()),p,p.getMainArm(),
                     SwordArms.centered(staff.grip(sign),p.getMainArm()));
-            ProjectedRelic.draw(mat,out,e.getPackedLight(),null,pose,staff.material());
+            ProjectedRelic.drawStaff(mat,out,pose,staff);
             mat.popPose();
             return;
         }
@@ -115,7 +115,7 @@ public final class PalmCasting {
             Vec3 axis=right.scale(a.axis().x).add(up.scale(a.axis().y)).subtract(forward.scale(a.axis().z));
             Vec3 edge=right.scale(a.cross().x).add(up.scale(a.cross().y)).subtract(forward.scale(a.cross().z));
             var pose=ExplosionCaster.heldAt(grip,axis,edge);
-            ProjectedRelic.draw(mat,out,light,null,pose,staff.material());
+            ProjectedRelic.drawStaff(mat,out,pose,staff);
             if(staff.lift()>0) ExplosionEffects.bodyTip(p.getUUID(),mat.last().pose(),pose);
         }else{
             new Pattern(mat,out,s,grip.add(forward.scale(.19)),right,up).draw();

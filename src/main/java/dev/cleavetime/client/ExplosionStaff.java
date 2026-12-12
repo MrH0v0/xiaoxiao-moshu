@@ -1,6 +1,10 @@
 package dev.cleavetime.client;
 
+import dev.cleavetime.explosion.ExplosionView.Resonance;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+
+import static dev.cleavetime.client.ProjectedRelic.blend;
 
 /** A block model in grip space. +X points through the jewel toward the target. */
 final class ExplosionStaff {
@@ -57,6 +61,14 @@ final class ExplosionStaff {
     private static final String[] MARK={"..##..","..##..",".#..#.","#....#",".#..#.","..##..",
                                         "..##..",".#..#.",".#..#.","..##..","..##.."};
 
+    private static final String[] SEAL={".##.","....",".##.","#..#","#..#",".##.","....",".##."};
+    private static boolean engraved(int x,int y,int z,int axis) {
+        if(axis==1)return false;
+        if(y>=16 && y<27)return MARK[y-16].charAt(axis==0?z+3:x+3)=='#';
+        if(y>=44 && y<52)return SEAL[y-44].charAt(axis==0?z+2:x+11)=='#';
+        return false;
+    }
+
     private static int paint(int m,int x,int y,int z,int axis,int sign) {
         int u=axis==0?z:x;
         boolean top=axis==1 && sign>0, bottom=axis==1 && sign<0;
@@ -82,10 +94,48 @@ final class ExplosionStaff {
             };
             return GOLD[Math.clamp(3+light+glint+Math.floorMod(y,2),0,6)];
         }
-        if(m==INLAY)return 0x51212a;
+        if(m==INLAY && y<44)return 0x51212a;
         if(y==67 && top)return (x==0 || x==3 || Math.abs(z+.5)==1.5)?0xcb7338:0xf5ad61;
         int grain=Math.floorMod(19*u+7*Math.floorDiv(y+u*3,8),13);
         return BARK[Math.clamp(3+light+(grain<=2?-1:grain>=10?1:0),0,6)];
+    }
+
+    static int illuminate(Resonance r,int m,int base,double y) {
+        if(r==Resonance.IDLE || y<-.12)return base;
+        double level=r.heat(y), beat=r.beat(y), flash=r.flash();
+        double pulse=level*(.26+.74*beat);
+        return switch(m) {
+            case INLAY -> blend(base,blend(0xff3713,0xfff6a2,pulse+flash),1.7*level+flash);
+            case CLOTH -> base==LINEN[1]
+                    ? blend(base,blend(0xff4916,0xffde42,beat),.78*level+flash)
+                    : blend(base,0xffc454,.42*pulse+.46*flash);
+            case BRASS -> blend(blend(base,0xff6e1c,.49*level),0xfffdd6,.78*pulse+.84*flash);
+            case RUBY -> blend(blend(base,0xff5717,.34*level),0xffffd5,.35*pulse+.94*flash);
+            default -> blend(base,0xff6627,.33*pulse+.42*flash);
+        };
+    }
+
+    static Matrix4f rubyBasis(Matrix4f basis,Resonance r) {
+        if(r.spin()==0 || r.spin()==2*Math.PI)return basis;
+        return new Matrix4f(basis).translate((float)ORB.x,(float)ORB.y,0).rotateY((float)r.spin())
+                .translate((float)-ORB.x,(float)-ORB.y,0);
+    }
+
+    interface Pixel {
+        void draw(Matrix4f transform,int color,double gleam);
+    }
+    // Four small streams of blocks close into the ruby on the first three release ticks.
+    static void orbit(Matrix4f basis,Resonance r,Pixel pixel) {
+        if(r.orbit()<.01)return;
+        double radius=(.194-.026*r.beat(ORB.y))*r.orbit();
+        var m=new Matrix4f();
+        for(int i=0;i<4;i++)for(int j=0;j<3;j++){
+            double a=.5*Math.PI*i+r.cycles()*1.7-.14*j;
+            m.set(basis).translate((float)(ORB.x+.05*r.orbit()*Math.sin(a)),
+                    (float)(ORB.y+radius*Math.cos(a)),(float)(radius*Math.sin(a)))
+                    .rotateX((float)a).scale((float)((.037-.011*j)*r.orbit()));
+            pixel.draw(m,j==0?0xfff9bc:j==1?0xff9d24:0xff380f,.6);
+        }
     }
 
     private int at(int axis,int plane,int row,int col) {
@@ -115,7 +165,7 @@ final class ExplosionStaff {
                     int x=(axis==0?plane:row)-X;
                     int y=(axis==1?plane:col)-Y;
                     int z=(axis==2?plane:axis==0?row:col)-Z;
-                    if(m==WOOD && axis!=1 && y>=16 && y<27 && MARK[y-16].charAt(3+(axis==0?z:x))=='#')m=INLAY;
+                    if(m==WOOD && engraved(x,y,z,axis))m=INLAY;
                     int color=m==0?0:paint(m,x,y,z,axis,sign);
                     if(m==prev && color==tint)continue;
                     if(prev!=0){

@@ -3,6 +3,8 @@ package dev.cleavetime.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.cleavetime.CleaveTime;
+import dev.cleavetime.explosion.ExplosionView;
+import dev.cleavetime.explosion.ExplosionView.Resonance;
 import dev.cleavetime.sword.SwordForm;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -34,7 +36,7 @@ final class ProjectedRelic {
     private record Vertex(Vec3 p,double u,double v) {
         Vertex mix(Vertex b,double t){return new Vertex(p.lerp(b.p,t),u+(b.u-u)*t,v+(b.v-v)*t);}
     }
-    private record Face(Vertex a,Vertex b,Vertex c,Vertex d,double at,int color) {}
+    private record Face(Vertex a,Vertex b,Vertex c,Vertex d,double at,int material,int color) {}
     private record Cell(Vec3 destination,Vec3 drift,double at,double twist,double seed,int material) {}
     private final boolean staff;
     private final List<Face> complete=new ArrayList<>(),pieces=new ArrayList<>();
@@ -68,7 +70,7 @@ final class ProjectedRelic {
         lattice.put(id,new Cell(center,drift,snap(center,material)+.063*r.nextDouble(),r.nextDouble()*2-1,r.nextDouble(),material));
     }
     private void face(Vertex a,Vertex b,Vertex c,Vertex d,int material,int color){
-        if(staff)complete.add(new Face(a,b,c,d,0,color));
+        if(staff)complete.add(new Face(a,b,c,d,0,material,color));
         // Split along the longer direction, preserving UVs along the original bevel.
         if(a.p.distanceTo(b.p)>a.p.distanceTo(d.p)){
             Vertex old=a;a=b;b=c;c=d;d=old;
@@ -77,7 +79,7 @@ final class ProjectedRelic {
         Vertex left=a,right=b;
         for(int i=1;i<=rows;i++){
             Vertex l=a.mix(d,i/(double)rows),r=b.mix(c,i/(double)rows);
-            pieces.add(new Face(left,right,r,l,snap(left.p.lerp(r.p,.5),material)+.021,color));
+            pieces.add(new Face(left,right,r,l,snap(left.p.lerp(r.p,.5),material)+.021,material,color));
             for(int k=0;k<=2;k++){
                 Vec3 first=left.p.lerp(l.p,k*.5),end=right.p.lerp(r.p,k*.5);
                 int n=Math.max(1,(int)Math.ceil(first.distanceTo(end)*2/STEP));
@@ -112,20 +114,32 @@ final class ProjectedRelic {
                 .add(p.cross().cross(p.axis()).scale(v.z*p.units()));
     }
     static void draw(PoseStack poses,MultiBufferSource out,int light,SwordForm form,SwordRelic.Pose pose,double progress){
+        draw(poses,out,light,form,pose,progress,Resonance.IDLE);
+    }
+    static void drawStaff(PoseStack poses,MultiBufferSource out,SwordRelic.Pose pose,ExplosionView.Arms arms){
+        draw(poses,out,LightTexture.FULL_BRIGHT,null,pose,arms.material(),arms.resonance());
+    }
+    private static void draw(PoseStack poses,MultiBufferSource out,int light,SwordForm form,SwordRelic.Pose pose,
+                             double progress,Resonance resonance){
         if(progress<=0)return;
         boolean staff=form==null,dark=form==SwordForm.MORGAN;
         var mesh=staff?Shapes.STAFF:Shapes.SWORD;
         var basis=pose.basis(poses.last().pose());
         var solid=out.getBuffer(RenderType.entityCutoutNoCull(staff?PIXEL:dark?BLACK:GOLD));
         int lit=staff?LightTexture.FULL_BRIGHT:SwordRelic.lit(light,0);
+        var ruby=staff?ExplosionStaff.rubyBasis(basis,resonance):basis;
         for(Face f:staff && progress>=1?mesh.complete:mesh.pieces){
             double age=progress-f.at;
             if(age<0)continue;
-            int c=staff?blend(f.color,0xfff2c5,1-smooth(age/.08)):f.color;
+            int c=f.color;
+            if(staff)c=progress<1?blend(c,0xfff2c5,1-smooth(age/.08))
+                    :ExplosionStaff.illuminate(resonance,f.material,c,(f.a.p.y+f.c.p.y)*.5);
             int brightness=age<.083?LightTexture.FULL_BRIGHT:lit;
-            emit(solid,basis,f.a,c,brightness);emit(solid,basis,f.b,c,brightness);
-            emit(solid,basis,f.c,c,brightness);emit(solid,basis,f.d,c,brightness);
+            var mat=f.material==RUBY?ruby:basis;
+            emit(solid,mat,f.a,c,brightness);emit(solid,mat,f.b,c,brightness);
+            emit(solid,mat,f.c,c,brightness);emit(solid,mat,f.d,c,brightness);
         }
+        if(staff && resonance.orbit()>0)ExplosionStaff.orbit(basis,resonance,(m,c,g)->cube(solid,m,c,g));
         int glow=staff?0xff952c:dark?0xff224d:0xffda74;
         if(progress<1){
             var ink=out.getBuffer(RenderType.entityCutoutNoCull(PIXEL));
@@ -162,6 +176,18 @@ final class ProjectedRelic {
                 sparks.star(relative(pose,pos),.033*pose.units(),cell.material==RUBY?0xff3844:glow,Math.sin(Math.PI*t)*.98);
             }
         }
-        if(staff && progress>.88)sparks.star(relative(pose,ORB),GEM_FLARE*pose.units(),0xff5424,.73*smooth((progress-.88)/.10));
+        if(staff && progress>.88)staffLight(sparks,pose,progress,resonance);
+    }
+    private static void staffLight(HandLight sparks,SwordRelic.Pose pose,double progress,Resonance r) {
+        double heat=r.heat(ORB.y),flash=r.flash();
+        double radius=GEM_FLARE+heat*(.026+.043*r.beat(ORB.y))+.065*flash;
+        int color=blend(0xff5424,0xffeb8b,.36*heat+flash);
+        sparks.star(relative(pose,ORB),radius*pose.units(),color,(.73+.18*heat+.3*flash)*smooth((progress-.88)/.10));
+        if(r==Resonance.IDLE)return;
+        for(int i=0;i<3;i++){
+            double y=i==0?.24:i==1?.48:.65;
+            double light=r.beat(y)*r.heat(y)+flash;
+            if(light>.005)sparks.star(relative(pose,new Vec3(i==2?-.12:0,y,0)),.135*pose.units(),0xffad27,.65*light);
+        }
     }
 }

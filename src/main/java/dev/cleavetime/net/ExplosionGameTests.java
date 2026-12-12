@@ -135,6 +135,58 @@ public final class ExplosionGameTests {
         test.succeed();
     }
     @GameTest(template="arena",batch="cleavetime_explosion")
+    public static void explosionStaffChargesFromBindingToRubyAndCancelsCleanly(GameTestHelper test) {
+        var eye=new Vec3(0,1.62,32);
+        var owner=UUID.randomUUID();
+        int open=ExplosionCast.PROJECTION;
+        var chant=new ExplosionCast(owner,eye,eye.reverse(),Vec3.ZERO,open,ExplosionCast.Stage.CHANT,0);
+        var idle=ExplosionView.Resonance.IDLE;
+        test.assertTrue(ExplosionView.arms(null,eye,0).solid().resonance().equals(idle)
+                && ExplosionView.arms(chant,eye,open-.5).resonance().equals(idle),
+                "The solid staff or unfinished projection reacted before the chant");
+        var rise=ExplosionView.arms(chant,eye,open+40).resonance();
+        test.assertTrue(rise.heat(.1)>rise.heat(.35) && rise.heat(.35)>0 && rise.heat(.752)==0,
+                "The ruby lit before the charge travelled through the binding");
+        var refresh=new ExplosionCast(owner,eye,chant.forward(),Vec3.ZERO,open,ExplosionCast.Stage.CHANT,open+80);
+        var turning=ExplosionView.arms(chant,eye,open+86.5).resonance();
+        test.assertTrue(turning.equals(ExplosionView.arms(refresh,eye,open+86.5).solid().resonance())
+                && turning.heat(.752)>.6 && turning.spin()>0 && turning.spin()<2*Math.PI && turning.orbit()>0,
+                "The chant refresh or solid item reset the glowing, turning ruby");
+        var held=ExplosionView.arms(refresh,eye,open+ExplosionCast.CHARGE+30).resonance();
+        test.assertTrue(held.power()==1 && held.flash()==0 && held.orbit()>0,
+                "Holding a fully charged staff produced a false release");
+        var cancel=new ExplosionCast(owner,eye,chant.forward(),Vec3.ZERO,open,ExplosionCast.Stage.CANCEL,open+87);
+        var fading=ExplosionView.arms(cancel,eye,cancel.changed()+4).resonance();
+        test.assertTrue(fading.power()>0 && fading.power()<turning.power() && fading.flash()==0
+                && ExplosionView.arms(cancel,eye,cancel.changed()+ExplosionCast.CANCEL_TAIL).resonance().equals(idle),
+                "Cancelled staff failed to fade back to rest");
+        test.succeed();
+    }
+    @GameTest(template="arena",batch="cleavetime_explosion")
+    public static void explosionStaffFlashesOnReleaseAndEchoesOnlyAtWaveArrival(GameTestHelper test) {
+        var far=new Vec3(0,0,82);
+        var near=new Vec3(0,0,9);
+        int fire=ExplosionCast.CHARGE;
+        var cast=new ExplosionCast(UUID.randomUUID(),far,new Vec3(0,0,-1),Vec3.ZERO,0,ExplosionCast.Stage.RELEASE,fire);
+        var start=ExplosionView.arms(cast,far,fire).resonance();
+        var kick=ExplosionView.arms(cast,far,fire+2).resonance();
+        var settle=ExplosionView.arms(cast,far,fire+6).resonance();
+        test.assertTrue(start.flash()==0 && kick.flash()==1 && kick.tilt()>start.tilt() && settle.tilt()<start.tilt()
+                && start.orbit()>kick.orbit() && settle.orbit()==0,"The blocks must converge as the shaft recoils");
+        var rest=ExplosionView.Resonance.IDLE;
+        double impact=fire+ExplosionCast.IMPACT;
+        test.assertTrue(ExplosionView.arms(cast,far,fire+ExplosionScene.LINK_END).resonance().equals(rest)
+                && ExplosionView.arms(cast,far,impact+5).resonance().equals(rest)
+                && ExplosionView.arms(cast,near,impact+5).resonance().flash()>0,
+                "The far staff reacted to the nearby front or kept glowing after discharge");
+        double arrival=impact+far.length()/ExplosionCast.WAVE_SPEED;
+        var echo=ExplosionView.arms(cast,far,arrival+2).resonance();
+        test.assertTrue(echo.flash()>0 && echo.flash()<kick.flash() && echo.power()==0 && echo.orbit()==0
+                && ExplosionView.arms(cast,far,arrival+12).resonance().equals(rest),
+                "The distant front should briefly light the gem without starting another charge");
+        test.succeed();
+    }
+    @GameTest(template="arena",batch="cleavetime_explosion")
     public static void explosionKeepsTheWristPlantedDuringRelease(GameTestHelper test) {
         var eye=new Vec3(0,1.62,32);
         var gaze=eye.reverse().normalize();

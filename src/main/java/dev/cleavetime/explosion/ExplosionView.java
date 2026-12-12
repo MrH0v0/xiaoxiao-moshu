@@ -14,9 +14,43 @@ public record ExplosionView(double lift, double zoom, double pitch, double yaw, 
     private static double pulse(double t, double a, double b, double c, double d) {
         return ramp(t,a,b)*(1-ramp(t,c,d));
     }
+    /** Chronology shared by the wrist, the illuminated carving and the floating ruby. */
+    public record Resonance(double age,double power,double cycles,double spin,double orbit,double flash,double tilt) {
+        public static final Resonance IDLE=new Resonance(0,0,0,0,0,0,0);
+        public double heat(double height) {
+            double start=78*(height+.11);
+            return power*ramp(age,start,start+10);
+        }
+        public double beat(double height) {
+            double phase=cycles-.84*height;
+            return 1-ExplosionScene.ease(Math.abs(phase-Math.rint(phase))*3.2);
+        }
+    }
+    private static Resonance resonance(ExplosionCast cast,double now,double arrival) {
+        boolean release=cast.stage()==ExplosionCast.Stage.RELEASE;
+        boolean cancel=cast.stage()==ExplosionCast.Stage.CANCEL;
+        double t=now-cast.changed();
+        // CHANT packets refresh changed every second. Only opened is a stable phase origin.
+        double age=(cancel?cast.changed():now)-cast.opened();
+        double hold=cancel?1-ramp(t,0,ExplosionCast.CANCEL_TAIL)
+                :release?1-ramp(t,24,ExplosionScene.LINK_END):1;
+        double echo=release?pulse(arrival,0,1.6,2.5,10):0;
+        if(age<=0 || hold==0 && echo==0)return Resonance.IDLE;
+        double cycles=age/35+Math.max(0,age-78)/43;
+        double power=hold*(.52*ramp(age,0,18)+.23*ramp(age,35,89)+.25*ramp(age,122,ExplosionCast.CHARGE));
+        double spin=ramp(age,35,ExplosionCast.CHARGE);
+        if(cancel)spin+=(Math.rint(spin)-spin)*(1-hold);
+        double orbit=power*ramp(age,35,89)*(release?1-ramp(t,0,3):1);
+        double flash=release?pulse(t,0,1.7,3,12)+.56*echo:0;
+        // The shaft rocks about the fist. The later kick follows the front, not ignition.
+        double tilt=power*(.032+.011*Math.sin(cycles*2*Math.PI));
+        if(release)tilt+=.070*pulse(t,0,2,2,5)-.031*pulse(t,3,6,6,11)+.034*echo;
+        return new Resonance(age,power,cycles,spin*2*Math.PI,orbit,flash,tilt);
+    }
     /** The wrist stays on the same section of the binding from projection through recoil. */
-    public record Arms(double lift,double drive,double brace,double material) {
-        public static final Arms REST=new Arms(0,0,0,0);
+    public record Arms(double lift,double drive,double brace,double material,Resonance resonance) {
+        public static final Arms REST=new Arms(0,0,0,0,Resonance.IDLE);
+        public Arms solid() { return material==1?this:new Arms(lift,drive,brace,1,resonance); }
         public Vec3 grip(int hand) {
             return new Vec3(hand*(.78-.062*lift+.034*drive+.059*brace),
                     -.65+.15*lift+.014*drive+.19*brace,-1.065-.015*lift-.012*drive+.05*brace);
@@ -35,10 +69,10 @@ public record ExplosionView(double lift, double zoom, double pitch, double yaw, 
             boolean cancel=cast.stage()==ExplosionCast.Stage.CANCEL;
             double material=Math.clamp(1+((cancel?cast.changed():now)-cast.opened())/ExplosionCast.PROJECTION,0,1);
             double hold=cancel ? 1-ramp(t,0,ExplosionCast.CANCEL_TAIL) : 1;
-            return new Arms(ExplosionScene.ease(material*1.68)*hold,0,0,material>=1 ? 1 : material*hold);
+            return new Arms(ExplosionScene.ease(material*1.68)*hold,0,0,material>=1 ? 1 : material*hold,resonance(cast,now,0));
         }
         double arrival=cast.waveAge(eye,now);
-        return new Arms(1-ramp(t,44,64),pulse(t,0,6,36,55),pulse(arrival,-3.1,1.4,4,19),1);
+        return new Arms(1-ramp(t,44,64),pulse(t,0,6,36,55),pulse(arrival,-3.1,1.4,4,19),1,resonance(cast,now,arrival));
     }
     public static ExplosionView sample(ExplosionCast cast, Vec3 eye, Vec3 gaze, double now) {
         Vec3 aim=cast.target().subtract(eye);

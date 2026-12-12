@@ -83,7 +83,7 @@ public final class ExplosionCaster {
         if (!solid && (cast==null || cast.stage()==ExplosionCast.Stage.RELEASE
                 || cast.stage()==ExplosionCast.Stage.CANCEL && cast.changed()>=cast.opened())) return null;
         var p=ExplosionView.arms(cast,actor.getEyePosition(partial),actor.level().getGameTime()+partial);
-        if (solid) return new ExplosionView.Arms(p.lift(),p.drive(),p.brace(),1);
+        if (solid) return p.solid();
         return p.material()>0 ? p : null;
     }
     // Put the fist on the lower part of the white binding in both cameras.
@@ -92,8 +92,9 @@ public final class ExplosionCaster {
         return new SwordRelic.Pose(hand.add(axis.normalize().scale(.135*units)),axis,edge,units);
     }
     static SwordRelic.Pose inHand(ExplosionView.Arms p,int sign) {
-        Vec3 axis=new Vec3(sign*(.085-.17*p.lift()-.153*p.drive()+.073*p.brace()),
-                .96,-.22-.097*p.drive()-.10*p.brace());
+        double tilt=p.resonance().tilt();
+        Vec3 axis=new Vec3(sign*(.085-.17*p.lift()-.153*p.drive()+.073*p.brace()+.35*tilt),
+                .96,-.22-.097*p.drive()-.10*p.brace()+tilt);
         // Local +X opens towards the ruby. Tilt that direction with the shaft, keeping it
         // in the forward plane of the camera for either hand and the player layer.
         return heldAt(p.grip(sign),axis,new Vec3(0,axis.z,-axis.y));
