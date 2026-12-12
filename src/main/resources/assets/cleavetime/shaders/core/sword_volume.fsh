@@ -136,7 +136,6 @@ vec4 goldBeam(vec3 p,float clock,float remaining,float front,float closeView){
     if (p.z<0. || behind<0.) return vec4(0.);
     float feed=mix(1.,smoothstep(0.,3.6,p.z),smoothstep(0.,1.2,Style.y));
     float fled=smoothstep(.3,10.,s);
-    float shoulder=smoothstep(0.,2.1,behind)*fade(2.1,8.,behind);
     float broad=smoothstep(3.,12.,Style.z);
     float bevel=mix(.30+.70*smoothstep(0.,2.2,behind),
                     .10+.90*sat(behind/9.4),broad);
@@ -145,7 +144,7 @@ vec4 goldBeam(vec3 p,float clock,float remaining,float front,float closeView){
     // its length. The last packet runs into the splash without a blunt cap.
     float taper=goldPoint(remaining+behind);
     radius*=taper;
-    vec2 xy=p.xy/vec2(radius,radius*mix(.76,.43,broad));
+    vec2 xy=p.xy/vec2(radius,radius*mix(.76,.29,broad));
     float d=length(xy), a=atan(xy.y,xy.x), downstream=s-4.6*clock;
     vec3 n=flow(vec3(1.2*xy,downstream*.49),clock*.43);
     float fold=sin(2.*a+.12*downstream+2.2*n.g);
@@ -157,9 +156,16 @@ vec4 goldBeam(vec3 p,float clock,float remaining,float front,float closeView){
     vec3 col=mix(vec3(.93,.29,.026),vec3(1.,.83,.29),amberFace);
     col=mix(col,ivory,sat(1.42*spine+.88*line));
 
-    // A tall, raked cutting front runs along the same axis. The tapered heel is visible from behind.
-    float rake=sat(behind/6.4), lift=sin(3.14159*rake)*(.30+.70*rake)*(.45+4.65*fled);
-    lift*=sqrt(taper);
+    // The wave travels in world blocks, while basis() already scales its
+    // cross section by power. At high charge spend that growth on a long
+    // swept-back lip, keeping the vertical silhouette for the actual impact.
+    float run=mix(6.4,19.,broad);
+    float rake=sat(behind/run);
+    float shoulder=smoothstep(0.,.33,rake)*fade(.33,1.,rake);
+    float crest=sin(3.14159*rake)*(.30+.70*rake);
+    float wedge=rake*fade(.64,.99,rake)*(1.05+.18*fold+.14*n.g);
+    float lift=mix(crest,wedge,broad)*(.45+4.65*fled)*sqrt(taper)
+               /mix(1.,sqrt(Style.z)*1.42,broad);
     float crown=p.y/max(.035,lift), width=taper*(.14+.91*shoulder)*(1.-.73*sat(crown));
     float bias=.16*sin(1.17*behind+.34*clock)*sat(crown);
     float across=abs(p.x-bias)/width;
@@ -167,8 +173,12 @@ vec4 goldBeam(vec3 p,float clock,float remaining,float front,float closeView){
               *smoothstep(.04,.6,lift)*feed;
     float incision=exp(-sq((crown-(.71+.13*fold))/.12))*fade(.62,1.26,across);
     float bladeLight=knife*(.85+.85*incision);
+    // A broken amber underside leaves the white cutting edge readable.
+    float lip=exp(-sq((crown-.82-.07*fold)/.085))*fade(.36,.96,across);
+    bladeLight+=broad*lip*feed*smoothstep(.04,.26,lift);
     float mass=slab*(.70+.88*line)+1.32*spine;
     vec3 hot=mix(gold,ivory,sat(.40+.57*incision+.60*fade(.08,.61,across)));
+    hot=mix(hot,mix(vec3(1.,.44,.025),ivory,sat(.24+lip+incision+.48*crown)),broad);
     // When looking into an overcharged stroke, separate the upright white
     // cutter from its wide translucent mantle. Broadside keeps the full slab.
     if(closeView>.001){

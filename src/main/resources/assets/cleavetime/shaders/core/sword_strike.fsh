@@ -86,7 +86,9 @@ void main(){
     float edge=max(abs(l-lightOf(sceneAt(sight+vec2(2.6,1.)*pixel))),abs(l-lightOf(sceneAt(sight-vec2(1.,3.2)*pixel))));
     float contour=smoothstep(.018,.13,edge);
     float steel=smoothstep(.31,.82,max(scene.r,max(scene.g,scene.b)));
-    float back=smoothstep(-2.35,-.82,t)*fall(-.50,-.14,t);
+    // Hold the negative until the contact exposure covers it. Fading both at
+    // once lets one ordinary world frame slip between them at high frame rates.
+    float back=smoothstep(-2.35,-.82,t)*fall(.04,.38,t);
     float hit=smoothstep(-.17,.04,t)*fall(.83,1.38,t);
     float recoil=smoothstep(.63,1.35,t)*fall(3.,8.9,t);
     float cut=cuttingEdge(brush,t,dark);

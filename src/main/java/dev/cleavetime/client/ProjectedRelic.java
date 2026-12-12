@@ -38,15 +38,14 @@ final class ProjectedRelic {
     private final List<Face> complete=new ArrayList<>(),pieces=new ArrayList<>();
     private final List<Cell> cells;
     private final HashMap<Integer,Cell> lattice=new HashMap<>();
-    private static final SwordRelic.Pose LOCAL=new SwordRelic.Pose(Vec3.ZERO,new Vec3(0,1,0),new Vec3(1,0,0));
-    private static Vertex tex(boolean blade,double x,double y,double z){
-        return new Vertex(LOCAL.point(x,y,z,blade),x/256,y/1024);
+    private static Vertex tex(SwordRelic.Corner c) {
+        return new Vertex(c.p(),c.u(),c.v());
     }
     private ProjectedRelic(boolean staff){
         this.staff=staff;
         if(staff)crook();
-        else SwordRelic.shape((blade,x,y,z,i,j,k,l,m,n,s,t,u) ->
-            face(tex(blade,x,y,z),tex(blade,i,j,k),tex(blade,l,m,n),tex(blade,s,t,u),0,0xffffff));
+        else for(var f:SwordRelic.Mesh.SURFACE)
+            face(tex(f.a()),tex(f.b()),tex(f.c()),tex(f.d()),0,f.tint());
         cells=List.copyOf(lattice.values());
         lattice.clear();
     }
@@ -170,15 +169,13 @@ final class ProjectedRelic {
         if(progress<=0)return;
         boolean staff=form==null,dark=form==SwordForm.MORGAN;
         var mesh=staff?Shapes.STAFF:Shapes.SWORD;
-        var basis=new Matrix4f(poses.last().pose()).translate((float)pose.grip().x,(float)pose.grip().y,(float)pose.grip().z)
-            .mul(new Matrix4f().setColumn(0,vector(pose.cross())).setColumn(1,vector(pose.axis()))
-                .setColumn(2,vector(pose.cross().cross(pose.axis())))).scale((float)pose.units());
+        var basis=pose.basis(poses.last().pose());
         var solid=out.getBuffer(RenderType.entityCutoutNoCull(staff?PIXEL:dark?BLACK:GOLD));
         int lit=staff?LightTexture.FULL_BRIGHT:SwordRelic.lit(light,0);
         for(Face f:staff && progress>=1?mesh.complete:mesh.pieces){
             double age=progress-f.at;
             if(age<0)continue;
-            int c=staff?blend(f.color,0xfff2c5,1-smooth(age/.08)):0xffffff;
+            int c=staff?blend(f.color,0xfff2c5,1-smooth(age/.08)):f.color;
             int brightness=age<.083?LightTexture.FULL_BRIGHT:lit;
             emit(solid,basis,f.a,c,brightness);emit(solid,basis,f.b,c,brightness);
             emit(solid,basis,f.c,c,brightness);emit(solid,basis,f.d,c,brightness);
@@ -221,5 +218,4 @@ final class ProjectedRelic {
         }
         if(staff && progress>.88)sparks.star(relative(pose,ORB),.145*pose.units(),0xff6833,smooth((progress-.88)/.10));
     }
-    private static org.joml.Vector4f vector(Vec3 v){return new org.joml.Vector4f((float)v.x,(float)v.y,(float)v.z,0);}
 }

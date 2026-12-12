@@ -108,6 +108,9 @@ final class SwordDischarge {
         // Map the authoritative eye ray to the blade tip without changing the time of arrival.
         double progress=Math.min(1,age*beam.form().blocksPerBeat/pathLength);
         double front=length*progress;
+        double after=age-pathLength/beam.form().blocksPerBeat;
+        double clearance=dark && beam.landfall()!=null
+                ? containmentView(start,axis,beam.power(),after) : 0;
         // The light laid down by the swing remains in world space. The travelling front
         // replaces it from near to far, while damage, spray and the landing retain their own arrival times.
         double crossing=length*age*beam.form().blocksPerBeat/pathLength;
@@ -167,7 +170,7 @@ final class SwordDischarge {
                         double depthB=depthA+(g.point.y-g.surface.y-depthA)*reached;
                         SwordLight.channel(mesh,previous.surface.subtract(camera),end.subtract(camera),right.scale(beam.power()),length,
                                 ageA,ageB,dark,previous.seed,previous.distance,previous.distance+(g.distance-previous.distance)*reached,
-                                previous.water,depthA,depthB);
+                                previous.water,depthA,depthB,clearance);
                     }
                 }
                 previous=g;
@@ -179,7 +182,6 @@ final class SwordDischarge {
             SwordLight.airborne(mesh,start.add(axis.scale(d)),axis,right,up,local,dark,(int)(d*3));
         }
         if(progress>=1) {
-            double after=age-pathLength/beam.form().blocksPerBeat;
             if(after>=0 && beam.landfall()!=null) {
                 Vec3 foot=beam.landfall().subtract(camera);
                 if(pathLength/beam.form().blocksPerTick>5)
@@ -190,7 +192,7 @@ final class SwordDischarge {
                     if(length-last.distance<=1.66) {
                         double ahead=(1-last.distance/length)*pathLength/beam.form().blocksPerBeat;
                         SwordLight.channel(mesh,last.surface.subtract(camera),bed,right.scale(beam.power()),length,
-                                after+ahead,after,dark,last.seed,last.distance,length,last.water,last.point.y-last.surface.y,floorDrop);
+                                after+ahead,after,dark,last.seed,last.distance,length,last.water,last.point.y-last.surface.y,floorDrop,clearance);
                     }
                 }
                 landfallFlow(mesh,foot,bed,camera,after,dark);
@@ -203,6 +205,17 @@ final class SwordDischarge {
                 SwordLight.ring(mesh,p,right,up,.24+after*.48,.32,dark?0xd65ce8:0xffedb2,195*fadeAir,after*.1);
             }
         }
+    }
+
+    // The two overcharged banks overlap in projection at the hilt. Only clear
+    // the sightline during confinement. A side witness sees the full wake.
+    static double containmentView(Vec3 source,Vec3 direction,double power,double after) {
+        if(power<=3 || after<=0 || after>=SwordForm.MORGAN_BURST+3)return 0;
+        double along=source.dot(direction);
+        double offAxis=Math.sqrt(Math.max(0,source.lengthSqr()-along*along));
+        double view=(1-smooth((offAxis-1.8)/6))*(1-smooth((Math.abs(along)-4)/12));
+        return view*smooth((power-3)/9)*smooth(after/2.2)
+                *(1-smooth((after-SwordForm.MORGAN_BURST)/3));
     }
 
     // Re-probe loaded columns behind the front only. Once the edits reach the client,

@@ -35,7 +35,7 @@ final class SwordLight {
             double haste=.62*(excess-74*(1-Math.exp(-excess/74)));
             gathering(m,feet,guard,axis,edge,side,charge,time+haste,gather,dark,drive);
             if(drive>.001) ascent(m,guard,axis,edge,side,time+haste,drive,gather,dark);
-            if(dark) tendrils(m,feet,guard,axis,side,charge,time,gather);
+            if(dark) tendrils(m,feet,guard,axis,side,charge,time,gather,held,release);
             else goldWind(m,feet,guard,axis,edge,side,charge,time,gather);
             double wind=ease((charge-(dark?.28:.16))/.63)*gather;
             if(wind>.005) wrap(m,guard,axis,edge,side,time,wind,dark);
@@ -263,11 +263,17 @@ final class SwordLight {
     }
     // Alternating tight hooks and broad streaming shadows. Only a few moving lips
     // catch violet light, so the negative shapes stay legible around the hands.
-    private static void tendrils(RitualMesh m,Vec3 feet,Vec3 guard,Vec3 axis,Vec3 side,double charge,double time,double vis) {
+    private static void tendrils(RitualMesh m,Vec3 feet,Vec3 guard,Vec3 axis,Vec3 side,double charge,double time,
+                                 double vis,double held,double release) {
         Vec3 end=guard.add(axis.scale(1.19));
         double intensity=(.27+.73*ease(charge/.72))*vis;
-        m.spark(end,.33+.44*charge,0xf746e9,alpha(245*intensity));
-        m.spark(end,.12+.17*charge,0xffefff,alpha(254*intensity));
+        // Each late pulse pulls the ink partway back. On release the inner
+        // hooks are drawn into the moving blade first, the torn ends follow.
+        double cycle=(held-SwordForm.MORGAN.chargeTicks)*TAU/SwordForm.MORGAN.pulsePeriod();
+        double squeeze=ease((charge-.65)/.35)*(.14+.24*Math.pow(.5+.5*Math.cos(cycle),2));
+        Vec3 heart=end.lerp(guard,ease(release/3.6)*.65);
+        m.spark(heart,.33+.44*charge,0xf01c56,alpha(245*intensity));
+        m.spark(heart,.12+.17*charge,0xffefff,alpha(254*intensity));
         for(int k=0;k<24;k++) {
             Vec3 old=null,oldLip=null;
             boolean longCurl=k%3==0;
@@ -275,24 +281,28 @@ final class SwordLight {
             double twist=(1.4+seed(k+35)*2.3)*(k%5==0?-1:1);
             double lag=time*(.026+.035*seed(k+12));
             double origin=.22+2.95*seed(k+13);
+            double delay=.68*seed(k+23);
             for(int j=0;j<=32;j++) {
                 double u=j/32.,remain=1-u;
+                double draw=squeeze+(1-squeeze)*ease((release-delay-1.18*remain)/2.8);
                 double beat=10*u-3.6*lag+k;
-                double angle=k*2.39996+twist*u+lag+.27*Math.sin(beat);
+                double angle=k*2.39996+twist*u+lag+.27*Math.sin(beat)+draw*(.75+1.7*u);
                 Vec3 radial=polar(EAST,SOUTH,angle);
                 double hook=Math.sin(Math.PI*u);
                 double y=(feet.y-end.y+origin)*remain+hook*(.76*Math.sin(6*u+k)+.33*Math.sin(beat));
-                Vec3 p=end.add(radial.scale(radius*remain*(1.+.16*Math.sin(beat-.9))))
-                        .add(0,y,0).add(side.scale(.21*hook*Math.sin(k+2.*lag)));
+                double reach=radius*remain*(1.+.16*Math.sin(beat-.9))*(1.-.97*draw);
+                Vec3 p=heart.add(radial.scale(reach+.36*hook*draw))
+                        .add(0,y*(1.-draw),0).add(side.scale(.21*hook*Math.sin(k+2.*lag)))
+                        .add(axis.scale(draw*remain*(longCurl?3.8:1.65)));
                 double wave=.5+.5*Math.sin(beat+.56*Math.sin(2.6*angle));
-                double width=(longCurl?.44:.25)*hook*(.09+.91*wave*wave)*Math.min(1,p.length()*.53);
+                double width=(longCurl?.44:.25)*hook*(.09+.91*wave*wave+.48*draw)*Math.min(1,p.length()*.53);
                 Vec3 lip=p.add(radial.scale(width*(.38+.71*Math.cos(beat))))
                           .add(0,width*(.81+.35*Math.cos(angle)),0);
                 if(old!=null) {
                     double near=ease((p.length()-.48)/.60)*intensity;
                     m.veil(old,oldLip,lip,p,0x08020c,alpha(255*near));
-                    double lit=(k%5==0?.86:.12)*ease((wave-.47)/.46)*near;
-                    int dye=k%5==0?0xab45f9:0xd40833;
+                    double lit=(k%5==0?.78:.12+.35*draw)*ease((wave-.47)/.46)*near;
+                    int dye=k%5==0?0x9434cb:0xd40833;
                     m.shaft(oldLip,lip,width*.89,width*.68,dye,alpha(175*lit),alpha(219*lit));
                     if(k%5==0)m.shaft(oldLip,lip,width*.15,width*.12,0xffb3ee,alpha(236*lit),alpha(245*lit));
                 }
@@ -435,7 +445,8 @@ final class SwordLight {
     }
 
     static void channel(RitualMesh m,Vec3 a,Vec3 b,Vec3 side,double length,double ageA,double ageB,
-                        boolean dark,int segment,double distance,double distanceEnd,boolean water,double dropA,double dropB) {
+                        boolean dark,int segment,double distance,double distanceEnd,boolean water,double dropA,double dropB,
+                        double clearance) {
         double span=a.distanceTo(b);
         if(ageB<0 || ageA>44 || span<.001)return;
         Vec3 along=b.subtract(a).normalize();
@@ -447,6 +458,10 @@ final class SwordLight {
         // Its phase is continuous across segments and uses fractional time, not 8-bit age.
         double scale=Math.sqrt(side.length());
         double frequency=.25/scale;
+        // The roots span the full channel. Flaring the tips by the same
+        // factor a second time folds neighbouring quads across a near camera.
+        double loaded=ease((side.length()-3)/9);
+        double flare=1-loaded*(1-1/scale);
         // Use a common horizontal tangent. Adjacent pieces must meet even at a sharp drop.
         Vec3 forward=UP.cross(side).normalize();
         boolean stream=SwordWake.stream(m.transform(),a.add(0,.14,0),b.add(0,.14,0),side,
@@ -479,12 +494,15 @@ final class SwordLight {
                     double pulse=lift*(1-.85*spent);
                     double depth=Math.clamp(j==0?dropA:dropB,0,(dark?7.:5.8)*scale);
                     double throat=ease((d-2.)/Math.min(14*scale,.54*length));
-                    double swell=(dark?5.55:5.1)*(.83+.29*packet+.15*leading)*(.34+.66*scale);
-                    double rise=pulse*(depth*(1.12+.40*throat)+throat*swell);
+                    double swell=(dark?5.55:5.1)*(.83+.29*packet+.15*leading)*(.34+.66*scale)*(1-.34*loaded);
+                    // Keep the floor current and far bank. Lower only the
+                    // foreground tongues as the remote core starts to swell.
+                    double near=clearance*(1-ease((d/length-.36)/.62));
+                    double rise=pulse*(depth*(1.12+(.40-.26*loaded)*throat)+throat*swell)*(1-.67*near);
                     Vec3 crown=root.add(0,rise,0)
-                            .add(forward.scale(-throat*pulse*(1.+1.03*packet+.50*leading)*scale))
-                            .add(side.scale(sign*pulse*(.68+.62*packet)*convergence));
-                    int opacity=alpha(255*full*ease(age/.74)*(1-spent*spent));
+                            .add(forward.scale(-throat*pulse*(1.+1.03*packet+.50*leading)*scale*(1-.53*loaded)))
+                            .add(side.scale(sign*pulse*(.68+.62*packet)*convergence*flare));
+                    int opacity=alpha(255*full*ease(age/.74)*(1-spent*spent)*(1-.64*near));
                     if(j==0) { firstRoot=root;firstCrown=crown;firstOpacity=opacity; }
                     else {
                         SwordWake.sheet(m.transform(),firstRoot,root,crown,firstCrown,
@@ -496,7 +514,7 @@ final class SwordLight {
                                 alpha(opacity*.16*pulse*(distanceEnd-distance)/scale));
                         if(throat>.01 && age>.74)
                             bankEmbers(m,root.add(0,depth,0),forward,side.scale(sign*convergence),
-                                    age,scale,throat*swell,full*throat,segment*47+sign*181,dark);
+                                    age,scale,throat*swell*(1-.67*near),full*throat,segment*47+sign*181,dark);
                     }
                 }
                 Vec3 fold=root.add(along.scale(-lift*(.38+.74*crest)))

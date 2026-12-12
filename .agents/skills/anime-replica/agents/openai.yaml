@@ -1,0 +1,4 @@
+interface:
+  display_name: "动漫道具与法术复刻"
+  short_description: "从角色绰号和原片提取复刻点，以《Fate》阿尔托莉雅的誓约胜利之剑和反转圣剑摩根为例"
+  default_prompt: "用 $anime-replica 把我的描述和参考转成可验证的复刻点，再按我指定的范围制作或审查。"

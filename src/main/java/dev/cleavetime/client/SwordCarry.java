@@ -9,17 +9,21 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
-/** The diamond sword's diagonal texture, actual baked handheld transform, and vanilla hand placement. */
+/** Use the native item transform for an equipped sword, reserving the open pose for projection. */
 final class SwordCarry {
     private SwordCarry() {}
 
-    static SwordRelic.Pose eyes(HumanoidArm arm, float attack, float equip) {
+    static SwordRelic.Pose eyes(HumanoidArm arm, float attack, float equip, double projected) {
         PoseStack pose = new PoseStack();
         moveHand(pose,arm,attack,equip);
-        return place(pose, arm, true);
+        var win=Minecraft.getInstance().getWindow();
+        double aspect=(double)win.getWidth()/win.getHeight();
+        var forming=projected>0 ? SwordStance.projectionBase(pose.last().pose(),arm,aspect) : null;
+        if(projected>=1)return forming;
+        var rest=place(pose,arm,true,aspect);
+        return forming==null ? rest : rest.blend(forming,projected);
     }
 
     static void moveHand(PoseStack pose,HumanoidArm arm,float attack,float equip) {
@@ -40,27 +44,18 @@ final class SwordCarry {
         pose.mulPose(Axis.XP.rotationDegrees(-90));
         pose.mulPose(Axis.YP.rotationDegrees(180));
         pose.translate((arm == HumanoidArm.RIGHT ? 1 : -1) / 16., .125, -.625);
-        return place(pose, arm, false);
+
+        return place(pose,arm,false,1);
     }
 
-    private static SwordRelic.Pose place(PoseStack poses, HumanoidArm arm, boolean eyes) {
+    private static SwordRelic.Pose place(PoseStack pose, HumanoidArm arm, boolean eyes, double aspect) {
         var game = Minecraft.getInstance();
         boolean left = arm == HumanoidArm.LEFT;
         var context = eyes ? (left ? ItemDisplayContext.FIRST_PERSON_LEFT_HAND : ItemDisplayContext.FIRST_PERSON_RIGHT_HAND)
                 : (left ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND);
         var diamond = game.getItemRenderer().getModel(Items.DIAMOND_SWORD.getDefaultInstance(), game.level, game.player, 0);
-        diamond.applyTransform(context, poses, left);
-        return fromItemMatrix(poses.last().pose(), eyes);
-    }
-
-    static SwordRelic.Pose fromItemMatrix(Matrix4f matrix, boolean eyes) {
-        // The native grip lies on the 16px icon diagonal, three pixels in from its lower corner.
-        Vec3 hand = new Vec3(matrix.transformPosition(new Vector3f(-.3125F, -.3125F, 0)));
-        Vec3 axis = new Vec3(matrix.transformDirection(new Vector3f(1, 1, 0))).normalize();
-        Vec3 cross = new Vec3(matrix.transformDirection(new Vector3f(1, -1, 0))).normalize();
-        // Perspective keeps the larger relic on precisely the native sight line through the primary hand.
-        if (eyes) hand = hand.scale(1.16);
-        return new SwordRelic.Pose(hand.subtract(axis.scale(SwordRelic.Pose.alongBlade(839))), axis, cross);
+        diamond.applyTransform(context, pose, left);
+        return SwordStance.fromItemMatrix(pose.last().pose(),eyes,aspect);
     }
 
     static Vec3 wrist(PlayerModel<?> model, HumanoidArm arm) {

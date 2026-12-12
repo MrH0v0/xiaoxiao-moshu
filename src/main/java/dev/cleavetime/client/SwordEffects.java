@@ -355,19 +355,19 @@ public final class SwordEffects {
         e.setCanceled(true);
         double weight=s.weight();
         // A new sword starts at the outstretched fist. Reusing an item starts at
-        // the vanilla carry pose instead. Keep the origin through the slot update.
+        // the resting sword pose. Keep the origin through the slot update.
         double projected=localCharge==s.form && localClock.fromProjection() && s.release<0 ? s.visible : 0;
         float idle=(float)((1-weight)*(1-projected));
-        var carry=SwordCarry.eyes(actor.getMainArm(),idle*e.getSwingProgress(),idle*e.getEquipProgress());
         var camera=game.gameRenderer.getMainCamera();
         var world=authored(actor,s,e.getPartialTick(),true);
         var cast=new SwordRelic.Pose(viewVector(world.grip().subtract(camera.getPosition()),camera),
                 viewVector(world.axis(),camera),viewVector(world.cross(),camera),world.units());
         var sword=cast;
         if(weight<1){
+            var carry=SwordCarry.eyes(actor.getMainArm(),idle*e.getSwingProgress(),idle*e.getEquipProgress(),projected);
             double side=actor.getMainArm()==HumanoidArm.RIGHT?1:-1;
             double reach=1-RitualFrame.smooth((s.held+s.form.introTicks())/14);
-            var grip=carry.grip().add(new Vec3(side*(.105+.06*reach),.06-.13*reach,-.69+.065*reach).scale(projected));
+            var grip=carry.grip().add(new Vec3(side*(.045+.055*reach),.095-.13*reach,-.27+.055*reach).scale(projected));
             var from=new SwordRelic.Pose(grip,carry.axis(),carry.cross());
             var pivot=alignCarry(from,cast).blend(cast,weight);
             double lift=s.grip().arc(s.held)*s.visible;
@@ -383,7 +383,7 @@ public final class SwordEffects {
             int side=arm==HumanoidArm.RIGHT?1:-1;
             Vec3 palm=SwordArms.hand(sword,upper,new Vec3(actor.getMainArm()==HumanoidArm.RIGHT?1:-1,0,0));
             if(upper) {
-                var center=sword.grip().add(sword.axis().scale(.04*sword.units()));
+                var center=sword.grip().add(sword.axis().scale(.038*sword.units()));
                 palm=SwordArms.centered(center,arm).lerp(palm,weight);
             } else palm=new Vec3(.40*side,-.69,-.55).lerp(palm,s.joined());
             int handLight=s.charge()>.01?SwordRelic.lit(light,s.charge()*.82):light;

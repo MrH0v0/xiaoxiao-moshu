@@ -98,15 +98,22 @@ void main(){
         over(col,vec3(1.,.91,.98),gate(w-pix,w+pix,crossed)*gate(.88*rr,rr,star)*needle);
     }
     if(vapor>.001){
-        float age=clamp((t-.34)/1.02,0.,1.);
+        // Pick up the small centre circle as the needles fly away. The
+        // pressure front runs ahead of the much slower smoke at the source.
+        float age=clamp((t-.24)/.94,0.,1.);
         vec2 n=texture(Sampler1,p*2.1+vec2(-.08*t,.11*t)).gb;
         vec2 warped=p+(.5-n)*.054;
         float clouds=texture(Sampler1,warped*5.7+n*.71+vec2(.04*t,-.16*t)).r;
-        float r=length(warped*vec2(1.,1.06));
-        float shell=.102+.119*age;
-        float rim=exp(-sq((r-shell)/(.016+.022*age)))*(.37+.57*n.y);
+        float r=length(warped);
+        float shell=.077+.324*age*(2.-age);
+        float delta=length(p)+.012*(n.g-.5)-shell;
+        float rim=exp(-sq(delta/(.018+.027*age)))*(.74+.26*n.y);
+        float fringe=exp(-sq(delta/(.038+.077*age)));
+        float decay=vapor*gate(.66,1.15,t);
         float knots=smoothstep(.40,.68,clouds+.25*n.x)*exp(-sq((r-.047)/.061));
-        over(col,vec3(.69,.012,.24),rim*vapor*.65);
+        over(col,vec3(.16,.013,.32),decay*.32*gate(.55*shell,shell,r));
+        over(col,vec3(.78,.008,.20),fringe*decay*.27);
+        over(col,vec3(.97,.04,.27),rim*decay*.61);
         over(col,mix(vec3(.58,.017,.30),vec3(.70,.13,.86),n.x),vapor*knots*.90);
         over(col,vec3(.96,.060,.38),vapor*exp(-sq(r/.037))*.89);
     }

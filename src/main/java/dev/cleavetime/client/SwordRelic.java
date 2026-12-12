@@ -4,7 +4,9 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.cleavetime.CleaveTime;
 import dev.cleavetime.sword.SwordForm;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -14,18 +16,16 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.phys.Vec3;
+import java.util.ArrayList;
+import java.util.List;
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
 
 /** Dimensions in portrait texels. The two edge bevels, crossguard and grip have different cross sections. */
 final class SwordRelic {
     private static final ResourceLocation GOLD = effect("excalibur_sword"), BLACK = effect("morgan_sword");
     private static final ResourceLocation GOLD_ICON = effect("excalibur_wheel"), BLACK_ICON = effect("morgan_wheel");
     private static final ResourceLocation WORDS = effect("sword_words");
-    private static final int[][] BLADE = {{12,0,0},{37,15,3},{60,24,5},{91,26,7},{460,30,8},{762,33,9},{787,33,9}};
-    private static final int[][] HILT = {{795,16,12},{814,17,13},{820,15,12},{948,11,10},{970,11,10},{974,14,12},{984,15,13},{994,12,11}};
-    private static final int[][] GUARD = {{10,731,732},{20,735,771},{48,744,781},{86,756,796},
-        {111,761,801},{128,762,803},{145,761,801},{170,756,796},{208,744,781},{236,735,771},{246,731,732}};
-    private static final double WIDTH_PER_TEXEL = .00188;
-    private static final double DEPTH_PER_TEXEL = .00218;
     private static final int GUARD_Y = 798;
     record Pose(Vec3 grip, Vec3 axis, Vec3 cross, double units) {
         Pose(Vec3 grip, Vec3 axis, Vec3 cross) { this(grip,axis,cross,1); }
@@ -39,10 +39,12 @@ final class SwordRelic {
             axis = axis.normalize();
             cross = cross.subtract(axis.scale(cross.dot(axis))).normalize();
         }
-        Vec3 point(double x, double y, double z, boolean blade) {
-            return grip.add(cross.scale((x - 128) * WIDTH_PER_TEXEL * units)).add(axis.scale((blade ? bladeLengthAt(y) : alongBlade(y)) * units))
-                    .add(cross.cross(axis).scale(z * DEPTH_PER_TEXEL * units));
+        Matrix4f basis(Matrix4f parent) {
+            return new Matrix4f(parent).translate((float)grip.x,(float)grip.y,(float)grip.z)
+                    .mul(new Matrix4f().setColumn(0,vector(cross)).setColumn(1,vector(axis))
+                            .setColumn(2,vector(cross.cross(axis)))).scale((float)units);
         }
+        private static Vector4f vector(Vec3 v) { return new Vector4f((float)v.x,(float)v.y,(float)v.z,0); }
         Pose blend(Pose end, double t) {
             if (t <= 0) return this;
             if (t >= 1) return end;
@@ -56,7 +58,8 @@ final class SwordRelic {
             return new org.joml.Quaterniond().setFromNormalized(new org.joml.Matrix3d(
                     cross.x, cross.y, cross.z, axis.x, axis.y, axis.z, n.x, n.y, n.z));
         }
-        Vec3 upperGrip() { return grip.add(axis.scale(alongBlade(839) * units)); }
+        static final double UPPER=alongBlade(839);
+        Vec3 upperGrip() { return grip.add(axis.scale(UPPER * units)); }
         Vec3 lowerGrip() { return grip.add(axis.scale(alongBlade(940) * units)); }
         Vec3 tip() { return grip.add(axis.scale(bladeLengthAt(12) * units)); }
         Vec3 pommel() { return grip.add(axis.scale(alongBlade(994) * units)); }
@@ -65,48 +68,153 @@ final class SwordRelic {
     private SwordRelic() {}
     private static ResourceLocation effect(String name) { return CleaveTime.id("textures/effect/"+name+".png"); }
 
-    static void draw(PoseStack poses, MultiBufferSource buffers, int light, SwordForm form, Pose pose,double charge,double time) {
-        var ink = buffers.getBuffer(RenderType.entityCutoutNoCull(form == SwordForm.MORGAN ? BLACK : GOLD));
-        var matrix = poses.last();
-        double gild=form==SwordForm.EXCALIBUR ? RitualFrame.smooth((charge-.35)/.58) : 0;
-        int bladeTint=0xffff0000 | ((255-(int)(40*gild))<<8) | (255-(int)(181*gild));
-        shape((blade,x1,y1,z1,x2,y2,z2,x3,y3,z3,x4,y4,z4) ->
-            quad(ink,matrix,light,pose,blade,blade?bladeTint:-1,x1,y1,z1,x2,y2,z2,x3,y3,z3,x4,y4,z4));
+    // A single cached, grip-local surface is used before and after materialisation.
+    // The outline is geometry. Only the two broad faces sample the painted portrait.
+    record Corner(Vec3 p, float u, float v) {}
+    record Facet(Corner a, Corner b, Corner c, Corner d, int tint, boolean blade) {}
+
+    // Keep mesh construction independent of client-only renderer classes.
+    static final class Mesh {
+        private static Corner corner(double x,double y,double z,double u,double v,boolean blade) {
+            double along=blade?Pose.bladeLengthAt(y):Pose.alongBlade(y);
+            return new Corner(new Vec3(x*.00169,along,z*.00192),(float)((u+.5)/256),(float)((v+.5)/1024));
+        }
+
+        // Each row has geometric height, half width and ridge depth, then the
+        // matching row and safe half width inside the painted silhouette.
+        private static final int[][] PROFILE = {
+            {12,0,0,12,0}, {97,23,7,73,24}, {166,25,8,150,25},
+            {476,28,9,425,28}, {609,30,9,578,30}, {738,32,10,756,32}, {778,32,10,756,32}
+        };
+
+        private static Corner facetPoint(int[] row,int face,int side,int index) {
+            double x=switch(index){case 0->0;case 1->.77;case 2->.94;default->1;};
+            double z=switch(index){case 0->1;case 1->.72;case 2->.25;default->0;};
+            return corner(side*row[1]*x,row[0],face*row[2]*z,128+side*row[4]*x,row[3],true);
+        }
+
+        private static List<Facet> surface() {
+            List<Facet> mesh=new ArrayList<>();
+            for (int face : new int[]{1,-1}) for (int side : new int[]{-1,1}) {
+                // Opposing planes carry different reflections. Give the outermost
+                // strip a solid swatch so the edge cannot pick up transparent texels.
+                boolean bright=face==side;
+                for(int i=1;i<PROFILE.length;i++){
+                    int[] a=PROFILE[i-1], b=PROFILE[i];
+                    for(int k=0;k<3;k++){
+                        int tint=switch(k) {
+                            case 0->bright?0xfffdf8:0xc3d2e8;
+                            case 1->bright?0x96a8c1:0xe7efff;
+                            default->0xffffff;
+                        };
+                        quad(mesh,facetPoint(a,face,side,k),facetPoint(a,face,side,k+1),
+                                facetPoint(b,face,side,k+1),facetPoint(b,face,side,k),tint,k==2?EDGE:null,true);
+                    }
+                }
+            }
+            for(int side:new int[]{-1,1}) wing(mesh,side);
+            handle(mesh);
+            return List.copyOf(mesh);
+        }
+
+        // Swatches common to the two portraits. Keep side faces on opaque pixels
+        // even when the visible design or slope of the silhouette differs.
+        private record Paint(int u,int v) {
+            Corner paint(Corner c){return new Corner(c.p,(u+.5f)/256,(v+.5f)/1024);}
+        }
+        private static final Paint EDGE=new Paint(96,730), LIP=new Paint(48,744), METAL=new Paint(48,752),
+                INLAY=new Paint(48,761), LEATHER=new Paint(125,869);
+        private static void quad(List<Facet> out,Corner a,Corner b,Corner c,Corner d,int tint,Paint paint,boolean blade) {
+            if(paint!=null){
+                a=paint.paint(a);b=paint.paint(b);c=paint.paint(c);d=paint.paint(d);
+            }
+            out.add(new Facet(a,b,c,d,tint,blade));
+        }
+
+        private static void wing(List<Facet> out,int side) {
+            // x, upper and lower contour, depth. A raised centre, two inclined
+            // wings and a recessed line replace the flat extrusion of the icon.
+            int[][] rows={{0,751,810,21},{16,754,805,19},{25,758,799,14},
+                    {61,752,795,13},{109,735,776,11},{116,730,770,8}};
+            double[] across={0,.14,.415,.475,.49,.55,.83,1};
+            double[] seal={0,.10,.16,.26,.64,.74,.83,1};
+            double[] depth={.48,1,1,.96,.96,.96,.96,.48};
+            Paint[] paint={LIP,METAL,INLAY,METAL,INLAY,METAL,METAL};
+            int[] shade={0xffffff,0xfffafa,0xffffff,0xfffbff,0xffffff,0xebd9c8,0x927c7c};
+            Corner[][] previous=null;
+            for(int i=0;i<rows.length;i++){
+                int[] r=rows[i];
+                Corner[][] rim=new Corner[2][across.length];
+                for(int f=0;f<2;f++){
+                    for(int k=0;k<across.length;k++){
+                        rim[f][k]=corner(side*r[0],r[1]+(r[2]-r[1])*(i==0?seal[k]:across[k]),
+                                (f==0?1:-1)*r[3]*depth[k],0,0,false);
+                        if(previous!=null && k>0) {
+                            boolean shoulder=i==2 || i==rows.length-1;
+                            quad(out,previous[f][k-1],rim[f][k-1],rim[f][k],previous[f][k],
+                                    shoulder && (k<3 || k>5)?0xc5b3a7:shade[k-1],
+                                i>1 && k==4?INLAY:paint[k-1],false);
+                        }
+                    }
+                }
+                if(previous!=null)for(int k:new int[]{0,across.length-1})
+                    quad(out,previous[0][k],previous[1][k],rim[1][k],rim[0][k],
+                            k==0?0xfff3da:0x977875,k==0?LIP:METAL,false);
+                previous=rim;
+            }
+            for(int k=1;k<across.length;k++)
+                quad(out,previous[0][k-1],previous[0][k],previous[1][k],previous[1][k-1],0xc49777,METAL,false);
+        }
+
+        private static void handle(List<Facet> out){
+            // y, radius, facet tint. Both end caps close on the centreline.
+            int[][] rows={{797,0,0x916c54},{799,20,0xe8c792},{812,19,0xfff5ea},{819,15,0xac8059},
+                    {828,15,0xffffff},{943,13,0xffffff},{959,14,0xc8c0d4},
+                    {964,19,0xb69072},{974,21,0xfff6ee},{988,20,0xf1d5bf},{994,15,0xb08a79},{994,0,0xe7cda4}};
+            int[] shade={0xe9f1ff,0xffffff,0xc4c1d7,0x9994ab,0xa9a6bd,0xe4dddc,0xfff8f2,0xb9bac6};
+            Corner[] prev=null;
+            for(int i=0;i<rows.length;i++) {
+                int[] r=rows[i];
+                Corner[] ring=new Corner[8];
+                for(int k=0;k<ring.length;k++){
+                    double a=(k+.5)*Math.PI/4;
+                    ring[k]=corner(Math.cos(a)*r[1],r[0],Math.sin(a)*r[1]*.88,0,0,false);
+                }
+                if(prev!=null)for(int k=0;k<ring.length;k++) {
+                    int next=(k+1)%ring.length;
+                    Paint region=i>=4 && i<=6?LEATHER:i==2 || i==8?LIP:METAL;
+                    quad(out,prev[k],prev[next],ring[next],ring[k],multiply(shade[k],r[2]),region,false);
+                }
+                prev=ring;
+            }
+        }
+
+        private static int multiply(int a,int b){
+            int r=(a>>16&255)*(b>>16&255)/255, g=(a>>8&255)*(b>>8&255)/255;
+            return r<<16 | g<<8 | (a&255)*(b&255)/255;
+        }
+
+        static final List<Facet> SURFACE=surface();
+    }
+
+    static void draw(PoseStack poses,MultiBufferSource buffers,int light,SwordForm form,Pose pose,double charge,double time) {
+        var ink=buffers.getBuffer(RenderType.entityCutoutNoCull(form==SwordForm.MORGAN?BLACK:GOLD));
+        var basis=pose.basis(poses.last().pose());
+        double gild=form==SwordForm.EXCALIBUR?RitualFrame.smooth((charge-.35)/.58):0;
+        int gold=0xff0000 | ((255-(int)(40*gild))<<8) | (255-(int)(181*gild));
+        for(Facet face:Mesh.SURFACE){
+            int tint=0xff000000 | (gild>0 && face.blade?Mesh.multiply(face.tint,gold):face.tint);
+            emit(ink,basis,face.a,light,tint);emit(ink,basis,face.b,light,tint);
+            emit(ink,basis,face.c,light,tint);emit(ink,basis,face.d,light,tint);
+        }
         if(charge>.25) aura(poses,buffers,pose,form,RitualFrame.smooth((charge-.25)/.75),time);
     }
 
-    @FunctionalInterface interface Faces {
-        void quad(boolean blade,double ax,double ay,double az,double bx,double by,double bz,
-                  double cx,double cy,double cz,double dx,double dy,double dz);
+    private static void emit(VertexConsumer ink,Matrix4f basis,Corner c,int light,int tint) {
+        ink.addVertex(basis,(float)c.p.x,(float)c.p.y,(float)c.p.z).setColor(tint).setUv(c.u,c.v)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0,1,0);
     }
 
-    // The assembling and solid states share the same bevels, UVs and grip dimensions.
-    static void shape(Faces faces) {
-        for (int side : new int[]{1,-1}) {
-            for (int i=1; i<BLADE.length; i++) {
-                int[] a=BLADE[i-1], b=BLADE[i];
-                for (int edge : new int[]{-1,1}) {
-                    faces.quad(true,128,a[0],side*a[2],128+edge*a[1],a[0],0,
-                        128+edge*b[1],b[0],0,128,b[0],side*b[2]);
-                }
-            }
-            for (int i=1;i<HILT.length;i++) {
-                int[] a=HILT[i-1], b=HILT[i];
-                for (int j=0;j<6;j++) {
-                    double p=Math.PI*j/6, q=Math.PI*(j+1)/6;
-                    faces.quad(false,128+a[1]*Math.cos(p),a[0],side*a[2]*Math.sin(p),
-                        128+a[1]*Math.cos(q),a[0],side*a[2]*Math.sin(q),128+b[1]*Math.cos(q),b[0],side*b[2]*Math.sin(q),
-                        128+b[1]*Math.cos(p),b[0],side*b[2]*Math.sin(p));
-                }
-            }
-            for (int i=1;i<GUARD.length;i++) {
-                int[] a=GUARD[i-1], b=GUARD[i];
-                faces.quad(false,a[0],a[1],side*11,b[0],b[1],side*11,b[0],b[2],side*11,a[0],a[2],side*11);
-                int k=side==1 ? 1 : 2;
-                faces.quad(false,a[0],a[k],-11,b[0],b[k],-11,b[0],b[k],11,a[0],a[k],11);
-            }
-        }
-    }
 
     // The bloom hugs the bevels so the metal and guard stay visible at full charge.
     private static void aura(PoseStack poses, MultiBufferSource buffers, Pose p, SwordForm form, double strength,double time) {
@@ -170,18 +278,8 @@ final class SwordRelic {
         ink.addVertex(mat.pose(),(float)v.x,(float)v.y,(float)v.z).setColor(rgb>>16&255,rgb>>8&255,rgb&255,alpha);
     }
 
-    private static void quad(VertexConsumer ink, PoseStack.Pose matrix, int light, Pose pose,boolean blade,int tint,
-            double ax,double ay,double az,double bx,double by,double bz,double cx,double cy,double cz,double dx,double dy,double dz) {
-        Vec3 a=pose.point(ax,ay,az,blade), b=pose.point(bx,by,bz,blade), c=pose.point(cx,cy,cz,blade), d=pose.point(dx,dy,dz,blade);
-        // The hand-painted edge light is stable when aiming into darkness and when viewed from the reverse.
-        vertex(ink,matrix,a,ax/256,ay/1024,light,tint); vertex(ink,matrix,b,bx/256,by/1024,light,tint);
-        vertex(ink,matrix,c,cx/256,cy/1024,light,tint); vertex(ink,matrix,d,dx/256,dy/1024,light,tint);
-    }
     private static void vertex(VertexConsumer ink, PoseStack.Pose p, Vec3 v,double u,double t,int light) {
-        vertex(ink,p,v,u,t,light,-1);
-    }
-    private static void vertex(VertexConsumer ink,PoseStack.Pose p,Vec3 v,double u,double t,int light,int tint) {
-        ink.addVertex(p.pose(),(float)v.x,(float)v.y,(float)v.z).setColor(tint).setUv((float)u,(float)t)
+        ink.addVertex(p.pose(),(float)v.x,(float)v.y,(float)v.z).setColor(-1).setUv((float)u,(float)t)
             .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0,1,0);
     }
     static int lit(int packed, double charge) {
@@ -190,6 +288,22 @@ final class SwordRelic {
     static void icon(GuiGraphics gui,int x,int y,boolean dark) {
         gui.blit(dark ? BLACK_ICON : GOLD_ICON,x-13,y-14,27,29,0,0,48,70,48,70);
     }
+    static void heldHint(GuiGraphics gui, Font font, Component text, HumanoidArm arm, int cx, int y, boolean dark) {
+        int margin=SwordStance.hintMargin(gui.guiWidth(),gui.guiHeight());
+        int side=arm==HumanoidArm.RIGHT ? -1 : 1;
+        // Only move a label that crosses the guard. Wrap long translations before
+        // reaching the opposite edge and keep the last line at the normal height.
+        var lines=font.split(text,cx+margin-6);
+        int width=0;
+        for(var line:lines)width=Math.max(width,font.width(line));
+        int x=cx+side*Math.max(0,(width+1)/2-margin);
+        y-=(lines.size()-1)*font.lineHeight;
+        for(var line:lines) {
+            gui.drawCenteredString(font,line,x,y,dark?0xff889c:0xffdc88);
+            y+=font.lineHeight;
+        }
+    }
+
     static void covenant(GuiGraphics gui,int x,int y,int row) {
         gui.blit(WORDS,x-40,y,80,10,0,row*64,512,64,512,256);
     }

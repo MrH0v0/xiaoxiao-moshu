@@ -1,12 +1,42 @@
 package dev.cleavetime.client;
 
 import dev.cleavetime.sword.SwordForm;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 /** Aim and the leading bevel stay in one vertical plane. Both hands follow this single rigid pose. */
 final class SwordStance {
     private static final Vec3 UP = new Vec3(0, 1, 0), FORWARD = new Vec3(0, 0, 1);
     private SwordStance() {}
+
+    static SwordRelic.Pose fromItemMatrix(Matrix4f matrix, boolean eyes, double aspect) {
+        // The native grip lies on the 16px icon diagonal, three pixels in from its lower corner.
+        Vec3 hand = new Vec3(matrix.transformPosition(new Vector3f(-.3125F, -.3125F, 0)));
+        Vec3 axis = new Vec3(matrix.transformDirection(new Vector3f(1, 1, 0))).normalize();
+        Vec3 cross = new Vec3(matrix.transformDirection(new Vector3f(1, -1, 0))).normalize();
+        // Match the original close first-person grip. On narrower screens
+        // pull the wrist inward so the sword does not leave the frame entirely.
+        if(eyes)hand=hand.scale(1.16).multiply(Math.min(1,aspect*9/16),1,1);
+        return new SwordRelic.Pose(hand.subtract(axis.scale(SwordRelic.Pose.UPPER)),axis,cross);
+    }
+
+    // moveHand already supplies the equip offset and swing. Move the wrist, never
+    // the tip, and rake the blade into the scene so perspective tapers it away.
+    static SwordRelic.Pose projectionBase(Matrix4f hand, HumanoidArm arm, double aspect) {
+        float sign=arm==HumanoidArm.RIGHT?1:-1;
+        float width=(float)Math.clamp(aspect*9/16,.5,1.09);
+        var palm=new Vec3(hand.transformPosition(new Vector3f(sign*(.60f*width-.56f),.002f,-.13f)));
+        var axis=new Vec3(hand.transformDirection(new Vector3f(sign*.47f*width,.842f,-.254f))).normalize();
+        var edge=new Vec3(hand.transformDirection(new Vector3f(sign*.72f,-.28f,.635f)));
+        return new SwordRelic.Pose(palm.subtract(axis.scale(SwordRelic.Pose.UPPER)),axis,edge);
+    }
+
+    // Width available either side of the reticle before the nearer guard wing.
+    static int hintMargin(int width,int height) {
+        return Math.min(width/4,height*4/9);
+    }
 
     static Vec3 bodyGrip(SwordMotion.Frame f) {
         return new Vec3(f.gripX(),f.gripY(),f.gripZ());
