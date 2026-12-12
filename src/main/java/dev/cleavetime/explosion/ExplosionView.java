@@ -54,27 +54,31 @@ public record ExplosionView(double lift, double zoom, double pitch, double yaw, 
         double t=now-cast.changed();
         double fire=t-ExplosionCast.IMPACT;
         double arrival=cast.waveAge(eye,now);
-        // Follow the path from the hand to the upper ring, then down to the point of ignition.
-        double height=12*ramp(t,5,28)+17*pulse(t,14,35,41,62)
-                +17*ramp(fire,5,36)+29*ramp(fire,54,127);
+        // Keep the focal length fixed while the blast grows. Follow the rising mass only
+        // after it has left a readable silhouette against the ground.
+        double far=ramp(distance,25,80);
+        double close=1-ramp(distance,10,42);
+        double height=ExplosionScene.focusHeight(t)+ (15+5*far)*ramp(fire,2,38)
+                +(12+15*far)*ramp(fire,39,133);
         double base=Math.atan2(aim.y,aim.horizontalDistance());
         double lift=Math.toDegrees(Math.atan2(aim.y+height,aim.horizontalDistance())-base);
-        lift=Math.min(39,lift)*framing*(1-ramp(fire,174,242));
-        double far=ramp(distance,25,80);
-        double push=pulse(t,11,46,ExplosionCast.IMPACT+5,ExplosionCast.IMPACT+19);
-        double zoom=1+framing*(.115*pulse(t,0,3,6,18)
-                -far*(.39*push+.17*pulse(t,56,66,ExplosionCast.IMPACT+4,ExplosionCast.IMPACT+10))
-                +.17*pulse(fire,26,76,164,240));
+        double limit=39-12*close+close*22*pulse(t,0,25,45,63);
+        lift=Math.min(limit,lift)*framing*ramp(aim.horizontalDistance(),.1,3)*(1-ramp(fire,160,235));
+        double push=ramp(t,12,44)*(1-ramp(fire,32,90));
+        double zoom=1+framing*(.085*pulse(t,0,3,6,18)-.17*far*push
+                +(.13+.11*close)*(1-far)*ramp(t,7,27)*(1-ramp(fire,104,192))
+                +.14*far*pulse(fire,34,99,162,235));
 
         // The flash is immediate. The larger jolt arrives with the visible front at the observer.
         double throwBack=pulse(t,0,2,2,10);
         double flash=pulse(fire,-.7,.7,1,5);
-        double wave=pulse(arrival,-1.5,1.2,1.2,9);
-        double flutter=pulse(arrival,-.4,2,6,38);
-        double kick=-2.9*throwBack-1.7*flash-4.8*wave
-                +flutter*(1.12*Math.sin(arrival*.92)+.48*Math.cos(arrival*1.93));
-        double sway=-1.05*wave+flutter*.78*Math.sin(arrival*.76);
-        double roll=4.3*throwBack+1.35*flash-3.4*wave+1.06*flutter*Math.cos(arrival*.81);
-        return new ExplosionView(lift,zoom+.21*wave,kick,sway,roll);
+        double wave=pulse(arrival,-.6,1,1.45,6.4);
+        double rebound=pulse(arrival,3.5,6.5,7,14);
+        double flutter=pulse(arrival,0,1.6,4,25);
+        double kick=-2.9*throwBack-1.3*flash-(4.85+.62*close)*wave+1.5*rebound
+                +flutter*(.82*Math.sin(arrival*1.18)+.37*Math.cos(arrival*2.13));
+        double sway=-1.18*wave+flutter*.54*Math.sin(arrival*.79);
+        double roll=3.9*throwBack+1.25*flash-3.8*wave+1.3*rebound+.86*flutter*Math.cos(arrival*.81);
+        return new ExplosionView(lift,zoom,kick,sway,roll);
     }
 }

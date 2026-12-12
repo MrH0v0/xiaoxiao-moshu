@@ -15,7 +15,10 @@ public final class ExplosionScene {
     private static final double TURN = Math.PI*2;
     private static final double[] RADII = {12.45, 8.35, 4.8, 7.16, 9.7};
     private static final double[] HEIGHTS = {4.35, 7.5, 10.8, 14.9, 19.6};
-    public static final double SPARK_HEIGHT=12;
+    public static final double SPARK_HEIGHT=4;
+    static double focusHeight(double t) {
+        return SPARK_HEIGHT*ease((t-4)/20)+17*ease((t-9)/22)*(1-ease((t-43)/19));
+    }
     private final Vec3 eye, feet, target, forward, right, palm;
     private final List<Plane> planes = new ArrayList<>(48);
 
@@ -252,7 +255,7 @@ public final class ExplosionScene {
         if (c.stage()!=ExplosionCast.Stage.RELEASE) return null;
         double t=now-c.changed();
         if (t<0 || t>=ExplosionCast.IMPACT+88) return null;
-        double height=SPARK_HEIGHT+17*ease((t-10)/23)*(1-ease((t-41)/21));
+        double height=focusHeight(t);
         Vec3 focus=c.target().add(0,height,0);
         double face=ease((gaze.dot(focus.subtract(eye).normalize())-.33)/.54);
         double distance=eye.distanceTo(c.target());

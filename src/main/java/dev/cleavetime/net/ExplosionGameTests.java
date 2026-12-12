@@ -142,8 +142,14 @@ public final class ExplosionGameTests {
         double point=cast.changed()+ExplosionCast.POINT, fire=cast.changed()+ExplosionCast.IMPACT;
         var focus=ExplosionView.sample(cast,far,gaze,point);
         var away=ExplosionView.sample(cast,far,gaze.scale(-1),point);
-        test.assertTrue(focus.zoom()<.55 && focus.lift()>6 && away.zoom()==1 && away.lift()==0,
-                "Ignition should fill the view only while looking at the locked target");
+        test.assertTrue(focus.zoom()>.76 && focus.zoom()<.9 && away.zoom()==1 && away.lift()==0
+                        && Math.abs(Math.tan(Math.toRadians(focus.lift()))*82-ExplosionScene.SPARK_HEIGHT)<.01,
+                "Frame the spark above the ground and leave room for the expanding crown");
+        for(int i=0;i<=32;i++)
+            test.assertTrue(Math.abs(ExplosionView.sample(cast,far,gaze,fire+i).zoom()-focus.zoom())<.001,
+                    "Pulling back during recoil cancels the expansion at tick "+i);
+        var close=ExplosionView.sample(cast,new Vec3(0,0,9),gaze,fire+14);
+        test.assertTrue(close.lift()<=27 && close.zoom()>1.1,"Keep the near horizon visible under the fire");
         test.assertTrue(ExplosionView.sample(cast,near,gaze,fire+11).pitch()<-3
                         && ExplosionView.sample(cast,far,gaze,fire+11).pitch()==0
                         && ExplosionView.arms(cast,far,fire+11).brace()==0,

@@ -243,7 +243,7 @@ vec4 lens(float fire, float speed, float distance) {
     float depth=texture(WorldDepth,uv).r;
     vec4 view=ClipToWorld*vec4(p,depth*2.-1.,1.);
     vec3 surface=view.xyz/view.w, ray=normalize(surface);
-    vec3 origin=Center-vec3(0.,12.,0.);
+    vec3 origin=Center-vec3(0.,4.,0.);
     float nearest=clamp(dot(origin,ray),0.,depth<.999999?length(surface):10000.);
     float front=length(nearest*ray-origin)-speed*fire;
     float wave=smoothstep(2.,9.,fire)*(1.-smoothstep(0.,5.,arrival));

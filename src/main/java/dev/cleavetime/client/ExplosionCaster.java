@@ -12,6 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.EntityBoundSoundInstance;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.HumanoidArm;
@@ -24,7 +25,8 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
 
 @EventBusSubscriber(modid=CleaveTime.ID,value=Dist.CLIENT)
 public final class ExplosionCaster {
-    private static final SoundEvent FRONT=SoundEvent.createFixedRangeEvent(CleaveTime.id("explosion_front"),160);
+    private static final SoundEvent FRONT=SoundEvent.createFixedRangeEvent(
+            ResourceLocation.fromNamespaceAndPath(CleaveTime.ID,"explosion_front"),160);
     private static final Set<ExplosionCast> heard=new HashSet<>();
     private static LocalPlayer voiced;
     private static long started=-1;
@@ -91,16 +93,19 @@ public final class ExplosionCaster {
         var grip=p.grip(sign).add(.055*sign*idle,-.12*idle,-.05*idle);
         return new SwordRelic.Pose(grip,axis,edge);
     }
+    static Vec3 contact(ExplosionView.Arms p,SwordRelic.Pose pose) {
+        double hold=ExplosionScene.ease(Math.max(p.lift(),p.brace())*1.45);
+        return pose.grip().subtract(pose.axis().scale(.54*p.material()*(1-hold)));
+    }
     public static void poseBody(PlayerModel<?> m,LivingEntity actor,float partial) {
         var p=pose(actor,partial);
         if (p==null) return;
         boolean left=actor.getMainArm()==HumanoidArm.LEFT;
-        var hand=left?m.leftArm:m.rightArm; var other=left?m.rightArm:m.leftArm;
+        var hand=left?m.leftArm:m.rightArm;
         double hold=Math.max(p.lift(),p.drive());
         if (hold+p.brace()<.001) return;
         hand.xRot+=(float)((-1.95+m.head.xRot-hand.xRot)*hold+.63*p.drive()-.79*p.brace());
         hand.zRot+=(float)((left?1:-1)*(.31*p.lift()+.12*p.drive()-.48*p.brace()));
-        other.xRot-=(float)(.74*p.lift()+.42*p.drive());
         m.leftSleeve.copyFrom(m.leftArm); m.rightSleeve.copyFrom(m.rightArm);
     }
     private static ExplosionView lens(Minecraft game,double partial) {
