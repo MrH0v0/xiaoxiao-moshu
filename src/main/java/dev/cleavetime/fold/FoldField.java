@@ -77,7 +77,18 @@ public record FoldField(ResourceLocation dimension, UUID owner, long opened, Vec
 
     @Override public Type<FoldField> type() { return TYPE; }
 
-    public boolean live(long tick) { return opened >= 0 && tick < opened + DURATION; }
+    public int remainingTicks(long tick) {
+        return opened < 0 ? 0 : (int)Math.clamp(opened + DURATION - tick, 0L, (long)DURATION);
+    }
+
+    public boolean live(long tick) { return remainingTicks(tick) > 0; }
+
+    public static FoldField active(Entity owner) {
+        var level = owner.level();
+        var fields = FIELDS.get(level);
+        FoldField field = fields == null ? null : fields.get(owner.getUUID());
+        return field != null && field.live(level.getGameTime()) ? field : null;
+    }
 
     public FoldField closing(boolean turned) {
         return new FoldField(dimension,owner,turned ? RETURNED : CLOSED,origin,automatic,List.of(),null,Map.of());

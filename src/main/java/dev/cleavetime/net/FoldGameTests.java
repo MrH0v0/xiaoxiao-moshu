@@ -123,6 +123,68 @@ public final class FoldGameTests {
     }
 
     @GameTest(template="arena",batch="cleavetime_fold")
+    public static void foldSwitchDuringHoldKeepsTheGesture(GameTestHelper test) {
+        try (var mine=new Mine(test,260,true)) {
+            mine.mob(EntityType.ZOMBIE,6,0,0);
+            mine.act(Action.SELECT_FOLD); mine.act(Action.FOLD_PRESS);
+            mine.act(Action.SELECT_FOLD_AUTO);
+            test.assertTrue(SpellNet.state(mine.player).aiming() && mine.field()==null,
+                    "Switching fold mode cancelled the ongoing hold");
+            mine.player.setYRot(90);
+            mine.act(Action.FOLD_RELEASE);
+            test.assertTrue(mine.field()!=null && mine.field().automatic(),"New mode was not used on release");
+            mine.act(Action.FOLD_PRESS); mine.act(Action.FOLD_RELEASE);
+            mine.act(Action.FOLD_PRESS); mine.act(Action.SELECT_FOLD);
+            mine.act(Action.FOLD_RELEASE);
+            test.assertTrue(mine.field()==null,"Empty single release silently used automatic mode");
+            test.succeed();
+        }
+    }
+
+    @GameTest(template="arena",batch="cleavetime_fold",timeoutTicks=130)
+    public static void liveFoldSwitchKeepsAnchorAndDeadline(GameTestHelper test) {
+        var mine=new Mine(test,274,true);
+        var front=mine.mob(EntityType.ZOMBIE,6,0,0);
+        var side=mine.mob(EntityType.ZOMBIE,0,0,6);
+        mine.act(Action.SELECT_FOLD); mine.act(Action.FOLD_PRESS); mine.act(Action.FOLD_RELEASE);
+        var first=mine.field();
+        long start=first.opened();
+        test.assertTrue(first.remainingTicks(start)==100 && first.remainingTicks(start+80)==20
+                && first.remainingTicks(start+99)==1 && first.remainingTicks(start+100)==0
+                && first.closing(false).remainingTicks(start)==0 && first.closing(true).remainingTicks(start)==0,
+                "Visible countdown disagrees with the field deadline");
+        test.runAfterDelay(30, () -> {
+            mine.player.setPos(mine.feet.add(0,0,1));
+            mine.act(Action.SELECT_FOLD_AUTO);
+            var multiple=mine.field();
+            test.assertTrue(multiple!=null && multiple.automatic() && multiple.opened()==first.opened()
+                    && multiple.origin().equals(first.origin()) && multiple.targets().size()==2,
+                    "Changing an open field lost the original anchor, time or new target");
+            test.assertTrue(FoldField.active(mine.player)==multiple
+                    && multiple.remainingTicks(test.getLevel().getGameTime())==first.remainingTicks(test.getLevel().getGameTime()),
+                    "Displayed time restarted on a mode switch");
+            mine.player.setYRot(90);
+            mine.act(Action.SELECT_FOLD);
+            test.assertTrue(mine.field().automatic() && SpellNet.state(mine.player).mode()==SpellNet.Mode.FOLD_AUTO,
+                    "Empty quick switch dropped a working automatic field");
+            mine.player.setYRot(0);
+            mine.act(Action.SELECT_FOLD);
+            var single=mine.field();
+            test.assertTrue(!single.automatic() && single.opened()==first.opened() && single.origin().equals(first.origin())
+                    && single.targets().containsKey(side.getId()) && !single.targets().containsKey(front.getId()),
+                    "A live single switch failed to narrow the existing field");
+        });
+        test.runAfterDelay(102, () -> {
+            try {
+                test.assertTrue(mine.field()==null && FoldField.active(mine.player)==null,"Quick switching extended the original five seconds");
+                mine.act(Action.FOLD_PRESS); mine.act(Action.FOLD_RELEASE);
+                test.assertTrue(mine.field()!=null,"Expired field swallowed the next cast");
+                test.succeed();
+            } finally { mine.close(); }
+        });
+    }
+
+    @GameTest(template="arena",batch="cleavetime_fold")
     public static void foldNeverRescalesItsCastersMovement(GameTestHelper test) {
         try (var mine=new Mine(test,290,true)) {
             mine.mob(EntityType.ZOMBIE,6,0,0);

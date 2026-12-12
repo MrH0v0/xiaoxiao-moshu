@@ -426,7 +426,12 @@ public final class SpellNet {
                     }
                     for (Mode mode : Mode.values()) {
                         if (mode.select == action && mode != control.mode) {
-                            control.interrupt();
+                            if (mode.fold() && !FoldSpell.switchMode(player,mode == Mode.FOLD_AUTO)) {
+                                player.displayClientMessage(Component.translatable("message.cleavetime.fold_target", FoldField.RANGE),true);
+                                control.last = null; // Correct the client's optimistic key switch.
+                                break;
+                            }
+                            if (!(control.foldHeld && mode.fold())) control.interrupt();
                             control.mode = mode;
                             break;
                         }

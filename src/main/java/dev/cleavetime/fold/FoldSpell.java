@@ -63,9 +63,23 @@ public final class FoldSpell {
     }
 
     public static boolean open(ServerPlayer player, Aim aim) {
+        return configure(player, aim, null);
+    }
+
+    public static boolean switchMode(ServerPlayer player, boolean automatic) {
+        var level = player.serverLevel();
+        var casts = CASTS.get(level);
+        Cast previous = casts == null ? null : casts.get(player.getUUID());
+        if (previous == null || !previous.field.live(level.getGameTime()) || previous.field.automatic() == automatic)
+            return true;
+        Aim aim = aim(player,automatic);
+        return aim != null && configure(player,aim,previous);
+    }
+
+    private static boolean configure(ServerPlayer player, Aim aim, Cast previous) {
         ServerLevel level = player.serverLevel();
-        Vec3 origin = player.getBoundingBox().getCenter();
-        Vec3 sight = player.getEyePosition();
+        Vec3 origin = previous == null ? player.getBoundingBox().getCenter() : previous.field.origin();
+        Vec3 sight = previous == null ? player.getEyePosition() : previous.sight;
         boolean automatic = aim.target == null;
         Vec3 preferred;
         List<Vec3> ends;
@@ -86,11 +100,13 @@ public final class FoldSpell {
         preferred = preferred.multiply(1,0,1).normalize();
         if (preferred.lengthSqr() < .5) preferred = Vec3.directionFromRotation(0, player.getYRot()).reverse();
         Vec3 exit = retreat(player, origin, preferred, ends, automatic);
-        var field = new FoldField(level.dimension().location(), player.getUUID(), level.getGameTime(), origin, automatic, ends, exit, FoldGait.snapshot(subjects));
+        long opened = previous == null ? level.getGameTime() : previous.field.opened();
+        var field = new FoldField(level.dimension().location(), player.getUUID(), opened, origin, automatic, ends, exit, FoldGait.snapshot(subjects));
         CASTS.computeIfAbsent(level, l -> new HashMap<>()).put(player.getUUID(),
-                new Cast(player, sight, preferred, aim, field, new HashMap<>()));
+                new Cast(player, sight, preferred, aim, field, previous == null ? new HashMap<>() : previous.held));
         publish(level, field);
-        level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.1f, .68f);
+        if (previous == null)
+            level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.1f, .68f);
         return true;
     }
 
