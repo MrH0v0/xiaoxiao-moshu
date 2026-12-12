@@ -35,7 +35,9 @@ public record HourField(UUID owner,int hour,int entity,Vec3 center,long opened,l
     }
     public static HourField cast(ServerPlayer p,int hour,Entity target,Vec3 at,int duration,int period) {
         long now=p.level().getGameTime();
-        var field=new HourField(p.getUUID(),hour,target==null?-1:target.getId(),at,now,now+duration,period);
+        // A self-centred slow field keeps its hourglass at the rim even after the caster walks away.
+        int id=target!=null?target.getId():hour==2 && at.distanceToSqr(p.position())<1?-2:-1;
+        var field=new HourField(p.getUUID(),hour,id,at,now,now+duration,period);
         field.broadcast(p.serverLevel());
         return field;
     }

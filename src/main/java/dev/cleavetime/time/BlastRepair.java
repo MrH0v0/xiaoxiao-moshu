@@ -28,6 +28,7 @@ public final class BlastRepair {
     private final ServerPlayer caster;
     private final List<ItemEntity> drops;
     private final long start;
+    private final int interval;
 
     private BlastRepair(ServerPlayer p,Blast blast) {
         this.blast=blast;
@@ -37,6 +38,9 @@ public final class BlastRepair {
                 .thenComparingDouble(pos->pos.distToCenterSqr(blast.center))).toList());
         drops=p.level().getEntitiesOfClass(ItemEntity.class,new AABB(blast.center,blast.center).inflate(20),
                 item->blast.id.equals(HourDrops.source(item)) && item.getTarget()==null);
+        interval=queue.size()<=32?2:1;
+        var frames=queue.stream().filter(p.level()::isEmptyBlock).limit(96).map(Vec3::atCenterOf).toList();
+        HourTrace.show(p.serverLevel(),9,p.getId(),Math.min(46,12+frames.size()),frames);
     }
 
     @SubscribeEvent(priority=EventPriority.LOWEST)
@@ -106,9 +110,10 @@ public final class BlastRepair {
 
     boolean finished(ServerLevel l) {
         if(caster.isRemoved() || !caster.isAlive() || caster.level()!=l || !caster.mayBuild()) return true;
-        if(l.getGameTime()-start<2) return false;
+        long age=l.getGameTime()-start;
+        if(age<8 || age%interval!=0) return false;
         int placed=0;
-        while(!queue.isEmpty() && placed<2) {
+        while(!queue.isEmpty() && placed<(interval==2?1:2)) {
             BlockPos at=queue.removeFirst();
             var state=blast.cells.get(at);
             if(state==null || !l.isLoaded(at) || !l.isEmptyBlock(at) || !caster.mayInteract(l,at)

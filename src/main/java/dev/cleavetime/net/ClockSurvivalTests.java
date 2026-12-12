@@ -189,7 +189,11 @@ public final class ClockSurvivalTests {
         l.setBlock(holes.getFirst(),Blocks.GOLD_BLOCK.defaultBlockState(),18);
         p.getInventory().setItem(2,new ItemStack(Items.OAK_PLANKS));
         tap(p);
-        t.runAfterDelay(12,()->{
+        t.runAfterDelay(9,()->{
+            t.assertTrue(!ground.getFirst().isAlive() && p.getInventory().countItem(Items.OAK_PLANKS)==1,
+                    "IX must consume blast debris before inventory");
+        });
+        t.runAfterDelay(16,()->{
             long repaired=holes.stream().filter(pos->l.getBlockState(pos).is(Blocks.OAK_PLANKS)).count();
             t.assertTrue(l.getBlockState(holes.getFirst()).is(Blocks.GOLD_BLOCK) && repaired==2
                     && p.getInventory().countItem(Items.OAK_PLANKS)==0 && !ground.getFirst().isAlive(),

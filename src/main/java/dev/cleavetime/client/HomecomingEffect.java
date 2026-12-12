@@ -152,6 +152,11 @@ public final class HomecomingEffect {
     /** A dedicated player model avoids modifying the real player's pose or rendering equipment twice. */
     private static void pastSelf(Minecraft mc,RenderLevelStageEvent event,AbstractClientPlayer owner,
                                  Vec3 at,Vec3 facing,double age,double fade,double size) {
+        echo(mc,event,owner,at,facing,age,fade,size,0x79fff9,false);
+    }
+
+    static void echo(Minecraft mc,RenderLevelStageEvent event,AbstractClientPlayer owner,
+                     Vec3 at,Vec3 facing,double age,double fade,double size,int rgb,boolean mining) {
         boolean narrow=owner.getSkin().model()==PlayerSkin.Model.SLIM;
         if(narrow && slim==null) slim=new PlayerModel<>(mc.getEntityModels().bakeLayer(ModelLayers.PLAYER_SLIM),true);
         if(!narrow && wide==null) wide=new PlayerModel<>(mc.getEntityModels().bakeLayer(ModelLayers.PLAYER),false);
@@ -159,10 +164,11 @@ public final class HomecomingEffect {
         model.head.yRot=(float)(.12*Math.sin(age*.085));
         model.head.xRot=(float)(.07*Math.cos(age*.126));
         model.hat.copyFrom(model.head);
-        model.leftArm.xRot=(float)(-1.15+.11*Math.sin(age*.19));
-        model.leftArm.zRot=-.31f;
+        model.leftArm.xRot=mining?-.28f:(float)(-1.15+.11*Math.sin(age*.19));
+        model.leftArm.zRot=mining?-.08f:-.31f;
         model.leftSleeve.copyFrom(model.leftArm);
-        model.rightArm.xRot=-.12f;
+        double stroke=ease((age-2)/3.8)-ease((age-6)/4);
+        model.rightArm.xRot=mining?(float)(-2.64+1.61*stroke):-.12f;
         model.rightSleeve.copyFrom(model.rightArm);
         var stack=event.getPoseStack();
         stack.pushPose();
@@ -172,8 +178,19 @@ public final class HomecomingEffect {
         var batch=mc.renderBuffers().bufferSource();
         var skin=RenderType.entityTranslucentEmissive(owner.getSkin().texture(),false);
         model.renderToBuffer(stack,batch.getBuffer(skin),0xf000f0,OverlayTexture.NO_OVERLAY,
-                ((int)(fade*196)<<24)|0x79fff9);
+                ((int)(fade*196)<<24)|rgb);
         batch.endBatch(skin);
+        if(mining) {
+            model.translateToHand(net.minecraft.world.entity.HumanoidArm.RIGHT,stack);
+            stack.mulPose(Axis.XP.rotationDegrees(-90));
+            stack.mulPose(Axis.YP.rotationDegrees(180));
+            stack.translate(.0625,.125,-.625);
+            var tool=owner.getInventory().items.stream().filter(s->s.is(net.minecraft.tags.ItemTags.PICKAXES))
+                    .findFirst().orElseGet(()->new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE));
+            mc.getItemRenderer().renderStatic(tool,net.minecraft.world.item.ItemDisplayContext.THIRD_PERSON_RIGHT_HAND,
+                    0xf000f0,OverlayTexture.NO_OVERLAY,stack,batch,mc.level,owner.getId());
+            batch.endBatch();
+        }
         stack.popPose();
     }
 }

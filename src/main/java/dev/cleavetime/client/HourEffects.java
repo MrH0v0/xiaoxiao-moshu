@@ -74,9 +74,10 @@ public final class HourEffects {
             if (trace.hour()==6 && mc.player!=null)
                 HomecomingEffect.render(event, trace, age);
         }
+        if(mc.player!=null) ClockEffects.render(event,fields,traces,now);
         var ink=new Ink(batch.getBuffer(type),event.getPoseStack().last().pose(),event.getCamera().getPosition());
         for(var f:fields) {
-            if(now>=f.end()) continue;
+            if(now>=f.end() || ClockEffects.custom(f)) continue;
             var body=f.entity()<0?null:l.getEntity(f.entity());
             Vec3 p=body==null?f.center():body.position();
             double radius=f.entity()<0?(f.hour()==10?HourField.COURT_RADIUS:HourField.SMALL_RADIUS)
@@ -91,7 +92,7 @@ public final class HourEffects {
             int alpha=(int)(220*Mth.clamp((trace.duration()-age)/6,0,1));
             int h=trace.hour(),color=switch(h) { case 1,9,11->0xffdb92; case 5,7->0x8ae2ff; case 10->0xfff4ed; default->0xc4a9ff; };
             var pts=trace.path();
-            if(h==4 || h==6) continue;
+            if(h==4 || h==6 || ClockEffects.custom(trace)) continue;
             if(h==8 && pts.size()>1) ink.pastSelf(pts.getFirst(),pts.get(1).subtract(pts.getFirst()),age,alpha);
             double width=h==10?(trace.duration()<=12?.06+.23*Math.sin(Math.PI*age/trace.duration()):.023):.045;
             for(int i=1;i<pts.size() && (h!=8 || age>=6);i++) {
@@ -120,7 +121,7 @@ public final class HourEffects {
         }
         batch.endBatch(type);
         var marks=batch.getBuffer(RUNES);
-        for(var f:fields) if(f.end()>now) {
+        for(var f:fields) if(f.end()>now && !ClockEffects.custom(f)) {
             var body=f.entity()<0?null:l.getEntity(f.entity());
             var p=body==null?f.center().add(0,.45,0):body.position().add(0,body.getBbHeight()+.30,0);
             // Slots are the foundation atlas's original tally and gate strokes.
@@ -153,16 +154,24 @@ public final class HourEffects {
                 }
                 continue;
             }
+            if(ClockEffects.custom(trace)) {
+                if(h==3 && trace.subject()>=0 && age>7 && age<48)
+                    for(var at:pts) glyph(event,marks,at.add(0,1.9,0),3,.31);
+                if(h==11 && trace.subject()>=0 && age>3 && age<40)
+                    glyph(event,marks,pts.getLast().add(0,2.31,0),5,.47);
+                continue;
+            }
             if(age>=28) continue;
             int slot=switch(h) { case 1,8,9->2; case 5,7,11->5; case 10->6; default->3; };
             glyph(event,marks,pts.getLast().add(0,.42,0),slot,.52);
         }
         batch.endBatch(RUNES);
         boolean drewItems=false;
-        for(var trace:traces) if(trace.hour()==11 && trace.subject()<=-2) {
+        for(var trace:traces) if(ClockEffects.item(trace)) {
             double t=(now-trace.start())/trace.duration(); if(t<0 || t>=1) continue;
             var pts=trace.path();
-            var at=pts.getFirst().lerp(pts.getLast(),t*t).add(0,.55*Math.sin(t*Math.PI),0).subtract(ink.eye);
+            var at=ClockScenes.flight(trace.hour(),pts.getFirst(),pts.getLast(),t,trace.subject()+trace.duration()).subtract(ink.eye);
+            if(at.lengthSqr()<.38) continue;
             var pose=event.getPoseStack(); pose.pushPose(); pose.translate(at.x,at.y,at.z);
             pose.mulPose(event.getCamera().rotation()); pose.scale(.8F,.8F,.8F);
             mc.getItemRenderer().renderStatic(new ItemStack(BuiltInRegistries.ITEM.byId(-trace.subject()-2)),ItemDisplayContext.GROUND,

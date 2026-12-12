@@ -240,6 +240,7 @@ public final class HourSpells {
         if(court.strokes.size()<3) trace(p,swing,10,(int)(court.field.end()-swing.time));
         else {
             HourField.endCourt(p); effects(p.serverLevel()).courts.remove(p.getUUID());
+            shatter(p.serverLevel(),court.field);
             HourTrace.show(p.serverLevel(),10,p.getId(),0,List.of(swing.eye));
             for(var s:court.strokes) trace(p,s,10,12);
             strike(p,court.strokes,12);

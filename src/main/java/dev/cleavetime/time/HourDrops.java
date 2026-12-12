@@ -63,14 +63,13 @@ public final class HourDrops {
             // Only the recorded death area is ticketed. POST_TELEPORT expires automatically.
             if(age<=15) l.getChunkSource().addRegionTicket(TicketType.POST_TELEPORT,new ChunkPos(grave),2,player.getId());
             Vec3 hand=player.position().add(0,1,0);
+            Vec3 gate=player.getEyePosition().add(player.getLookAngle().scale(5.4));
             int count=0;
             for(var item:l.getEntitiesOfClass(ItemEntity.class,new AABB(grave).inflate(32),
                     it->it.isAlive() && death.equals(source(it))
                         && (it.getTarget()==null || it.getTarget().equals(player.getUUID())))) {
-                Vec3 direction=item.position().subtract(hand);
-                Vec3 from=hand.add(direction.normalize().scale(Math.min(13,direction.length())));
                 int icon=BuiltInRegistries.ITEM.getId(item.getItem().getItem());
-                HourTrace.show(l,7,-2-icon,22+count%8,List.of(from,hand));
+                HourTrace.show(l,7,-2-icon,22+count%8,List.of(gate,hand));
                 item.getPersistentData().remove(SOURCE);
                 item.teleportTo(player.getX(),player.getY(),player.getZ());
                 item.setDeltaMovement(Vec3.ZERO);
@@ -80,6 +79,7 @@ public final class HourDrops {
                 count++;
             }
             if(count>0) {
+                HourTrace.show(l,7,-1,30,List.of(gate,hand));
                 l.playSound(null,player.blockPosition(),SoundEvents.ALLAY_ITEM_GIVEN,SoundSource.PLAYERS,1,.78f);
                 return true;
             }

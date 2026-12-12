@@ -77,7 +77,7 @@ final class EchoMiner {
             if(!safe(l,at)) return true;
             var foot=Vec3.atBottomCenterOf(at);
             var step=Vec3.atLowerCornerOf(heading.getNormal());
-            HourTrace.show(l,8,-2-p.getId(),10,List.of(foot.subtract(step.scale(1.72)),foot.subtract(step.scale(.72))));
+            HourTrace.show(l,8,-2-p.getId(),age==1?9:10,List.of(foot.subtract(step.scale(1.72)),foot.subtract(step.scale(.72))));
         }
         if(age%10!=6) return false;
         if(!safe(l,at)) return true;
