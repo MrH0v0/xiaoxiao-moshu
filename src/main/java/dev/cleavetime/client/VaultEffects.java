@@ -1,0 +1,623 @@
+package dev.cleavetime.client;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import dev.cleavetime.CleaveTime;
+import dev.cleavetime.vault.HeavenChain;
+import dev.cleavetime.vault.VaultCast;
+import dev.cleavetime.vault.VaultPattern;
+import dev.cleavetime.vault.VaultPattern.Frame;
+import dev.cleavetime.vault.VaultPattern.Shot;
+import dev.cleavetime.vault.VaultSignal;
+import dev.cleavetime.vault.VaultSignal.Stage;
+import dev.cleavetime.vault.VaultSignal.Surface;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RegisterShadersEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.ViewportEvent;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL14;
+
+import static dev.cleavetime.vault.VaultPattern.noise;
+import static dev.cleavetime.vault.VaultPattern.tangent;
+
+@EventBusSubscriber(modid=CleaveTime.ID, value=Dist.CLIENT)
+public final class VaultEffects {
+    private static ShaderInstance shader;
+    private static VaultSignal localBank;
+    private static int localDoors;
+
+    static int ready(Player player) {
+        return localBank != null && localBank == VaultSignal.held(player.getId()) ? localDoors : 0;
+    }
+
+    @EventBusSubscriber(modid=CleaveTime.ID, value=Dist.CLIENT, bus=EventBusSubscriber.Bus.MOD)
+    public static final class Shaders {
+        @SubscribeEvent public static void register(RegisterShadersEvent e) throws IOException {
+            e.registerShader(new ShaderInstance(e.getResourceProvider(), CleaveTime.id("vault"),
+                    DefaultVertexFormat.POSITION_TEX_COLOR), s -> shader = s);
+        }
+    }
+
+    private static double ease(double t) {
+        double u = Math.clamp(t,0,1);
+        return u*u*(3-2*u);
+    }
+
+    /** The casting gesture is shared by the first person skin and the remote player model. */
+    static double[] gesture(Player player, float partial) {
+        double now = player.level().getGameTime() + (double)partial;
+        var held = VaultSignal.held(player.getId());
+        if (held != null) {
+            double age = now-held.opened();
+            if (held.stage()==Stage.AIM_CHAIN) return new double[]{ease(age/4),.08*Math.sin(age*.43)};
+            if (held.canopy()) return new double[]{ease(age/8),-.35*ease(age/24)};
+            double pulse = Math.max(0, Math.sin((age-13)*Math.PI/2));
+            return new double[]{ease((age+.5)/5), age > 13 ? .22*pulse : 0};
+        }
+        var link=VaultSignal.tether(player.getId());
+        if (link!=null && now-link.start()>=0 && now-link.start()<14) {
+            double age=now-link.start();
+            return new double[]{1-ease((age-7)/7),.97*ease(age/3)-1.52*ease((age-5)/3)};
+        }
+        for (var v : VaultSignal.waves().reversed()) {
+            if (v.actor()!=player.getId() || v.stage()!=Stage.SALVO && !v.canopy()) continue;
+            double age = now-v.stamp();
+            if (v.canopy() && age>=0 && age<39)
+                return new double[]{1-ease((age-30)/9),.58+.34*Math.cos(.61*age)};
+            if (age < 0 || age > 15) return null;
+            double drive = age - (v.shots().isEmpty() ? 0 : v.shots().getFirst().delay());
+            return new double[]{ease((now-v.opened()+.5)/5)*(1-ease((age-6)/9)),
+                    ease((drive+1.7)/2.4)*(1-ease((drive-1)/6))};
+        }
+        return null;
+    }
+
+    @SubscribeEvent public static void camera(ViewportEvent.ComputeCameraAngles event) {
+        var mc = Minecraft.getInstance();
+        if (mc.level==null || mc.player==null || event.getCamera().getEntity()!=mc.player) return;
+        double scale = mc.options.damageTiltStrength().get();
+        if (scale<=0) return;
+        double now = mc.level.getGameTime()+event.getPartialTick();
+        double pitch=0, roll=0;
+        for (var v : VaultSignal.waves()) {
+            if (v.actor()!=mc.player.getId() || v.shots().isEmpty()) continue;
+            double t = now-v.stamp()-v.shots().getFirst().delay();
+            if (v.canopy()) t-=t>=20 ? 20 : t>=8 ? 8 : 0;
+            if (t<0 || t>16) continue;
+            double amp = v.canopy()?1.18:v.stage()==Stage.FLANK ? .25 : .49 + .84*v.shots().size()/VaultPattern.SIZE;
+            pitch -= amp*Math.sin(2.26*t)*Math.exp(-.46*t);
+            roll += amp*.46*Math.sin(t*1.53)*Math.exp(-.31*t);
+        }
+        event.setPitch(event.getPitch()+(float)(scale*pitch));
+        event.setRoll(event.getRoll()+(float)(scale*roll));
+    }
+
+    @SubscribeEvent public static void render(RenderLevelStageEvent event) {
+        // Vanilla clouds would paint over luminous surfaces drawn with particles.
+        if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_WEATHER || shader==null) return;
+        var mc=Minecraft.getInstance();
+        if (mc.level==null) return;
+        VaultSignal.bind(mc.level);
+        if (VaultSignal.waves().isEmpty() && !VaultSignal.banks().iterator().hasNext()
+                && !VaultSignal.tethers().iterator().hasNext()) return;
+        var pass = new VaultEffects(event);
+        for (var v : VaultSignal.banks()) pass.bank(v,0);
+        for (var v : VaultSignal.waves()) {
+            if (v.stage()==Stage.CANCEL) pass.bank(v,pass.now-v.stamp());
+            else {
+                VaultSky sky=null;
+                if (v.horizon()!=null && pass.now-v.stamp()<=67) {
+                    sky=new VaultSky(v.horizon(),pass.now-v.opened(),pass.now-v.stamp());
+                    pass.skies.add(sky);
+                }
+                for (var s : v.shots()) {
+                    if (sky!=null) sky.admit(s.slot());
+                    pass.project(v,s);
+                }
+            }
+        }
+        for (var t:VaultSignal.tethers()) pass.tether(t);
+        if (!pass.items.isEmpty() || !pass.chains.isEmpty() || !pass.skies.isEmpty()) pass.draw();
+    }
+
+    private record Item(Shot shot, Vec3 gate, Vec3 tip, double length, double age, double flight,
+                        double fade, VaultSignal.Hit hit, double landed) {}
+    private final RenderLevelStageEvent event;
+    private final Vec3 eye, across, up;
+    private final float partial;
+    private final double now;
+    private final List<VaultSky> skies=new ArrayList<>();
+    private final List<Item> items = new ArrayList<>();
+    private BufferBuilder out;
+    private double nearImpactGain = 1;
+
+    private VaultEffects(RenderLevelStageEvent event) {
+        this.event=event;
+        eye=event.getCamera().getPosition();
+        across=new Vec3(event.getCamera().getLeftVector()).reverse();
+        up=new Vec3(event.getCamera().getUpVector());
+        partial=event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        now=Minecraft.getInstance().level.getGameTime()+(double)partial;
+    }
+
+    private record Strand(Vec3 gate,Vec3 axis,ChainLinks links,int id,double time,
+                          double fade,double tension,double size,double flight) {}
+    private final List<Strand> chains=new ArrayList<>();
+
+    private void aimChain(Player owner,Frame frame,double age) {
+        Vec3 aim=VaultCast.aim(owner,frame);
+        for (int i=0;i<2;i++) {
+            Vec3 gate=HeavenChain.portal(owner,frame,aim,i);
+            if (gate==null || !visible(gate,2.5)) continue;
+            Vec3 axis=aim.subtract(gate).normalize();
+            double reach=VaultCast.clearLength(owner.level(),new Shot(i,gate,axis,0),
+                    (1.48+.091*Math.sin(age*.32+i))*ease((age-i*.68)/5.2));
+            Vec3 start=gate.subtract(eye);
+            var links=new ChainLinks(i,age,0,.28,.91);
+            for(int j=0;j<=14;j++) {
+                double u=j/14.;
+                links.add(start.add(axis.scale(reach*u)).add(0,-.085*reach*Math.sin(Math.PI*u),0));
+            }
+            chains.add(new Strand(start,axis,links,i,age,ease((age-i*.68)/3.4),0,1.04,-1));
+        }
+    }
+
+    private void tether(VaultSignal.Tether binding) {
+        double age=now-binding.start(), release=now-binding.end();
+        double fade=1-ease(release/6);
+        if (fade<=0 || age<-.5) return;
+        var victim=Minecraft.getInstance().level.getEntity(binding.target());
+        Vec3 center=binding.center();
+        double height=1.9, width=.7;
+        if (victim!=null && victim.isAlive() && victim.getBoundingBox().getCenter().distanceToSqr(center)<25) {
+            height=victim.getBbHeight();
+            width=victim.getBbWidth();
+            center=victim.getPosition(partial).add(0,height*.52,0);
+        }
+        if (!visible(center,5) && binding.anchors().stream().noneMatch(p->visible(p,4))
+                && !visible(center.lerp(binding.anchors().getFirst(),.5),23)) return;
+        double radius=width*.453+.047;
+        center=center.subtract(eye);
+        double catchTime=HeavenChain.TRAVEL;
+        double snap=Math.exp(-Math.abs(age-catchTime-.19)*.94);
+        double ring=Math.max(0,age-catchTime);
+        for (int i=0;i<binding.anchors().size();i++) {
+            boolean lead=i<2;
+            int side=(i%2==0?1:-1);
+            Vec3 gate=binding.anchors().get(i).subtract(eye);
+            Vec3 axis=center.subtract(gate).normalize();
+            Vec3 lateral=tangent(axis);
+            double distance=gate.distanceTo(center);
+            double start=lead ? .42*i : 1.22+.51*(i%3);
+            double u=ease((age-start)/(catchTime-start-.78+.19*(i%3)));
+            double depart=ease((release-.37*(i%3))/4.9);
+            double alive=lead ? fade : fade*ease((age+.19-start)/2.6);
+            if (alive<=0) continue;
+            double slack=1-ease((age-4.1)/3.2);
+            double wrap=ease((age-4.43-.21*(i%3))/3.78)*(1-ease(release/2.7));
+            double tension=Math.sin(3.14*ring)*Math.exp(-ring*.34);
+            double r=radius*(1+.32*(1-wrap)+.029*(i%3)-.065*tension);
+            double angle=Math.atan2(-axis.z,-axis.x)+side*Math.acos(Math.min(.86,r/Math.max(.01,axis.horizontalDistance()*distance)));
+            double belt=height*(lead ? (side>0?.18:-.16) : i<4?-.19+.106*(i-2):.18-.105*(i-4));
+            Vec3 catchAt=center.add(r*Math.cos(angle),belt,r*Math.sin(angle));
+            Vec3 initial=gate.add(axis.scale(lead?Math.min(distance*.62,1.48):0));
+            Vec3 tip=gate.lerp(initial.lerp(catchAt,u),1-depart);
+            double swing=Math.sin(u*Math.PI);
+            double lag=slack*swing;
+            double loose=Math.min(2.17,distance*.27);
+            double bow=loose*(lag+.42*slack*u)+.08*tension;
+            double head=(lead?.91:.62)*(1-(lead?.48:.71)*wrap);
+            var links=new ChainLinks(i,age,snap,slack,head);
+            // Bend the leading segment outwards first. A transverse pulse then travels
+            // backwards from the clasp to the gate, decaying along the tightened length.
+            int samples=Math.clamp((int)(distance*5),18,68);
+            for (int j=0;j<=samples;j++) {
+                double v=(double)j/samples;
+                double envelope=Math.sin(Math.PI*v)*(1-depart);
+                double pulse=ring-2.85*(1-v);
+                double kick=Math.exp(-Math.abs(pulse)*.84)*Math.sin(3.72*pulse)*u;
+                double twist=.14*Math.sin(8*v-age*1.45+i)*lag;
+                double breathe=.014*Math.sin(.27*age+6*v+i);
+                double x=(bow*(.56+.52*Math.sin(4*v-age*.61+i))+.17*kick+twist+u*breathe)*side;
+                double y=-Math.min(.42,.022*distance)*u-.13*(1-u)*(lead?1:0)
+                        +(.51*loose*Math.sin(5*v-age*.86+i)+.45*side)*lag+.22*kick;
+                links.add(gate.lerp(tip,v).add(lateral.scale(envelope*x)).add(0,envelope*y,0));
+            }
+            // Carry the same chain around the target. The contact is tangent to the turn.
+            double turn=lead ? 4.59 : 1.73+.39*(i%3);
+            int steps=(int)Math.ceil(turn*r*wrap/.079);
+            for(int j=1;j<=steps;j++) {
+                double v=wrap*j/steps;
+                double a=angle+turn*side*v;
+                double y=belt*(1-(lead?1.32:.63)*v)+.025*height*Math.sin(v*5.5)*side;
+                Vec3 arc=center.add(r*Math.cos(a),y,r*Math.sin(a));
+                links.add(tip.add(arc.subtract(catchAt).scale(1-depart)));
+            }
+            chains.add(new Strand(gate,axis,links,i,age,alive,snap,lead?1.04:1.13+.34*noise(i+17),u));
+        }
+        if (snap>.02) {
+            flashes.add(new Flash(center,radius,snap));
+        }
+    }
+
+    private record Flash(Vec3 center,double radius,double power) {}
+    private final List<Flash> flashes=new ArrayList<>();
+
+    private void chainMetal() {
+        for (var c:chains) c.links.draw(out);
+    }
+
+    private void chainLight() {
+        for (var c:chains) {
+            double size=c.size*Math.sqrt(c.fade)*ease((c.gate.length()-.44)/1.15);
+            if (size<.01) continue;
+            double phase=(c.time/31+noise(c.id))%1;
+            Vec3 x=tangent(c.axis), y=c.axis.cross(x);
+            quad(c.gate,x.scale(size),y.scale(size),0,phase,
+                    c.tension,.51+.49*ease(c.time/7),.93*c.fade);
+            quad(c.gate,across.scale(size*1.56),up.scale(size*1.44),24,phase,c.tension,.36,.41*c.fade);
+            double length=c.links.length();
+            if (length<.01) continue;
+            double running=c.flight<0?.11:Math.sin(Math.PI*c.flight);
+            flare(c.gate,size*.39,.63*c.fade,.42);
+            // Follow the tip during the throw, then sweep a reflection back along the chain.
+            double reflect=length*(1-((c.time+2.7*c.id)/24)%1);
+            Vec3 light=c.links.at(reflect);
+            flare(light,.34+.32*c.tension,(.26+.3*running)*c.fade,.96);
+            if (running>.14 && length>.64) {
+                Vec3 tail=c.links.at(length-Math.min(length*.52,1.9));
+                Vec3 head=c.links.end();
+                streak(head,tail,head.cross(tail).normalize(),.115,running*.83,phase,c.time);
+            }
+            flare(c.links.end(),.34+.38*c.tension+.26*running,(.14+.39*c.tension+.5*running)*c.fade,.82);
+            for (int j=0;j<Math.min(40,4+length*1.7);j++) {
+                int seed=c.id*101+j;
+                double u=(c.time*(.021+.008*noise(seed+65))+noise(seed+27))%1;
+                Vec3 at=c.links.at(length*u);
+                double star=Math.pow(Math.max(0,Math.cos(c.time*.61+j*6.51+seed)),7);
+                flare(at,.105+.29*star,c.fade*(.12+.58*star+.16*running),.89);
+                if (running>.1 || c.tension>.03) {
+                    Vec3 mote=at.add(x.scale((noise(seed)-.5)*running)).add(y.scale(.52*noise(seed+32)));
+                    flare(mote,.056+.059*noise(seed+28),(.47*running+c.tension)*c.fade,.71);
+                }
+            }
+        }
+        for(var f:flashes) {
+            flare(f.center,2.43*f.radius,.64*f.power,1);
+            quad(f.center,across.scale(4.2*f.radius),up.scale(.32*f.radius),4,1,1,1,.68*f.power);
+        }
+    }
+
+    private void bank(VaultSignal v, double closing) {
+        if (closing>=5) return;
+        if (!(Minecraft.getInstance().level.getEntity(v.actor()) instanceof Player p) || !p.isAlive()) return;
+        Frame frame=Frame.of(p,partial);
+        double age=now-v.opened();
+        double fade=1-ease(closing/5);
+        if (v.stage()==Stage.AIM_CHAIN) {
+            aimChain(p,frame,age);
+            return;
+        }
+        int n=v.canopy() ? VaultPattern.skyCount(age) : VaultPattern.count(age-closing);
+        int first=v.canopy() ? VaultPattern.SKY_FIRST : 0;
+        Vec3 aim=VaultCast.aim(p,frame);
+        VaultSky sky=null;
+        if (v.canopy()) {
+            sky=new VaultSky(new VaultSignal.Horizon(frame.eye(),frame.right(),aim),age,-100);
+            skies.add(sky);
+        }
+        boolean local=p==Minecraft.getInstance().player && v.stage()!=Stage.CANCEL;
+        if (local) {
+            localBank=v;
+            localDoors=0;
+        }
+        for (int i=first;i<first+n;i++) {
+            // Rear doors still count for the caster. Only geometry can be culled by the camera.
+            if (!local && sky==null && !visible(frame.gate(i),4.5)) continue;
+            Vec3 origin=VaultCast.origin(p,frame,aim,i);
+            if (origin==null) continue;
+            if (local) localDoors++;
+            if (sky!=null) sky.admit(i);
+            if (!visible(origin,2.8)) continue;
+            Shot s=new Shot(i,origin,frame.destination(i,aim).subtract(origin).normalize(),0);
+            double a=age-VaultPattern.opens(i);
+            double lead=VaultCast.clearLength(p.level(),s,lead(s,a)*fade);
+            items.add(new Item(s,origin.subtract(eye),s.point(lead).subtract(eye),lead,a,-100,fade,null,-1));
+        }
+    }
+
+    private static double lead(Shot s, double age) {
+        return s.ready()*ease((age-1)/4) + .035*Math.sin(.27*age+s.slot())*ease((age-6)/6);
+    }
+
+    private boolean visible(Vec3 p, double radius) {
+        return event.getFrustum().isVisible(new AABB(p,p).inflate(radius));
+    }
+
+    private void project(VaultSignal v, Shot s) {
+        double flight=now-v.stamp()-s.delay();
+        double a=s.flank() ? now-v.stamp()+1 : now-v.opened()-VaultPattern.opens(s.slot());
+        var impact=v.impact(s.slot());
+        // Render one simulation step behind in flight, so the confirmed surface wins over extrapolation.
+        double landed=impact==null ? -1 : now-impact.when();
+        if (landed>28 || flight>37 && impact==null) return;
+        var hit=impact==null || landed<0 ? null : impact.hit();
+        boolean block=hit!=null && hit.surface()==Surface.BLOCK;
+        if (hit!=null && !block && landed>10 && flight>9) return;
+        double dist=flight<0 ? lead(s,a) : s.distance(Math.max(0,flight-1));
+        if (hit==null && flight<=1) dist=VaultCast.clearLength(Minecraft.getInstance().level,s,dist);
+        Vec3 tip=s.point(dist);
+        if (hit!=null) {
+            Vec3 stop=hit.position();
+            tip=dist>=s.gate().distanceTo(stop) ? stop : tip.lerp(stop,ease(landed));
+            dist=s.gate().distanceTo(tip);
+        }
+        if (!(flight<9 && visible(s.gate(),3)) && !visible(tip,s.sky()?22:12)) return;
+        double show=hit==null ? 1-ease((flight-32)/4) : block ? 1-ease((landed-19)/8) : 1-ease(landed/3);
+        items.add(new Item(s,s.gate().subtract(eye),tip.subtract(eye),Math.min(dist,s.length())*show,a,flight,1,hit,landed));
+    }
+
+    private static double phase(Item item) {
+        int slot=item.shot.slot();
+        return (Math.max(0,item.age)/(27+6*noise(slot+41))+noise(slot))%1;
+    }
+
+    private void metal(Item item, double reveal) {
+        double visible=item.shot.visibleLength(item.tip,item.length);
+        if (visible<.009) return;
+        double spin=.045*Math.max(0,item.flight-Math.max(0,item.landed));
+        double waterline=item.tip.distanceTo(item.gate);
+        new VaultMetal(out,item.shot,item.tip,visible,spin,waterline,phase(item),item.flight,reveal).draw();
+    }
+
+    // The back of a nearby luminous pool lies between the viewer and its projection.
+    // Recover only the visible metal, fading to white gold at the liquid surface.
+    private void reveal() {
+        boolean started=false;
+        int previous=0;
+        try {
+            for (var item : items) {
+                if (item.flight>1 || item.gate.lengthSqr()>100 || item.length<.05) continue;
+                double rear=item.gate.dot(item.shot.axis());
+                if (rear<=0) continue;
+                double strength=.91*ease(rear/1.2)*(1-ease((item.gate.length()-5.5)/4.5))
+                        *(1-ease(item.flight))*item.fade;
+                if (strength<.035) continue;
+                if (!started) {
+                    flush();
+                    previous=GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
+                    started=true;
+                    RenderSystem.depthFunc(GL11.GL_EQUAL);
+                    begin();
+                }
+                metal(item,strength);
+            }
+            if (started) flush();
+        } finally {
+            if (started) RenderSystem.depthFunc(previous);
+        }
+        if (started) begin();
+    }
+
+    private void draw() {
+        boolean depth=GL11.glIsEnabled(GL11.GL_DEPTH_TEST), cull=GL11.glIsEnabled(GL11.GL_CULL_FACE);
+        boolean blend=GL11.glIsEnabled(GL11.GL_BLEND), write=GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
+        int sr=GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB), dr=GL11.glGetInteger(GL14.GL_BLEND_DST_RGB);
+        int sa=GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA), da=GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA);
+        int nearImpacts = 0;
+        for (var item : items)
+            if (item.hit!=null && item.hit.surface()!=Surface.END && item.landed<8 && item.tip.lengthSqr()<25) nearImpacts++;
+        if (nearImpacts>1) nearImpactGain = 1./Math.pow(nearImpacts,.84);
+        try {
+            RenderSystem.enableDepthTest();
+            RenderSystem.disableCull();
+            RenderSystem.depthMask(true);
+            RenderSystem.disableBlend();
+            shader.setDefaultUniforms(VertexFormat.Mode.QUADS,event.getModelViewMatrix(),event.getProjectionMatrix(),
+                    Minecraft.getInstance().getWindow());
+            begin();
+            for (var item : items) metal(item,0);
+            chainMetal();
+            flush();
+            RenderSystem.depthMask(false);
+            RenderSystem.enableBlend();
+            RenderSystem.blendFuncSeparate(GL11.GL_ONE,GL11.GL_ONE_MINUS_SRC_ALPHA,GL11.GL_ZERO,GL11.GL_ONE);
+            items.sort(Comparator.comparingDouble((Item i)->i.gate.lengthSqr()).reversed());
+            begin();
+            if (!skies.isEmpty()) {
+                Vec3 look=new Vec3(event.getCamera().getLookVector());
+                for (var sky:skies) sky.ambient(this,eye);
+                for (var sky:skies) sky.draw(this,eye,across,up,look);
+            }
+            for (var item : items) gate(item);
+            chainLight();
+            reveal();
+            for (var item : items) {
+                if (item.flight>=0) fly(item);
+                if (item.hit!=null) contact(item);
+            }
+            flush();
+        } finally {
+            RenderSystem.depthMask(write);
+            RenderSystem.blendFuncSeparate(sr,dr,sa,da);
+            if (!blend) RenderSystem.disableBlend();
+            if (cull) RenderSystem.enableCull();
+            if (!depth) RenderSystem.disableDepthTest();
+        }
+    }
+
+    private void begin() {
+        out=Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_TEX_COLOR);
+    }
+    private void flush() {
+        var mesh=out.build();
+        if (mesh==null) return;
+        shader.apply();
+        try { BufferUploader.draw(mesh); }
+        finally { shader.clear(); }
+    }
+
+    private void gate(Item item) {
+        if (item.flight>8 || item.age<0) return;
+        var s=item.shot;
+        int i=s.slot();
+        double a=item.age, t=item.flight, flash=Math.exp(-Math.abs(t-.27)*1.65);
+        double open=ease((a+.35)/3.55), end=1-ease((t-1.4)/6.6);
+        double pulse=open*(1+.29*Math.exp(-Math.pow((a-3.6)/1.85,2))+.18*flash);
+        boolean lead=s.sky() && i<VaultPattern.SKY_FIRST+8;
+        double scale=lead ? .82+.37*noise(i+39) : i<4 ? .72+.15*noise(i+39) : 1.13+.59*noise(i+84);
+        double size=scale*pulse*Math.sqrt(end*item.fade)
+                *ease((item.gate.length()-.48)/1.16);
+        if (size<.01) return;
+        Vec3 x=tangent(s.axis()), y=s.axis().cross(x);
+        boolean rear=item.gate.dot(s.axis())>0;
+        double alpha=end*item.fade;
+        if (s.sky() && !lead) {
+            double far=ease((item.gate.length()-9)/22);
+            size*=1-.12*far;
+            alpha*=1-.12*far;
+        }
+        double wash=alpha*(.5+.19*Math.sin(phase(item)*Math.PI*2)+.25*flash);
+        quad(item.gate,across.scale(size*1.52),up.scale(size*1.35),24,phase(item),flash,noise(i),wash*.44);
+        // Pack the viewing side and the first travelling wave in blue. Phase wraps at a full turn.
+        quad(item.gate,x.scale(size),y.scale(size),0,phase(item),flash,(rear?0:.51)+.49*ease(a/9),alpha);
+        double ignite=Math.exp(-Math.abs(a-1.55)*1.7);
+        flare(item.gate,size*(.92+.5*flash),.12*alpha,.24);
+        if (flash>.014 || ignite>.02) flare(item.gate,size*(1.48+.83*flash),(.69*flash+.55*ignite)*item.fade,1);
+        // A few lights leave the liquid at different depths. Their positions follow the gate,
+        // never the camera, and die off before the loop restarts.
+        if (a>3 && t<1 && item.gate.lengthSqr()<256) {
+            for (int j=0;j<5;j++) {
+                int seed=i*37+j;
+                double u=(a/(18+10*noise(seed+6))+noise(seed+89))%1;
+                double az=noise(seed+42)*Math.PI*2+.31*u, d=(.32+.45*u)*size;
+                Vec3 p=item.gate.add(x.scale(d*Math.cos(az))).add(y.scale(d*Math.sin(az)))
+                        .add(s.axis().scale((.05+.42*u)*noise(seed+15)));
+                double light=Math.sin(u*Math.PI)*ease((a-3)/4)*(1-ease(t));
+                flare(p,size*(.036+.063*noise(seed+23)),alpha*light*light*.82,.79);
+            }
+        }
+        if (a<9 || t>=0) {
+            double k=t>=0?t:a;
+            for (int j=0;j<7;j++) {
+                double az=noise(i+19*j)*Math.PI*2, d=(.18+.077*k)*size;
+                Vec3 p=item.gate.add(x.scale(d*Math.cos(az))).add(y.scale(d*Math.sin(az)))
+                        .add(s.axis().scale(.12*k*noise(j+83)));
+                flare(p,.048+.055*noise(j+i),.75*alpha*(1-ease((k-3)/6)),.73);
+            }
+        }
+    }
+
+    private void fly(Item item) {
+        var s=item.shot;
+        double t=item.flight, fade=(1-ease((t-32)/4))*(1-ease(item.landed/4))*ease((item.tip.length()-.55)/1.2);
+        if (fade<.01) return;
+        double dist=item.tip.distanceTo(item.gate);
+        double len=s.visibleLength(item.tip,Math.min(dist,(s.sky()?17.:9.6)+noise(s.slot())*4));
+        Vec3 behind=s.axis().reverse();
+        Vec3 side=behind.cross(item.tip).normalize();
+        if (side.lengthSqr()<.5) side=across;
+        double width=.145+.095*noise(s.slot())+Math.min(.18,item.tip.length()*.0026);
+        Vec3 tail=item.tip.add(behind.scale(len));
+        if (s.sky()) streak(item.tip,tail,side,width*1.32,fade,noise(s.slot()),t);
+        else ribbon(item.tip,tail,side,width,fade);
+        flare(item.tip,.55+width,.84*fade,.27);
+        Vec3 lift=side.cross(behind);
+        for (int j=0;j<(s.sky()?11:20);j++) {
+            int seed=23*j+s.slot();
+            double u=(noise(seed)+t*.24)%1;
+            double spread=Math.sqrt(u)*Math.min(1,len*.36);
+            Vec3 p=item.tip.lerp(tail,u).add(side.scale((noise(seed+43)-.5)*spread*.54))
+                    .add(lift.scale((noise(seed+72)-.5)*spread*.43));
+            double w=.031+.107*noise(seed+18);
+            flare(p,w,ease(u*12)*(1-u)*fade,.36);
+        }
+    }
+
+    private void contact(Item item) {
+        double age=item.landed;
+        if (item.hit.surface()==Surface.END || age<0) return;
+        Vec3 normal=item.hit.normal();
+        Vec3 p=item.hit.position().subtract(eye).add(normal.scale(.034));
+        Vec3 x=tangent(normal), y=normal.cross(x);
+        // Half a block away the regular contact flare covers the entire screen. Limit its
+        // angular extent and share brightness across a cluster of simultaneous impacts.
+        double distance=p.length();
+        double scale=Math.min(1,distance/3.8);
+        double gain=(.22+.78*ease((distance-.28)/2.55))*(distance<5 ? nearImpactGain : 1);
+        double fade=(1-ease((age-.5)/7))*gain;
+        if (age<9 && fade>.001) {
+            double size=(.38+1.56*ease(age/7))*scale;
+            quad(p,x.scale(size),y.scale(size),12,0,noise(item.shot.slot()),0,fade*.83);
+            flare(p,2.63*scale*Math.sqrt(fade),fade*.83,1);
+            for (int j=0;j<11;j++) {
+                int seed=19*item.shot.slot()+j;
+                double a=noise(seed)*Math.PI*2;
+                Vec3 dir=x.scale(Math.cos(a)).add(y.scale(Math.sin(a))).add(normal.scale(.24+noise(seed+36)));
+                Vec3 q=p.add(dir.scale((.15+age*.39)*(.28+.86*noise(seed+74))*scale)).add(0,-.018*age*age*scale,0);
+                ribbon(q,q.lerp(p,.62),dir.cross(q).normalize(),.087*scale,fade);
+                flare(q,.12*scale,fade,.25);
+            }
+        }
+        if (item.hit.surface()==Surface.BLOCK && age>17 && age<28) {
+            double u=(age-17)/11;
+            Vec3 back=item.shot.axis().reverse();
+            Vec3 origin=p.add(back.scale(Math.max(0,item.length-.15)));
+            flare(origin,.55*scale,gain*Math.sin(u*Math.PI),.78);
+            for (int i=0;i<5;i++) {
+                Vec3 mote=origin.add(x.scale(.29*Math.cos(4*i+6*u))).add(y.scale(.29*Math.sin(4*i+6*u))).add(0,.6*u,0);
+                flare(mote,.12*scale,gain*Math.sin(u*Math.PI),.47);
+            }
+        }
+    }
+
+    private void ribbon(Vec3 head, Vec3 tail, Vec3 side, double width, double alpha) {
+        if (alpha<=.001) return;
+        Vec3 w=side.scale(width), tip=w.scale(.27);
+        int color=pack(1,1,1,alpha);
+        vertex(head.subtract(w),7,-1,color); vertex(tail.subtract(tip),9,-1,color);
+        vertex(tail.add(tip),9,1,color); vertex(head.add(w),7,1,color);
+    }
+    void streak(Vec3 head,Vec3 tail,Vec3 side,double width,double alpha,double seed,double t) {
+        Vec3 w=side.scale(width),tip=w.scale(.32);
+        int color=pack(seed,(t/7)%1,0,alpha);
+        vertex(head.subtract(w),27,-1,color); vertex(tail.subtract(tip),29,-1,color);
+        vertex(tail.add(tip),29,1,color); vertex(head.add(w),27,1,color);
+    }
+
+    void flare(Vec3 origin, double r, double alpha, double star) {
+        if (alpha>.003 && r>.001) {
+            r=Math.min(r,origin.length()*.86);
+            quad(origin,across.scale(r),up.scale(r*(1-.38*star)),4,0,1,star,alpha);
+        }
+    }
+    void quad(Vec3 origin, Vec3 x, Vec3 y, int u, double r,double g,double b,double a) {
+        int color=pack(r,g,b,a);
+        vertex(origin.subtract(x).subtract(y),u-1,-1,color);
+        vertex(origin.add(x).subtract(y),u+1,-1,color);
+        vertex(origin.add(x).add(y),u+1,1,color);
+        vertex(origin.subtract(x).add(y),u-1,1,color);
+    }
+    static int pack(double r,double g,double b,double a) {
+        return (int)(255*Math.clamp(a,0,1))<<24 | (int)(r*255)<<16 | (int)(g*255)<<8 | (int)(b*255);
+    }
+    void vertex(Vec3 p,float u,float v,int color) {
+        out.addVertex((float)p.x,(float)p.y,(float)p.z).setUv(u,v).setColor(color);
+    }
+}
