@@ -1,6 +1,5 @@
 package dev.cleavetime.time;
 
-import dev.cleavetime.world.TerrainDestruction;
 import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -32,6 +31,13 @@ public final class HourSpells {
         final Map<UUID,Slash> swings=new HashMap<>();
         final Map<UUID,Court> courts=new HashMap<>();
         final Map<UUID,ReturnFlight> arrows=new HashMap<>();
+        final Map<UUID,HarvestHour> harvests=new HashMap<>();
+        final Map<UUID,ReturnHour> doors=new HashMap<>();
+        final Map<UUID,ForgeHour> furnaces=new HashMap<>();
+        final Map<UUID,VolleyHour> shields=new HashMap<>();
+        final Map<UUID,HourDrops.Pickup> pickups=new HashMap<>();
+        final Map<UUID,EchoMiner> miners=new HashMap<>();
+        final Map<UUID,BlastRepair> repairs=new HashMap<>();
         final List<Echo> echoes=new ArrayList<>();
     }
     private static final Map<ServerLevel,Effects> LEVELS=new WeakHashMap<>();
@@ -56,43 +62,76 @@ public final class HourSpells {
     }
     public static void press(ServerPlayer p,int hour) {
         var l=p.serverLevel(); var hit=sight(p);
-        if(hour==6 && hit.getType()!=HitResult.Type.MISS && !TerrainDestruction.allowed(l)) {
-            p.displayClientMessage(Component.translatable("message.cleavetime.terrain_protected"),true);
-            return;
-        }
         Vec3 end=hit.getLocation();
+        if (hour==4 && effects(l).harvests.containsKey(p.getUUID())) return;
         Entity body=target(p,end);
         if(hour==3 && body==null && p.getVehicle()!=null) body=p.getVehicle();
         Vec3 aim=body==null?end:body.position();
         boolean ok=switch(hour) {
-            case 1 -> body!=null && forecast(p,body);
+            case 1 -> {
+                HourField.cast(p,1,p,p.position(),400,1);
+                if(body!=null) forecast(p,body);
+                p.displayClientMessage(Component.translatable("mind.cleavetime.h1.aim"),true);
+                yield true;
+            }
             case 2 -> {
-                if(hit.getType()==HitResult.Type.MISS && body==null) yield false;
-                HourField.cast(p,2,null,aim,100,5); yield true;
+                if (hit.getType()==HitResult.Type.MISS && body==null || p.getXRot()>62) aim=p.position();
+                HourField.cast(p,2,null,aim,120,10);
+                l.playSound(null,BlockPos.containing(aim),SoundEvents.BEACON_DEACTIVATE,SoundSource.PLAYERS,.8f,1.26f);
+                yield true;
             }
-            case 3,4 -> {
+            case 3 -> {
+                if (hit.getType()==HitResult.Type.BLOCK && l.getBlockEntity(hit.getBlockPos()) instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity) {
+                    var jobs=effects(l).furnaces;
+                    if (jobs.containsKey(p.getUUID())) yield true;
+                    var job=ForgeHour.cast(p,hit.getBlockPos(),jobs.values());
+                    if(job!=null) jobs.put(p.getUUID(),job);
+                    yield job!=null;
+                }
                 if(body==null) yield false;
-                int pace=hour==4?0:p.isShiftKeyDown()?4:-1;
-                HourField.cast(p,hour,body,aim,hour==4?80:120,pace); yield true;
+                HourField.cast(p,hour,body,aim,120,p.isShiftKeyDown()?4:-1); yield true;
             }
-            case 5 -> returnVolley(p,body==null && hit.getType()==HitResult.Type.MISS?
-                    p.getEyePosition().add(p.getLookAngle().scale(6)):aim);
-            case 6 -> hit.getType()!=HitResult.Type.MISS && HourStructures.lift(p,hit.getBlockPos());
+            case 4 -> {
+                var harvests=effects(l).harvests;
+                var harvest=HarvestHour.cast(p);
+                if (harvest==null) yield false;
+                harvests.put(p.getUUID(),harvest);
+                yield true;
+            }
+            case 5 -> {
+                if (p.isShiftKeyDown()) yield returnVolley(p,body==null && hit.getType()==HitResult.Type.MISS?
+                        p.getEyePosition().add(p.getLookAngle().scale(6)):aim);
+                effects(l).shields.computeIfAbsent(p.getUUID(),key->new VolleyHour(p));
+                yield true;
+            }
+            case 6 -> ReturnHour.press(p, effects(l).doors);
             case 7 -> {
+                if(!p.isShiftKeyDown()) yield effects(l).pickups.computeIfAbsent(p.getUUID(),
+                        id->HourDrops.Pickup.begin(p))!=null;
                 if(!(body instanceof LivingEntity living)) yield false;
                 var path=LocalTime.pastPath(l,body,60);
                 if(!LocalTime.reprise(l,living,60)) yield false;
                 HourTrace.show(l,7,body.getId(),28,path); yield true;
             }
-            case 8 -> replay(p);
-            case 9 -> hit.getType()!=HitResult.Type.MISS && HourStructures.build(p,hit.getBlockPos());
+            case 8 -> p.isShiftKeyDown()?replay(p):
+                    effects(l).miners.computeIfAbsent(p.getUUID(),id->EchoMiner.cast(p,hit))!=null;
+            case 9 -> p.isShiftKeyDown() && p.getAbilities().instabuild?
+                    hit.getType()!=HitResult.Type.MISS && HourStructures.build(p,hit.getBlockPos()):
+                    effects(l).repairs.computeIfAbsent(p.getUUID(),id->BlastRepair.cast(p,end))!=null;
             case 10 -> {
-                if(effects(l).courts.containsKey(p.getUUID())) yield cut(p);
+                var court=effects(l).courts.remove(p.getUUID());
+                if(court!=null) {
+                    HourField.endCourt(p);
+                    HourTrace.show(l,10,p.getId(),0,List.of(p.position()));
+                    shatter(l,court.field);
+                    yield true;
+                }
                 Vec3 center=p.position();
-                var f=HourField.cast(p,10,null,center,200,0);
+                var f=HourField.cast(p,10,null,center,160,0);
+                l.playSound(null,p.blockPosition(),SoundEvents.BELL_BLOCK,SoundSource.PLAYERS,1.1f,.55f);
                 effects(l).courts.put(p.getUUID(),new Court(f,new ArrayList<>())); yield true;
             }
-            case 11 -> RecallBell.ring(p,hit.getType()==HitResult.Type.MISS && body==null?p.position():aim);
+            case 11 -> RecallBell.ring(p,aim.distanceToSqr(p.position())>24*24?p.position():aim);
             default -> false;
         };
         if(ok) {
@@ -101,9 +140,13 @@ public final class HourSpells {
         } else p.displayClientMessage(Component.translatable("mind.cleavetime.h"+hour+".aim"),true);
     }
     public static void release(ServerPlayer p,int hour) {
+        if(hour==5) {
+            var shield=effects(p.serverLevel()).shields.remove(p.getUUID());
+            if (shield!=null) shield.finish(true);
+        }
         if(hour==6) {
-            var hit=sight(p);
-            HourStructures.release(p,hit.getType()==HitResult.Type.MISS?null:hit.getBlockPos().relative(hit.getDirection()));
+            var door=effects(p.serverLevel()).doors.get(p.getUUID());
+            if (door!=null) door.release();
         }
     }
     static List<Vec3> predict(Entity e) {
@@ -197,6 +240,7 @@ public final class HourSpells {
         if(court.strokes.size()<3) trace(p,swing,10,(int)(court.field.end()-swing.time));
         else {
             HourField.endCourt(p); effects(p.serverLevel()).courts.remove(p.getUUID());
+            shatter(p.serverLevel(),court.field);
             HourTrace.show(p.serverLevel(),10,p.getId(),0,List.of(swing.eye));
             for(var s:court.strokes) trace(p,s,10,12);
             strike(p,court.strokes,12);
@@ -236,6 +280,7 @@ public final class HourSpells {
         var fx=LEVELS.get(l);
         if(fx!=null) {
             flyBack(l,fx);
+            fx.shields.values().removeIf(VolleyHour::tick);
             var iter=fx.echoes.iterator();
             while(iter.hasNext()) {
                 var echo=iter.next();
@@ -244,24 +289,43 @@ public final class HourSpells {
             }
         }
     }
+    private static void shatter(ServerLevel l,HourField field) {
+        HourTrace.show(l,10,-1,18,List.of(field.center()));
+        l.playSound(null,BlockPos.containing(field.center()),SoundEvents.GLASS_BREAK,SoundSource.PLAYERS,1,.62f);
+    }
     public static void after(ServerLevel l) {
         HourField.expire(l);
+        BlastRepair.tick(l);
         var fx=LEVELS.get(l);
         if(fx!=null) {
-            fx.courts.values().removeIf(c->c.field.end()<=l.getGameTime());
+            fx.harvests.values().removeIf(harvest -> harvest.finished(l));
+            fx.furnaces.values().removeIf(job -> job.finished(l));
+            fx.doors.values().removeIf(door -> door.finished(l));
+            fx.pickups.values().removeIf(job->job.finished(l));
+            fx.miners.values().removeIf(job->job.finished(l));
+            fx.repairs.values().removeIf(job->job.finished(l));
+            fx.courts.values().removeIf(c->{
+                if(c.field.end()>l.getGameTime()) return false;
+                shatter(l,c.field);
+                return true;
+            });
             fx.swings.values().removeIf(s->l.getGameTime()-s.time>160);
         }
         HourStructures.tick(l); RecallBell.tick(l);
     }
     public static void cancel(ServerPlayer p) {
-        HourStructures.cancel(p);
         Effects fx=LEVELS.get(p.serverLevel());
-        if(fx!=null && fx.courts.remove(p.getUUID())!=null) {
+        if (fx==null) return;
+        var shield=fx.shields.remove(p.getUUID());
+        if(shield!=null) shield.finish(false);
+        var door=fx.doors.remove(p.getUUID());
+        if (door!=null) door.close(p.serverLevel());
+        if(fx.courts.remove(p.getUUID())!=null) {
             HourField.endCourt(p);
             HourTrace.show(p.serverLevel(),10,p.getId(),0,List.of(p.position()));
         }
     }
     public static void unload(ServerLevel l) {
-        LEVELS.remove(l); HourField.unload(l); HourStructures.unload(l); RecallBell.unload(l);
+        LEVELS.remove(l); HourField.unload(l); HourStructures.unload(l); RecallBell.unload(l); BlastRepair.unload(l);
     }
 }

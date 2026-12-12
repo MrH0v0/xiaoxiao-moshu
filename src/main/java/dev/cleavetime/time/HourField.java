@@ -35,7 +35,9 @@ public record HourField(UUID owner,int hour,int entity,Vec3 center,long opened,l
     }
     public static HourField cast(ServerPlayer p,int hour,Entity target,Vec3 at,int duration,int period) {
         long now=p.level().getGameTime();
-        var field=new HourField(p.getUUID(),hour,target==null?-1:target.getId(),at,now,now+duration,period);
+        // A self-centred slow field keeps its hourglass at the rim even after the caster walks away.
+        int id=target!=null?target.getId():hour==2 && at.distanceToSqr(p.position())<1?-2:-1;
+        var field=new HourField(p.getUUID(),hour,id,at,now,now+duration,period);
         field.broadcast(p.serverLevel());
         return field;
     }
@@ -45,12 +47,15 @@ public record HourField(UUID owner,int hour,int entity,Vec3 center,long opened,l
     }
     private void apply(Level l) {
         var list=FIELDS.computeIfAbsent(l,k->new ArrayList<>());
-        list.removeIf(f->(f.hour==hour && f.owner.equals(owner)) || f.end<=l.getGameTime());
+        list.removeIf(f->(f.hour==hour && f.owner.equals(owner) && (hour!=5 || entity==f.entity)) || f.end<=l.getGameTime());
         if(end>l.getGameTime()) list.add(this);
     }
     public static void endCourt(ServerPlayer p) {
         for(var f:List.copyOf(in(p.level()))) if (f.hour==10 && f.owner.equals(p.getUUID()))
-            new HourField(f.owner,10,-1,f.center,f.opened,0,0).broadcast(p.serverLevel());
+            f.stop(p.serverLevel());
+    }
+    void stop(ServerLevel l) {
+        new HourField(owner,hour,entity,center,opened,0,0).broadcast(l);
     }
     public static List<HourField> in(Level l) { return FIELDS.getOrDefault(l,List.of()); }
     public static void syncTo(ServerPlayer p) {
@@ -93,7 +98,8 @@ public record HourField(UUID owner,int hour,int entity,Vec3 center,long opened,l
     public static int waitAt(ServerLevel l, BlockPos at) {
         long now=l.getGameTime(); int wait=0;
         for(var f:in(l)) if(f.end>now && f.contains(Vec3.atCenterOf(at))) {
-            long d=f.period==0?f.end-now:Math.min(f.end-now,Math.floorMod(-now,f.period));
+            // X can end on a second cast. Recheck pending ticks instead of sleeping past release.
+            long d=f.period==0?1:Math.min(f.end-now,Math.floorMod(-now,f.period));
             wait=Math.max(wait,(int)d);
         }
         return wait;
@@ -103,7 +109,7 @@ public record HourField(UUID owner,int hour,int entity,Vec3 center,long opened,l
         for(var f:in(l)) if(f.end>now && f.contains(Vec3.atCenterOf(at))) {
             // Once the field expires the remainder of the scheduled delay runs at full speed.
             long left=f.end-now;
-            long extra=f.period==0?left:Math.min((long)vanillaDelay*(f.period-1),left-left/f.period);
+            long extra=f.period==0?0:Math.min((long)vanillaDelay*(f.period-1),left-left/f.period);
             delay=Math.max(delay,(int)Math.min(Integer.MAX_VALUE,vanillaDelay+extra));
         }
         return delay;

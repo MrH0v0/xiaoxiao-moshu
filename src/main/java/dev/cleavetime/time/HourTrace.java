@@ -20,6 +20,8 @@ public record HourTrace(int hour,int subject,long start,int duration,List<Vec3> 
             b.readCollection(FriendlyByteBuf.limitValue(ArrayList::new,96),FriendlyByteBuf::readVec3)));
     private record Active(Level level,List<HourTrace> traces) {}
     private static Active client;
+    // For VI a negative subject is the arrival burst, paired with the same owner's original mark.
+    public int doorOwner() { return subject < 0 ? -2-subject : subject; }
     public Type<HourTrace> type() { return TYPE; }
     public static void register(PayloadRegistrar r) {
         r.playToClient(TYPE,CODEC,(v,ctx)->{
@@ -27,6 +29,8 @@ public record HourTrace(int hour,int subject,long start,int duration,List<Vec3> 
             if(client==null || client.level!=l) client=new Active(l,new ArrayList<>());
             var traces=client.traces;
             traces.removeIf(t->l.getGameTime()>=t.start+t.duration);
+            // A new door supersedes this player's brief afterimage, even on a rapid recast.
+            if (v.hour==6) traces.removeIf(t->t.hour==6 && t.doorOwner()==v.doorOwner());
             if(v.duration==0) {
                 traces.removeIf(t->t.hour==v.hour && t.subject==v.subject);
                 return;

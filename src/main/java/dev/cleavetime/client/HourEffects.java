@@ -2,17 +2,16 @@ package dev.cleavetime.client;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.cleavetime.CleaveTime;
-import dev.cleavetime.cleave.FlyingStructure;
 import dev.cleavetime.time.HourField;
 import dev.cleavetime.time.HourTrace;
+import dev.cleavetime.time.HarvestHour;
+import dev.cleavetime.time.ReturnHour;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -66,10 +65,19 @@ public final class HourEffects {
         var fields=HourField.in(l); var traces=HourTrace.on(l);
         if(fields.isEmpty() && traces.isEmpty()) return;
         var batch=mc.renderBuffers().bufferSource(); var type=RenderType.lightning();
-        var ink=new Ink(batch.getBuffer(type),event.getPoseStack().last().pose(),event.getCamera().getPosition());
         double now=l.getGameTime()+event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        for (var trace : traces) {
+            double age=now-trace.start();
+            if (age<0 || age>=trace.duration()) continue;
+            if (trace.hour()==4 && trace.path().size()==3)
+                HarvestEffect.render(event, trace.path(), age);
+            if (trace.hour()==6 && mc.player!=null)
+                HomecomingEffect.render(event, trace, age);
+        }
+        if(mc.player!=null) ClockEffects.render(event,fields,traces,now);
+        var ink=new Ink(batch.getBuffer(type),event.getPoseStack().last().pose(),event.getCamera().getPosition());
         for(var f:fields) {
-            if(now>=f.end()) continue;
+            if(now>=f.end() || ClockEffects.custom(f)) continue;
             var body=f.entity()<0?null:l.getEntity(f.entity());
             Vec3 p=body==null?f.center():body.position();
             double radius=f.entity()<0?(f.hour()==10?HourField.COURT_RADIUS:HourField.SMALL_RADIUS)
@@ -84,7 +92,7 @@ public final class HourEffects {
             int alpha=(int)(220*Mth.clamp((trace.duration()-age)/6,0,1));
             int h=trace.hour(),color=switch(h) { case 1,9,11->0xffdb92; case 5,7->0x8ae2ff; case 10->0xfff4ed; default->0xc4a9ff; };
             var pts=trace.path();
-            if(h==6 && age>40 && (l.getEntity(trace.subject())==null || !StaffControls.holdingHour(6))) continue;
+            if(h==4 || h==6 || ClockEffects.custom(trace)) continue;
             if(h==8 && pts.size()>1) ink.pastSelf(pts.getFirst(),pts.get(1).subtract(pts.getFirst()),age,alpha);
             double width=h==10?(trace.duration()<=12?.06+.23*Math.sin(Math.PI*age/trace.duration()):.023):.045;
             for(int i=1;i<pts.size() && (h!=8 || age>=6);i++) {
@@ -109,22 +117,11 @@ public final class HourEffects {
                         ink.line(hub.add(-.10,0,0),hub.add(.10,0,0),.16,0xffe9bd,alpha);
                     }
                 }
-            } else if(h==6 && StaffControls.holdingHour(6) && l.getEntity(trace.subject()) instanceof FlyingStructure flight) {
-                var hit=mc.player.pick(48,0,false);
-                if(hit instanceof BlockHitResult block && hit.getType()==HitResult.Type.BLOCK) {
-                    var dest=Vec3.atLowerCornerOf(block.getBlockPos().relative(block.getDirection()));
-                    var box=flight.getBoundingBox().move(flight.position().scale(-1)).move(dest);
-                    for(int i:new int[]{-1,1}) for(int j:new int[]{-1,1}) {
-                        Vec3 corner=new Vec3(i<0?box.minX:box.maxX,dest.y+.07,j<0?box.minZ:box.maxZ);
-                        ink.line(corner,corner.add(-i*.48,0,0),.065,0xfdd879,alpha);
-                        ink.line(corner,corner.add(0,0,-j*.48),.065,0xfdd879,alpha);
-                    }
-                }
             } else if(h!=10) ink.dial(end,.55,age*.09,color,alpha);
         }
         batch.endBatch(type);
         var marks=batch.getBuffer(RUNES);
-        for(var f:fields) if(f.end()>now) {
+        for(var f:fields) if(f.end()>now && !ClockEffects.custom(f)) {
             var body=f.entity()<0?null:l.getEntity(f.entity());
             var p=body==null?f.center().add(0,.45,0):body.position().add(0,body.getBbHeight()+.30,0);
             // Slots are the foundation atlas's original tally and gate strokes.
@@ -132,17 +129,49 @@ public final class HourEffects {
         }
         for(var trace:traces) {
             double age=now-trace.start();
-            if(age<0 || age>=Math.min(28,trace.duration())) continue;
+            if(age<0 || age>=trace.duration()) continue;
             var pts=trace.path(); int h=trace.hour();
-            int slot=switch(h) { case 1,8,9->2; case 5,7,11->5; case 6->0; case 10->6; default->3; };
+            if(h==4 && pts.size()==3) {
+                var dial=HarvestHour.Dial.read(pts);
+                if (age>6 && age<trace.duration()-10) {
+                    // Tally on the spindle, underneath the sun hand.
+                    var pin=dial.center().add(0,.77,0).subtract(dial.forward().scale(.083*dial.radius()));
+                    glyph(event,marks,pin,3,.078*dial.radius(),0x854119,255);
+                }
+                continue;
+            }
+            if(h==6) {
+                if (pts.size()==2 && age>=ReturnHour.OPEN && age<ReturnHour.TRAVEL-7) {
+                    // Gate at six, reverse hook at twelve. Keep the entire window clear.
+                    var axis=pts.getLast().subtract(pts.getFirst());
+                    double r=axis.length();
+                    var center=pts.getFirst().add(0,r+.065,0).subtract(axis.scale(.11));
+                    glyph(event,marks,center.add(0,-.926*r,0),4,.107*r,0x176465,255);
+                    glyph(event,marks,center.add(0,.926*r,0),5,.08*r,0x854119,255);
+                } else if (pts.size()==1 && trace.subject()>=0 && age>6 && age<36
+                        && pts.getFirst().distanceToSqr(ink.eye)>4) {
+                    glyph(event,marks,pts.getFirst().add(0,2.18,0),0,.37);
+                }
+                continue;
+            }
+            if(ClockEffects.custom(trace)) {
+                if(h==3 && trace.subject()>=0 && age>7 && age<48)
+                    for(var at:pts) glyph(event,marks,at.add(0,1.9,0),3,.31);
+                if(h==11 && trace.subject()>=0 && age>3 && age<40)
+                    glyph(event,marks,pts.getLast().add(0,2.31,0),5,.47);
+                continue;
+            }
+            if(age>=28) continue;
+            int slot=switch(h) { case 1,8,9->2; case 5,7,11->5; case 10->6; default->3; };
             glyph(event,marks,pts.getLast().add(0,.42,0),slot,.52);
         }
         batch.endBatch(RUNES);
         boolean drewItems=false;
-        for(var trace:traces) if(trace.hour()==11 && trace.subject()<=-2) {
+        for(var trace:traces) if(ClockEffects.item(trace)) {
             double t=(now-trace.start())/trace.duration(); if(t<0 || t>=1) continue;
             var pts=trace.path();
-            var at=pts.getFirst().lerp(pts.getLast(),t*t).add(0,.55*Math.sin(t*Math.PI),0).subtract(ink.eye);
+            var at=ClockScenes.flight(trace.hour(),pts.getFirst(),pts.getLast(),t,trace.subject()+trace.duration()).subtract(ink.eye);
+            if(at.lengthSqr()<.38) continue;
             var pose=event.getPoseStack(); pose.pushPose(); pose.translate(at.x,at.y,at.z);
             pose.mulPose(event.getCamera().rotation()); pose.scale(.8F,.8F,.8F);
             mc.getItemRenderer().renderStatic(new ItemStack(BuiltInRegistries.ITEM.byId(-trace.subject()-2)),ItemDisplayContext.GROUND,
@@ -153,12 +182,15 @@ public final class HourEffects {
         if(drewItems) batch.endBatch();
     }
     private static void glyph(RenderLevelStageEvent event,VertexConsumer out,Vec3 at,int slot,double size) {
+        glyph(event,out,at,slot,size,0xffdd9d,205);
+    }
+    private static void glyph(RenderLevelStageEvent event,VertexConsumer out,Vec3 at,int slot,double size,int rgb,int alpha) {
         var pose=event.getPoseStack(); Vec3 p=at.subtract(event.getCamera().getPosition());
         pose.pushPose(); pose.translate(p.x,p.y,p.z); pose.mulPose(event.getCamera().rotation());
         float u=slot%4*.25F,v=slot/4*.25F,half=(float)size/2;
         for(int i=0;i<4;i++) {
             boolean right=i==1 || i==2, top=i>=2;
-            out.addVertex(pose.last().pose(),right?half:-half,top?half:-half,0).setColor(255,221,157,205)
+            out.addVertex(pose.last().pose(),right?half:-half,top?half:-half,0).setColor(rgb>>16&255,rgb>>8&255,rgb&255,alpha)
                     .setUv(u+(right?.25F:0),v+(top?0:.25F)).setOverlay(OverlayTexture.NO_OVERLAY)
                     .setLight(0xf000f0).setNormal(0,0,1);
         }
