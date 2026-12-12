@@ -11,6 +11,7 @@ import dev.cleavetime.sword.SwordBeam;
 import dev.cleavetime.sword.SwordForm;
 import dev.cleavetime.sword.SwordSignal;
 import dev.cleavetime.time.LocalTime;
+import dev.cleavetime.time.RewindMemory;
 import dev.cleavetime.time.HourSpells;
 import dev.cleavetime.time.HourField;
 import dev.cleavetime.time.HourTrace;
@@ -203,6 +204,8 @@ public final class SpellNet {
         long releasedAt;
         int ticksUntilRecovery;
         PendingRewind pending;
+        RewindMemory preview;
+        int previewTicks;
         State last;
         List<BlockPos> rewoundBlocks = List.of();
 
@@ -213,6 +216,8 @@ public final class SpellNet {
                     phase == Phase.RELEASED ? rewoundBlocks : List.of(), center, swordTicks, phase == Phase.RELEASED ? releasedAt : -1, introTicks);
         }
         void end(Phase result) {
+            preview = null;
+            previewTicks = 0;
             phase = result;
             remainingEffect = result == Phase.RELEASED ? REWIND_RECOVERY_TICK + RELEASE_EFFECT_TICKS : END_EFFECT_TICKS;
             slot = -1;
@@ -238,6 +243,7 @@ public final class SpellNet {
         MindMenu.register(registrar.versioned("mind-1"));
         HourField.register(registrar.versioned("hour-1"));
         HourTrace.register(registrar.versioned("hour-1"));
+        RewindMemory.register(registrar.versioned("rewind-memory-1").optional());
         registrar.playToServer(Input.TYPE, Input.CODEC, (input, context) -> handle((ServerPlayer) context.player(), input.action));
         registrar.playToServer(Stroke.TYPE, Stroke.CODEC, (stroke, context) -> finishCut((ServerPlayer) context.player(), stroke));
         registrar.playToClient(State.TYPE, State.CODEC, (state, context) -> receiveState(state));
@@ -293,6 +299,7 @@ public final class SpellNet {
     public static void clearClientState() {
         MindMenu.resetClient();
         HourTrace.clearClient();
+        RewindMemory.clearClient();
         client = IDLE;
         pendingRelease = null;
         lastReleaseCast = 0;
@@ -546,8 +553,11 @@ public final class SpellNet {
         PendingRewind pending = control.pending;
         control.pending = null;
         State release = pending.release;
-        LocalTime.Result result = LocalTime.restore(player, release.targetBlock, pending.point, samples -> {
+        LocalTime.Result result = LocalTime.restoreWithLanding(player, release.targetBlock, pending.point, (samples, landing) -> {
             if (control.castId == release.castId) control.rewoundBlocks = samples;
+            if (landing != null && RewindMemory.supported(player))
+                new RewindMemory(release.castId,release.targetBlock,true,
+                        Map.of(landing,control.level.getBlockState(landing))).send(player);
             if (player.connection.hasChannel(Recovery.TYPE))
                 PacketDistributor.sendToPlayer(player, new Recovery(release.withSamples(samples)));
         });
@@ -608,6 +618,16 @@ public final class SpellNet {
             control.ticks = 0;
         }
         if (control.pending != null && --control.ticksUntilRecovery == 0) recover(player, control);
+        if (control.casting() && ++control.previewTicks >= 16) {
+            control.previewTicks = 0;
+            if (RewindMemory.supported(player)) {
+                var cells = LocalTime.preview(control.level,control.center,CAST_TICKS-control.ticks);
+                if (control.preview == null ? !cells.isEmpty() : !control.preview.cells().equals(cells)) {
+                    control.preview = new RewindMemory(control.castId,control.center,false,cells);
+                    control.preview.send(player);
+                }
+            }
+        }
         if (control.introTicks >= 0) {
             SwordForm form = control.activeMode().sword;
             if (++control.introTicks == form.projectionTicks()) materialize(player, control);
