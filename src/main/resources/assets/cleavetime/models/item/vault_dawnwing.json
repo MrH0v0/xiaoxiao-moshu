@@ -1,0 +1,5 @@
+{
+  "parent": "cleavetime:item/vault_base",
+  "loader": "cleavetime:vault",
+  "treasure": "dawnwing"
+}

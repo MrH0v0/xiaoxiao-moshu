@@ -7,14 +7,21 @@ import dev.cleavetime.net.SpellNet;
 import dev.cleavetime.sword.ProjectedSword;
 import dev.cleavetime.time.LocalTime;
 import dev.cleavetime.time.HourSpells;
+import dev.cleavetime.vault.VaultTreasure;
 import dev.cleavetime.world.TerrainDestruction;
+import java.util.Arrays;
+import java.util.List;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.SwordItem;
+import net.minecraft.world.item.Tiers;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -91,6 +98,21 @@ public final class CleaveTime {
     public static final DeferredItem<Item> EA = ITEMS.register("ea", () -> new ProjectedSword(9));
     public static final DeferredItem<Item> EXPLOSION_STAFF = ITEMS.registerSimpleItem("explosion_staff", new Item.Properties().stacksTo(1));
 
+    private static final List<DeferredItem<SwordItem>> TREASURES = Arrays.stream(VaultTreasure.values())
+            .map(treasure -> ITEMS.registerItem(treasure.itemId(), properties -> new SwordItem(Tiers.DIAMOND,
+                    properties.attributes(SwordItem.createAttributes(Tiers.DIAMOND, 3, -2.4F)))))
+            .toList();
+
+    private static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ID);
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> VAULT_TAB = TABS.register("vault", () ->
+            CreativeModeTab.builder().title(Component.translatable("itemGroup.cleavetime.vault"))
+                    .icon(() -> TREASURES.getFirst().toStack())
+                    .displayItems(TREASURES).build());
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> MAGIC_TAB = TABS.register("magic", () ->
+            CreativeModeTab.builder().title(Component.translatable("itemGroup.cleavetime.magic"))
+                    .icon(EA::toStack).withTabsBefore(VAULT_TAB.getId())
+                    .displayItems(List.of(EXCALIBUR, MORGAN, EA, EXPLOSION_STAFF)).build());
+
     // Registry entry only, so existing saves containing the retired item still load.
     public static final DeferredItem<Item> STAFF = ITEMS.registerSimpleItem("staff", new Item.Properties().stacksTo(1));
     public static final DeferredHolder<EntityType<?>, EntityType<FlyingStructure>> ASSEMBLY =
@@ -100,6 +122,7 @@ public final class CleaveTime {
     public CleaveTime(IEventBus modBus, ModContainer container) {
         container.registerConfig(ModConfig.Type.SERVER, CleaveConfig.SPEC);
         ITEMS.register(modBus);
+        TABS.register(modBus);
         ENTITIES.register(modBus);
         SOUNDS.register(modBus);
         modBus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(TerrainDestruction::register));

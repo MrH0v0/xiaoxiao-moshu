@@ -3,6 +3,7 @@ package dev.cleavetime.client;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.cleavetime.vault.VaultPattern;
 import dev.cleavetime.vault.VaultPattern.Shot;
+import dev.cleavetime.vault.VaultTreasure;
 import net.minecraft.world.phys.Vec3;
 
 /** Solid projections. Longitudinal coordinates run from the tip (0) to the pommel (1). */
@@ -57,6 +58,13 @@ final class VaultMetal {
     private static final double[] WIDTH = {0,.16,.69,1};
     private static final double[] HEIGHT = {1,.71,.49,0};
 
+    // During resource reload only, emit the same near-field facets with outward winding
+    // for the culling item renderer. Band 0 is solid, 1..3 are inlay, body and bevel.
+    interface ItemFaces {
+        void add(Vec3 a, Vec3 b, Vec3 c, Vec3 d, int material, int band);
+    }
+
+    private final ItemFaces item;
     private final VertexConsumer out;
     private final Vec3 tip, axis, wide, ridge;
     private final double exposed, length, waterline;
@@ -64,6 +72,7 @@ final class VaultMetal {
 
     VaultMetal(VertexConsumer out, Shot s, Vec3 tip, double exposed, double roll,
                double waterline, double phase, double flight, double reveal) {
+        this.item=null;
         this.out=out;
         this.tip=tip;
         this.length=s.length();
@@ -82,6 +91,22 @@ final class VaultMetal {
         double lift=Math.clamp(flight+.5,0,1)*Math.clamp(5-flight,0,1);
         // The low three red bits select the finish. The other five give the rear reflection strength.
         light=(int)(255*lift)<<24 | (int)Math.round(31*reveal)<<19 | (int)(255*phase)<<8;
+    }
+
+    VaultMetal(VaultTreasure treasure, ItemFaces item) {
+        this.item=item;
+        out=null;
+        shape=treasure.ordinal();
+        design=TREASURES[shape];
+        // Centre the complete projection in model space. The item transform supplies its pose.
+        length=1.24;
+        double scale=length/new Shot(shape,Vec3.ZERO,new Vec3(0,1,0),0).length();
+        tip=new Vec3(.5,.5+length*.5,.5);
+        axis=new Vec3(0,-length,0);
+        wide=new Vec3(scale,0,0);
+        ridge=new Vec3(0,0,-scale);
+        exposed=1;
+        waterline=light=0;
     }
 
     void draw() {
@@ -196,10 +221,15 @@ final class VaultMetal {
                     double x=WIDTH[j]*side, y=HEIGHT[j]*face;
                     Vec3 vn=start.add(wide.scale(x*a.width)).add(ridge.scale(y*a.height));
                     Vec3 wn=end.add(wide.scale(x*b.width)).add(ridge.scale(y*b.height));
-                    vertex(v,WIDTH[j-1]*side-4,a.z,ca);
-                    vertex(vn,x-4,a.z,ca);
-                    vertex(wn,x-4,b.z,cb);
-                    vertex(w,WIDTH[j-1]*side-4,b.z,cb);
+                    if (item!=null) {
+                        if (face==side) item.add(v,vn,wn,w,design.finish,j);
+                        else item.add(w,wn,vn,v,design.finish,j);
+                    } else {
+                        vertex(v,WIDTH[j-1]*side-4,a.z,ca);
+                        vertex(vn,x-4,a.z,ca);
+                        vertex(wn,x-4,b.z,cb);
+                        vertex(w,WIDTH[j-1]*side-4,b.z,cb);
+                    }
                     v=vn;
                     w=wn;
                 }
@@ -225,6 +255,13 @@ final class VaultMetal {
         Vec3 u=wide.scale(w), v=ridge.scale(h), du=wide.scale(dw), dv=ridge.scale(dh);
         Vec3 right=a.add(u), left=a.subtract(u), top=a.add(v), bottom=a.subtract(v);
         Vec3 r=b.add(du), l=b.subtract(du), t=b.add(dv), low=b.subtract(dv);
+        if (item!=null) {
+            item.add(right,r,t,top,material,0);
+            item.add(top,t,l,left,material,0);
+            item.add(left,l,low,bottom,material,0);
+            item.add(bottom,low,r,right,material,0);
+            return;
+        }
         int ca=colour(material,z), cb=colour(material,end);
         quad(right,top,t,r,z,end,ca,cb);
         quad(top,left,l,t,z,end,ca,cb);

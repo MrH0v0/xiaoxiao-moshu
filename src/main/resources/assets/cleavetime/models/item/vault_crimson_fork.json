@@ -1,0 +1,5 @@
+{
+  "parent": "cleavetime:item/vault_pole",
+  "loader": "cleavetime:vault",
+  "treasure": "crimson_fork"
+}
