@@ -18,6 +18,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -402,6 +403,27 @@ public final class FoldGameTests {
         watchFootsteps(test, true);
     }
 
+    // Real server ticks, gravity and the moving floor must agree on the point at which flight stops.
+    private static void watchFlight(Mine mine, AbstractArrow shot, int index, Vec3 start, Vec3 speed, int t) {
+        int launch=index==0 ? 17 : 32;
+        if (t<launch || t>76) return;
+        if (t==launch) {
+            shot.setPos(mine.feet.add(start));
+            shot.setDeltaMovement(speed);
+            mine.test.getLevel().addFreshEntity(shot);
+            mine.entities.add(shot);
+        }
+        if (t<=73) mine.test.assertTrue(shot.isAlive() && shot.isAddedToLevel(),"Lost shot "+index+" at "+t);
+        if (!shot.isAlive()) return;
+        Vec3 p=shot.position().subtract(mine.feet), v=shot.getDeltaMovement();
+        double distance=p.distanceTo(new Vec3(0,.9,0));
+        if (t>=48 && t<=72) mine.test.assertTrue(Math.abs(distance-3)<.005,
+                "Gravity pulled suspended shot "+index+" off the boundary at "+t+" distance "+distance);
+        if (t==73) mine.test.assertTrue(distance<2.5,"Dispelling the moving road left shot "+index+" suspended");
+        if (Boolean.getBoolean("cleavetime.fold.trace"))
+            LogUtils.getLogger().info("FOLD_SHOT {} {} {} {} {} {} {} {}",t,index,p.x,p.y,p.z,v.x,v.y,v.z);
+    }
+
     private static void watchFootsteps(GameTestHelper test, boolean automatic) {
         var mine = new Mine(test,automatic ? 148 : 124,true);
         var walkers = new ArrayList<Mob>();
@@ -422,6 +444,8 @@ public final class FoldGameTests {
         }
         var anchors = new ArrayList<Vec3>();
         var phases = new ArrayList<Float>();
+        var arrow=automatic ? EntityType.ARROW.create(test.getLevel()) : null;
+        var trident=automatic ? EntityType.TRIDENT.create(test.getLevel()) : null;
         for (int tick=0; tick<=88; tick++) {
             int t = tick;
             test.runAfterDelay(t+1, () -> {
@@ -442,6 +466,10 @@ public final class FoldGameTests {
                     }
                 }
                 if (t==72) { mine.act(Action.FOLD_PRESS); mine.act(Action.FOLD_RELEASE); }
+                if (automatic) {
+                    watchFlight(mine,arrow,0,new Vec3(5.45,2.02,-1.55),new Vec3(-1.46,-.06,.42),t);
+                    watchFlight(mine,trident,1,new Vec3(4.82,1.68,1.49),new Vec3(-1.32,-.08,-.27),t);
+                }
                 test.assertTrue(mine.player.position().distanceToSqr(mine.feet)<1e-10,"Casting displaced an idle player");
                 for (int i=0; i<walkers.size(); i++) {
                     Mob mob = walkers.get(i);
