@@ -66,8 +66,14 @@ public final class HourEffects {
         var fields=HourField.in(l); var traces=HourTrace.on(l);
         if(fields.isEmpty() && traces.isEmpty()) return;
         var batch=mc.renderBuffers().bufferSource(); var type=RenderType.lightning();
-        var ink=new Ink(batch.getBuffer(type),event.getPoseStack().last().pose(),event.getCamera().getPosition());
         double now=l.getGameTime()+event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        for (var trace : traces) {
+            double age=now-trace.start();
+            if (age<0 || age>=trace.duration()) continue;
+            if (trace.hour()==4 && trace.path().size()==3)
+                HarvestEffect.render(event, trace.path(), age);
+        }
+        var ink=new Ink(batch.getBuffer(type),event.getPoseStack().last().pose(),event.getCamera().getPosition());
         for(var f:fields) {
             if(now>=f.end()) continue;
             var body=f.entity()<0?null:l.getEntity(f.entity());
@@ -84,6 +90,7 @@ public final class HourEffects {
             int alpha=(int)(220*Mth.clamp((trace.duration()-age)/6,0,1));
             int h=trace.hour(),color=switch(h) { case 1,9,11->0xffdb92; case 5,7->0x8ae2ff; case 10->0xfff4ed; default->0xc4a9ff; };
             var pts=trace.path();
+            if(h==4) continue;
             if(h==6 && age>40 && (l.getEntity(trace.subject())==null || !StaffControls.holdingHour(6))) continue;
             if(h==8 && pts.size()>1) ink.pastSelf(pts.getFirst(),pts.get(1).subtract(pts.getFirst()),age,alpha);
             double width=h==10?(trace.duration()<=12?.06+.23*Math.sin(Math.PI*age/trace.duration()):.023):.045;
@@ -134,6 +141,7 @@ public final class HourEffects {
             double age=now-trace.start();
             if(age<0 || age>=Math.min(28,trace.duration())) continue;
             var pts=trace.path(); int h=trace.hour();
+            if(h==4) continue;
             int slot=switch(h) { case 1,8,9->2; case 5,7,11->5; case 6->0; case 10->6; default->3; };
             glyph(event,marks,pts.getLast().add(0,.42,0),slot,.52);
         }

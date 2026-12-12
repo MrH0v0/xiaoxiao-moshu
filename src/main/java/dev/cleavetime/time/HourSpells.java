@@ -32,6 +32,7 @@ public final class HourSpells {
         final Map<UUID,Slash> swings=new HashMap<>();
         final Map<UUID,Court> courts=new HashMap<>();
         final Map<UUID,ReturnFlight> arrows=new HashMap<>();
+        final Map<UUID,HarvestHour> harvests=new HashMap<>();
         final List<Echo> echoes=new ArrayList<>();
     }
     private static final Map<ServerLevel,Effects> LEVELS=new WeakHashMap<>();
@@ -61,6 +62,7 @@ public final class HourSpells {
             return;
         }
         Vec3 end=hit.getLocation();
+        if (hour==4 && effects(l).harvests.containsKey(p.getUUID())) return;
         Entity body=target(p,end);
         if(hour==3 && body==null && p.getVehicle()!=null) body=p.getVehicle();
         Vec3 aim=body==null?end:body.position();
@@ -70,10 +72,16 @@ public final class HourSpells {
                 if(hit.getType()==HitResult.Type.MISS && body==null) yield false;
                 HourField.cast(p,2,null,aim,100,5); yield true;
             }
-            case 3,4 -> {
+            case 3 -> {
                 if(body==null) yield false;
-                int pace=hour==4?0:p.isShiftKeyDown()?4:-1;
-                HourField.cast(p,hour,body,aim,hour==4?80:120,pace); yield true;
+                HourField.cast(p,hour,body,aim,120,p.isShiftKeyDown()?4:-1); yield true;
+            }
+            case 4 -> {
+                var harvests=effects(l).harvests;
+                var harvest=HarvestHour.cast(p);
+                if (harvest==null) yield false;
+                harvests.put(p.getUUID(),harvest);
+                yield true;
             }
             case 5 -> returnVolley(p,body==null && hit.getType()==HitResult.Type.MISS?
                     p.getEyePosition().add(p.getLookAngle().scale(6)):aim);
@@ -248,6 +256,7 @@ public final class HourSpells {
         HourField.expire(l);
         var fx=LEVELS.get(l);
         if(fx!=null) {
+            fx.harvests.values().removeIf(harvest -> harvest.finished(l));
             fx.courts.values().removeIf(c->c.field.end()<=l.getGameTime());
             fx.swings.values().removeIf(s->l.getGameTime()-s.time>160);
         }

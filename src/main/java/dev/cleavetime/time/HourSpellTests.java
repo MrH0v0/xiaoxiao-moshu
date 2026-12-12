@@ -89,7 +89,9 @@ public final class HourSpellTests {
         t.runAfterDelay(15,()->{
             int beats=inside.tickCount-before,others=outside.tickCount-normal;
             t.assertTrue(beats>=2 && beats<=4 && others>=13,"local 1/5 clock must advance only inside: "+beats+"/"+others);
-            HourSpells.press(p,4); int stop=inside.tickCount; Vec3 at=inside.position();
+            // Exercise zero-pace physics independently of the dial. IV now grows crops.
+            HourField.cast(p,4,inside,inside.position(),80,0);
+            int stop=inside.tickCount; Vec3 at=inside.position();
             aim(p,base.add(-6,.7,8),outside.position().add(0,.7,0));
             HourSpells.press(p,3); int fast=outside.tickCount;
             t.runAfterDelay(10,()->{
