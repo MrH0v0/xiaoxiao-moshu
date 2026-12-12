@@ -3,6 +3,7 @@ package dev.cleavetime.net;
 import dev.cleavetime.CleaveTime;
 import dev.cleavetime.explosion.ExplosionCast;
 import dev.cleavetime.explosion.ExplosionScene;
+import dev.cleavetime.explosion.ExplosionSpell;
 import dev.cleavetime.explosion.ExplosionView;
 import dev.cleavetime.world.TerrainDestruction;
 import io.netty.buffer.Unpooled;
@@ -124,7 +125,7 @@ public final class ExplosionGameTests {
                 "Completed projection did not open the array");
         var cancel=new ExplosionCast(owner,eye,gaze,Vec3.ZERO,open,ExplosionCast.Stage.CANCEL,open-1);
         test.assertTrue(ExplosionScene.collect(cancel,eye,eye,gaze,1,open+2).isEmpty()
-                && ExplosionScene.exposure(cancel,eye,eye,open+2)==0
+                && ExplosionScene.exposure(cancel,eye,eye,cast.forward(),open+2)==0
                 && ExplosionView.arms(cancel,eye,open+ExplosionCast.CANCEL_TAIL).material()==0,
                 "A cancelled projection must not flash the array at the scheduled chant");
         var release=new ExplosionCast(owner,eye,gaze,Vec3.ZERO,open,ExplosionCast.Stage.RELEASE,open+ExplosionCast.CHARGE);
@@ -162,6 +163,31 @@ public final class ExplosionGameTests {
         test.assertTrue(clear.zoom()==1 && clear.lift()==0 && clear.pitch()==0 && clear.roll()==0
                         && clear.yaw()==0 && ExplosionView.arms(cast,far,fire+61).brace()==0,
                 "The spell must restore the view and arm");
+        test.succeed();
+    }
+    @GameTest(template="arena",batch="cleavetime_explosion")
+    public static void explosionGrowsInWorldSpaceAndLetsTheViewerTurnAway(GameTestHelper test) {
+        var gaze=new Vec3(0,0,-1);
+        var far=new Vec3(0,0,82);
+        var cast=new ExplosionCast(UUID.randomUUID(),far,gaze,Vec3.ZERO,0,ExplosionCast.Stage.RELEASE,160);
+        int fire=160+ExplosionCast.IMPACT;
+        double previous=0;
+        for (int i : new int[]{1,6,12,18,24,47,90,133}) {
+            var planes=ExplosionScene.collect(cast,far,far,gaze,1,fire+i);
+            var clouds=planes.stream().filter(p->p.kind()==ExplosionScene.Kind.CLOUD).toList();
+            test.assertTrue(clouds.size()==1 && clouds.getFirst().progress()>previous,
+                    "The expanding fireball must turn into a single rising cap at tick "+i);
+            var cap=clouds.getFirst();
+            previous=cap.progress();
+            var close=ExplosionScene.collect(cast,far,new Vec3(0,0,9),gaze,1,fire+i);
+            test.assertTrue(close.contains(cap),"Moving the camera changed the size of the blast");
+            if (i==133) test.assertTrue(cap.progress()>ExplosionSpell.RADIUS && cap.seed()>60,
+                    "The mushroom should rise above the trees and spread beyond the crater");
+        }
+        test.assertTrue(ExplosionScene.lens(cast,far,gaze.reverse(),fire+24)==null
+                        && ExplosionScene.exposure(cast,far,far,gaze.reverse(),fire)==0
+                        && ExplosionScene.exposure(cast,far,far,gaze,fire+90)==0,
+                "The flash must not follow the viewer or darken the remainder of the smoke tail");
         test.succeed();
     }
     private static ServerPlayer aim(GameTestHelper test, BlockPos target) {

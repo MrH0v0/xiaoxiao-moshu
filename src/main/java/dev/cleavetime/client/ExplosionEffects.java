@@ -22,7 +22,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
@@ -135,7 +134,7 @@ public final class ExplosionEffects {
                 }
             }
             planes.addAll(ExplosionScene.collect(cast,feet,eye,gaze,hand,now,glow));
-            double tint=ExplosionScene.exposure(cast,feet,eye,now);
+            double tint=ExplosionScene.exposure(cast,feet,eye,direction,now);
             if (Math.abs(tint)>Math.abs(exposure)) exposure=tint;
             var effect=ExplosionScene.lens(cast,eye,direction,now);
             if (effect!=null && (lens==null || effect.alpha()>lens.alpha())) lens=effect;
@@ -184,21 +183,6 @@ public final class ExplosionEffects {
             if (!blend) RenderSystem.disableBlend();
             if (depth) RenderSystem.enableDepthTest(); else RenderSystem.disableDepthTest();
             if (cull) RenderSystem.enableCull();
-        }
-    }
-    @SubscribeEvent public static void whiteout(RenderGuiEvent.Pre e) {
-        var game=Minecraft.getInstance();
-        if (game.level==null || game.screen!=null) return;
-        var camera=game.gameRenderer.getMainCamera();
-        for (var c:ExplosionCast.visible(game.level)) {
-            if (c.stage()!=ExplosionCast.Stage.RELEASE) continue;
-            double frame=(game.level.getGameTime()+e.getPartialTick().getGameTimeDeltaPartialTick(false)-c.changed()-ExplosionCast.POINT)*1.5;
-            if (frame<11 || frame>=13) continue;
-            Vec3 toward=c.target().add(0,ExplosionScene.SPARK_HEIGHT,0).subtract(camera.getPosition()).normalize();
-            var look=camera.getLookVector();
-            double facing=toward.x*look.x+toward.y*look.y+toward.z*look.z;
-            int alpha=(int)(102*ExplosionScene.ease((facing-.55)/.4)*game.options.screenEffectScale().get());
-            if (alpha>0) e.getGuiGraphics().fill(0,0,e.getGuiGraphics().guiWidth(),e.getGuiGraphics().guiHeight(),alpha<<24|0xfffbff);
         }
     }
 }

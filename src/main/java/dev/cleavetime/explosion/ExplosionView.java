@@ -59,15 +59,15 @@ public record ExplosionView(double lift, double zoom, double pitch, double yaw, 
         double far=ramp(distance,25,80);
         double close=1-ramp(distance,10,42);
         double height=ExplosionScene.focusHeight(t)+ (15+5*far)*ramp(fire,2,38)
-                +(12+15*far)*ramp(fire,39,133);
+                +(12+23*far)*ramp(fire,39,133);
         double base=Math.atan2(aim.y,aim.horizontalDistance());
         double lift=Math.toDegrees(Math.atan2(aim.y+height,aim.horizontalDistance())-base);
         double limit=39-12*close+close*22*pulse(t,0,25,45,63);
-        lift=Math.min(limit,lift)*framing*ramp(aim.horizontalDistance(),.1,3)*(1-ramp(fire,160,235));
+        lift=Math.min(limit,lift)*framing*ramp(aim.horizontalDistance(),.1,3)*(1-ramp(fire,187,249));
         double push=ramp(t,12,44)*(1-ramp(fire,32,90));
         double zoom=1+framing*(.085*pulse(t,0,3,6,18)-.17*far*push
                 +(.13+.11*close)*(1-far)*ramp(t,7,27)*(1-ramp(fire,104,192))
-                +.14*far*pulse(fire,34,99,162,235));
+                +.18*far*pulse(fire,34,99,191,249));
 
         // The flash is immediate. The larger jolt arrives with the visible front at the observer.
         double throwBack=pulse(t,0,2,2,10);

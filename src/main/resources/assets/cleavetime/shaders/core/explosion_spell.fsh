@@ -59,90 +59,134 @@ float volumeNoise(vec3 q) {
     return mix(slices.r,slices.g,f.z);
 }
 
-// Cross section of a domed rolling rim, a narrower updraft and an expanding ground cloud.
+// The first fireball folds under itself as it rises. Its outer rim turns into a
+// torus, while the updraft stays connected to the crater.
 float cloudShape(vec3 q, float t, float radius, float head) {
-    float h=q.y-head;
-    float radial=length(q.xz);
-    float torus=length(vec2(radial-radius*.63,h*1.24))-radius*.37;
-    float dome=length(vec2(radial*.57,(h-radius*.14)*1.19))-radius*.37;
-    float cap=min(torus,dome);
-    float flare=pow(clamp(abs((q.y/head-.40)*2.),0.,1.),2.);
-    float stem=radial-(11.4+15.*flare);
-    stem=max(stem,max(h,-q.y-19.));
-    float dustR=22.+62.*(1.-exp(-max(t-24.,0.)/51.));
-    float dust=length(vec2(radial-dustR,(q.y+2.)*1.8))-10.+17.*smoothstep(86.,160.,t);
-    return min(dust,min(cap,stem));
+    float h=q.y-head, r=length(q.xz);
+    float fold=smoothstep(13.,65.,t);
+    float ball=length(vec2(r,h*1.09))-radius;
+    float torus=length(vec2(r-radius*.704,h*1.46))-radius*.296;
+    float dome=length(vec2(r*.55,(h-radius*.105)*1.34))-radius*.42;
+    float cap=mix(ball,min(torus,dome),fold);
+    float neck=clamp(q.y/head,0.,1.);
+    float flare=neck*neck*neck;
+    float stem=length(q.xz-vec2(2.1,1.45)*sin(neck*5.+t*.033))
+             - (4.4+2.5*fold+radius*.32*flare+2.*(1.-smoothstep(-5.,12.,q.y)));
+    stem=max(stem,max(h,-q.y-16.))+16.*(1.-smoothstep(15.,32.,t));
+    return min(cap,stem);
 }
 
+// Turn the noise field over the lip. Larger cells define the silhouette, smaller
+// ones break its edge into curling tongues. The stem convects independently.
 float cloudDensity(vec3 q, float shape, float t, float radius, float head, vec2 spin) {
-    // Coordinates rise in the column and turn over the outer edge of the cap.
     float r=max(length(q.xz),.01);
-    vec2 offset=vec2(r-.62*radius,q.y-head);
+    vec2 offset=vec2(r-.63*radius,q.y-head);
     vec2 rolled=mat2(spin.x,spin.y,-spin.y,spin.x)*offset;
     vec3 edge=q;
-    edge.xz*=max(.15,.62*radius+rolled.x)/r;
+    edge.xz*=max(.15,.63*radius+rolled.x)/r;
     edge.y=rolled.y;
-    vec3 updraft=q-vec3(0.,.46*t,0.);
-    updraft.xz+=4.*sin(vec2(updraft.y*.087,updraft.y*.084+1.57));
-    float rim=smoothstep(.35,.64,r/radius)*smoothstep(-.50,-.28,offset.y/radius);
+    vec3 updraft=q-vec3(.085*t,.52*t,0.);
+    updraft.xz+=2.6*sin(vec2(updraft.y*.14,updraft.y*.095+1.57));
+    float rim=smoothstep(.3,.68,r/radius)*smoothstep(-.59,-.29,offset.y/radius);
     vec3 field=mix(updraft,edge,rim);
-    vec3 wrinkles=q-vec3(.044*t,.19*t,.026*t);
-    float n=.50*volumeNoise(field*.111)+.27*volumeNoise(field*.222+8.)
-            +.16*volumeNoise(wrinkles*.388)+.07*volumeNoise(wrinkles*.83);
-    float erosion=22.*smoothstep(192.,257.,t);
-    return shape+(n-.51)*27.+erosion;
+    float scale=min(radius,38.);
+    float grain=1./(4.+scale*.33);
+    float n=.51*volumeNoise(field*grain)+.28*volumeNoise(field*(2.21*grain)+8.)
+           +.16*volumeNoise(updraft*.42)+.05*volumeNoise(updraft*.93);
+    float erosion=18.*smoothstep(180.,256.,t);
+    return shape+(n-.5)*(.61*scale+1.5)+erosion;
 }
 
-vec4 mushroom(float t, float radius, float head) {
+vec4 mushroom(float t,float radius,float head) {
     float depth=texture(WorldDepth,p*.5+.5).r;
     vec4 view=ClipToWorld*vec4(p,2.*depth-1.,1.);
     vec3 surface=view.xyz/view.w;
     vec3 ray=normalize(surface), eye=-Center;
+    float extent=radius+14.;
     vec3 inv=1./(ray+vec3(.0000001));
-    vec3 a=(vec3(-103.,-24.,-103.)-eye)*inv;
-    vec3 b=(vec3(103.,head+radius*.62,103.)-eye)*inv;
-    vec3 lo=min(a,b), hi=max(a,b);
+    vec3 a=(vec3(-extent,-24.,-extent)-eye)*inv;
+    vec3 b=(vec3(extent,head+extent,extent)-eye)*inv;
+    vec3 lo=min(a,b),hi=max(a,b);
     float begin=max(0.,max(lo.x,max(lo.y,lo.z)));
     float end=min(hi.x,min(hi.y,hi.z));
     if(depth<.999999) end=min(end,length(surface));
     if(begin>=end) return vec4(0.);
 
-    vec3 sun=normalize(vec3(-.49,.77,.41));
-    vec2 spin=vec2(cos(t*.017),sin(t*.017));
-    float heat=1.-smoothstep(52.,224.,t);
+    float side=length(eye.xz);
+    float nearby=1.-smoothstep(31.,57.,side);
+    float inside=nearby*smoothstep(3.+side*.235,10.+side*.29,t)
+                       *(1.-smoothstep(31.,59.,t)*smoothstep(11.,30.,side));
+    float spinAngle=.024*t;
+    vec2 spin=vec2(cos(spinAngle),sin(spinAngle));
+    vec3 sun=normalize(vec3(-.55,.72,.51));
+    float sunset=1.-smoothstep(43.,173.,t);
+    float flash=1.-smoothstep(1.,24.,t);
+    float stride=clamp(radius*.055,.47,1.35);
     vec4 sum=vec4(0.);
     float at=begin;
-    for(int i=0;i<62;i++) {
-        if(at>end || sum.a>.987) break;
+    for(int i=0;i<72;i++) {
+        if(at>=end || sum.a>.984) break;
         vec3 q=eye+ray*at;
         float shape=cloudShape(q,t,radius,head);
-        if(shape>9.) { at+=max(1.9,(shape-8.)*.72); continue; }
+        float margin=2.5+min(radius,38.)*.31;
+        if(shape>margin) { at+=max(stride,(shape-margin)*.72); continue; }
         float d=cloudDensity(q,shape,t,radius,head,spin);
-        if(d>1.6) { at+=max(1.5,d*.52); continue; }
-        float stepSize=min(1.55,end-at);
-        float mist=mix(.14,1.,smoothstep(3.,21.,at));
-        float absorb=1.-exp(-max(0.,1.6-d)*stepSize*.127*mist);
-        vec3 lightSample=q+sun*4.1;
+        if(d>1.3) { at+=max(stride,(d-1.)*.49); continue; }
+        float stepSize=min(stride,end-at);
+        // Leave breathing room around an observer caught in the plume. Rays towards
+        // the ceiling still see a dense underside, shallow rays see the far wall.
+        float mist=smoothstep(.35,3.+inside*14.,at);
+        // From inside, light comes through the opposite, turbulent skin of the flame.
+        float skin=mix(1.,smoothstep(-5.2,-1.2,d),inside);
+        float absorb=1.-exp(-max(0.,1.3-d)*stepSize*.25*mist*skin);
+        vec3 lightSample=q+sun*3.65;
         float shadow=cloudDensity(lightSample,cloudShape(lightSample,t,radius,head),t,radius,head,spin);
-        float lit=smoothstep(-.82,.94,(shadow-d)/4.1);
-        float belly=1.-smoothstep(-.27,.31,(q.y-head)/radius);
-        vec3 smoke=mix(vec3(.095,.067,.095),vec3(.82,.68,.59),lit*(1.-.59*belly));
-        // Bright pockets shine through the darker shell, first below the rim and later in the stem.
-        float gas=volumeNoise(q*.074-vec3(0.,t*.026,0.));
-        float fuel=heat*(.42+.27*belly+.62*gas-.23*lit-.034*shape);
-        float dust=smoothstep(radius*.46,radius*.61,length(q.xz))*(1.-smoothstep(6.,14.,q.y));
-        fuel*=1.-dust*.68;
-        smoke=mix(smoke,vec3(.65,.37,.25)*(.29+.67*lit),dust*heat);
-        vec3 fire=mix(vec3(.81,.064,.005),vec3(1.32,.40,.026),smoothstep(.58,.82,fuel));
-        fire=mix(fire,vec3(1.45,1.11,.20),smoothstep(.82,1.09,fuel));
-        fire=mix(fire,vec3(1.60,1.48,1.20),smoothstep(1.08,1.29,fuel));
-        vec3 pigment=mix(smoke,fire,smoothstep(.42,.76,fuel));
-        float seam=exp(-abs(gas-.52)*28.)*smoothstep(.56,.98,belly);
-        pigment+=vec3(.94,.21,.03)*heat*(.25*belly+.89*seam);
-        sum+=(1.-sum.a)*vec4(pigment,1.)*absorb;
-        at+=1.55;
+        float lit=smoothstep(-.61,.91,(shadow-d)/3.65);
+        float belly=1.-smoothstep(-.32,.46,(q.y-head)/radius);
+        float gas=volumeNoise(q*.098-vec3(.03*t,.032*t,0.));
+        float billow=volumeNoise(q*.203+vec3(gas*.75,-.067*t,1.6));
+        float shade=lit*(1.-.39*belly);
+        vec3 smoke=mix(vec3(.093,.062,.097),vec3(.43,.32,.34),smoothstep(.03,.41,shade));
+        smoke=mix(smoke,vec3(.84,.74,.67),smoothstep(.48,.91,shade));
+        float seam=exp(-abs(gas+.19*billow-.64)*38.);
+        float flicker=volumeNoise(q*.42+vec3(billow,-t*.093,.3));
+        float fuel=.51*gas+.48*billow+.14*flicker+.132*belly+.10*flash-.011*shape-.15*lit-.125;
+        fuel+=.123*seam-.57*(1.-sunset);
+        vec3 col=mix(smoke,vec3(.60,.048,.026),smoothstep(.19,.28,fuel));
+        col=mix(col,vec3(1.,.17,.014),smoothstep(.31,.38,fuel));
+        col=mix(col,vec3(1.11,.46,.036),smoothstep(.415,.46,fuel));
+        col=mix(col,vec3(1.2,.83,.11),smoothstep(.49,.54,fuel));
+        col=mix(col,vec3(1.28,1.06,.49),smoothstep(.59,.65,fuel));
+        col=mix(col,vec3(1.28,1.20,.96),smoothstep(.735,.81,fuel));
+        col+=vec3(.79,.31,.068)*sunset*seam*(.33+.67*belly);
+        sum+=(1.-sum.a)*vec4(col,1.)*absorb;
+        at+=stride;
     }
-    return sum*Alpha;
+    float canopy=smoothstep(.035,.49,ray.y);
+    float open=inside*(1.-.99*canopy);
+    return sum*Alpha*(1.-open*(.83-.18*smoothstep(17.,42.,side)));
+}
+
+// Intersect a low annulus of rolling dust with the eye ray. The lip hugs the
+// shock and breaks up against the terrain. A second, slower bank settles at the rim.
+vec4 dustFront(vec3 ray,float limit,float radius,float t,float height,float intensity) {
+    float a=dot(ray.xz,ray.xz);
+    float b=dot(ray.xz,Center.xz);
+    float c=dot(Center.xz,Center.xz)-radius*radius;
+    float disc=b*b-a*c;
+    if(disc<0. || a<.0001 || intensity<.01) return vec4(0.);
+    float at=(b+(c>0.?-1.:1.)*sqrt(disc))/a;
+    if(at<.05 || at>=limit) return vec4(0.);
+    vec3 pos=ray*at-Center;
+    vec2 uv=vec2(dot(pos.xz,vec2(.17,.13)),pos.y*.28-t*.098);
+    float billow=.57*noise(uv)+.31*noise(uv*2.7)+.12*noise(uv*7.8);
+    float h=(pos.y+.55)/height;
+    float gap=h-.5*billow-.82*billow*billow;
+    float alpha=(1.-smoothstep(-.27,.13,gap))*smoothstep(-.55,-.16,h)*smoothstep(.2,3.,at);
+    float edge=exp(-abs(gap)*15.);
+    vec3 dirt=mix(vec3(.19,.095,.137),vec3(.92,.51,.20),smoothstep(.3,.75,billow));
+    vec3 rim=mix(vec3(1.3,.91,.42),vec3(.77,.52,.41),smoothstep(32.,66.,t));
+    return ink(dirt+rim*edge,alpha*intensity)+glow(rim*edge*intensity*.28);
 }
 
 // The terrain and the storm sky use the same world ray. Nearby trunks remain dark against the flash.
@@ -164,34 +208,42 @@ vec4 atmosphere(bool bed,float t,float progress) {
         sky=mix(sky,vec3(.013,.019,.069),dark);
         return ink(sky,.99)+glow(.6*vec3(.63,.67,1.)*sparks(uv*7.,t)*(1.-dark));
     }
-    float r=length(Across), bloom=1.-exp(-t/8.);
-    vec3 origin=Center+vec3(0.,12.+bloom*r*.46*smoothstep(7.,43.,t),0.);
+    float r=length(Across), bloom=1.-exp(-t/9.);
+    vec3 origin=Center+vec3(0.,4.+r*.84*smoothstep(12.,77.,t),0.);
     float distanceAlong=dot(origin,ray);
     vec3 gap=ray*max(0.,distanceAlong)-origin;
     float glowRadius=max(1.,r*bloom);
-    float corona=exp(-dot(gap,gap)/(glowRadius*glowRadius*.79));
-    float hide=smoothstep(distanceAlong-glowRadius*1.2,distanceAlong-glowRadius*.7,length(surface));
-    float power=(1.-smoothstep(70.,117.,t))*bloom;
-    vec3 light=vec3(1.45,.23,.06)*corona*hide*power;
-    // The wave looses golden cinders after the flash. Their apparent motion quickens near the eye.
-    float ash=smoothstep(22.,47.,t)*(1.-smoothstep(89.,132.,t));
-    vec2 drift=(ray.xz+ray.y*vec2(.47,.89))*(33.-.13*t)+vec2(t*.055,-t*.042);
-    light+=vec3(1.7,.79,.17)*sparks(drift,t)*ash*hide*sqrt(corona);
+    float corona=exp(-dot(gap,gap)/(glowRadius*glowRadius*.72));
+    float hide=smoothstep(max(1.,distanceAlong-glowRadius*.85),max(2.,distanceAlong-.43*glowRadius),length(surface));
+    float power=(1.-smoothstep(30.,98.,t))*bloom;
+    float close=smoothstep(18.,69.,length(Center.xz));
+    vec3 light=vec3(1.17,.24,.065)*corona*hide*power*mix(.16,1.,close);
+    float limit=depth<.999999?length(surface):10000.;
+    float shock=smoothstep(2.,9.,t)*(1.-smoothstep(31.,48.,t));
+    float bank=smoothstep(13.,27.,t)*(1.-smoothstep(53.,108.,t));
+    vec4 dust=dustFront(ray,limit,r*(.79+.39*smoothstep(13.,91.,t)),t,6.4,bank*.84);
+    vec4 rim=dustFront(ray,limit,Pass.w*t,t,3.7,shock*.88);
+    dust=rim+dust*(1.-rim.a);
+    // Most embers are geometry. Keep a fine layer of distant, wind-blown sparks.
+    float ash=smoothstep(8.,33.,t)*(1.-smoothstep(84.,133.,t));
+    vec2 drift=(ray.xz+ray.y*vec2(.47,.89))*(29.-.091*t)+vec2(t*.083,-t*.084);
+    light+=vec3(.62,.31,.085)*sparks(drift,t)*ash*hide*(.43+sqrt(corona));
     if(depth<.999999) {
         vec3 d=surface-Center;
         float dist=length(d.xz);
         float field=1.-smoothstep(progress-.7,progress+2.5,dist);
-        float height=1.-smoothstep(14.,40.,abs(d.y+4.));
+        float height=1.-smoothstep(6.,31.,abs(d.y+4.));
         float flame=noise(d.xz*.76+vec2(0.,t*.044));
-        float edge=exp(-abs(dist-progress)*.32);
-        float heat=.62+.43*flame+.38*edge;
-        light+=power*vec3(.83,.14,.02)*exp(-dot(d,d)/(r*r*1.38));
-        light+=vec3(.91,.40,.075)*heat*height*field*(1.-smoothstep(66.,128.,t));
-        light+=vec3(.76,.14,.01)*edge*height*(1.-smoothstep(59.,105.,t));
-        float gust=exp(-abs(dist-Pass.w*t)*.32)*(1.-smoothstep(35.,56.,t));
-        light+=vec3(.51,.29,.16)*gust*height;
+        float edge=exp(-abs(dist-progress)*.48);
+        float heat=.28+.47*flame+.35*edge;
+        float embers=1.-smoothstep(23.,94.,t);
+        light+=power*vec3(.34,.087,.019)*exp(-dot(d,d)/(r*r*1.26))*smoothstep(4.,21.,length(surface));
+        light+=vec3(.69,.24,.047)*heat*height*field*embers;
+        light+=vec3(.98,.32,.045)*edge*height*(1.-smoothstep(22.,57.,t));
+        float gust=exp(-abs(dist-Pass.w*t)*.45)*(1.-smoothstep(34.,56.,t));
+        light+=vec3(.68,.44,.25)*gust*height*(.25+flame);
     }
-    return glow(light);
+    return dust+glow(light*(1.-.83*dust.a));
 }
 
 float window(float t, float a, float b, float c, float d) {
@@ -233,7 +285,7 @@ vec4 lens(float fire, float speed, float distance) {
     float edge=smoothstep(.26,1.62,radius);
     float flight=fire+76.;
     float kick=window(flight,0.,2.5,5.,14.);
-    float converge=window(flight,3.,12.,57.,65.);
+    float converge=window(flight,4.,14.,30.,54.);
     float flash=window(fire,-.35,.7,1.9,6.);
     float arrival=fire-distance/speed;
     float push=window(arrival,-2.3,.8,2.,10.);
@@ -250,28 +302,22 @@ vec4 lens(float fire, float speed, float distance) {
     float lip=exp(-abs(front)*.52)*wave;
     float refraction=cos(front*.38)*exp(-abs(front)*.22)*wave;
 
-    float velocity=edge*(.058*kick+.014*converge+.077*flash+.107*push+.033*tail);
-    vec2 bent=uv+delta*(refraction*.042-.012*push*radius*radius);
-    vec2 stepUV=delta*velocity*.1;
+    float visible=depth>=.999999?1.:smoothstep(.54,.90,length(surface)/max(1.,distance));
+    if(visible<=.001) discard;
+    float velocity=edge*(.062*kick+.006*converge+.033*flash+.117*push+.025*tail);
+    vec2 bent=uv+delta*(refraction*.065-.009*push*radius*radius);
+    vec2 stepUV=delta*velocity*.13;
     vec3 color=screen(bent)*.44;
     for(int i=1;i<=5;i++) color+=screen(bent-stepUV*float(i))*.112;
-    vec2 fringe=delta*(.10*velocity+.0035*lip);
-    color.r=mix(color.r,screen(bent+fringe).r,.35);
-    color.b=mix(color.b,screen(bent-fringe).b,.35);
-
-    float theta=atan(offset.y,offset.x)*40.;
-    float streak=noise(vec2(theta*3.,fire*.12));
-    float lines=smoothstep(.57,.9,streak)*smoothstep(.26+noise(vec2(theta,0.)),1.72,radius);
-    float force=kick+.30*converge+flash+.79*push+.32*tail;
-    color*=1.-min(.55,edge*force*.38);
-    color+=vec3(1.,.84,.62)*(lines*force*.88+lip*.53+.12*push);
-    if(converge>.001) {
-        vec3 stars=starfield(offset,flight);
-        color+=stars*converge*(.55+.84*edge);
-    }
-    // A short exposure dip immediately before the flash and again just before the wave hits.
-    color*=1.-.52*window(flight,61.,65.,66.,67.)-.32*window(arrival,-5.,-3.,-2.,-.6);
-    return ink(color,1.);
+    vec2 fringe=delta*(.074*velocity+.0055*lip);
+    color.r=mix(color.r,screen(bent+fringe).r,.42);
+    color.b=mix(color.b,screen(bent-fringe).b,.42);
+    float force=kick+.16*converge+flash+.81*push+.22*tail;
+    color*=1.-min(.52,edge*force*.36);
+    color+=vec3(1.,.88,.72)*(lip*.73+.075*push);
+    if(converge>.001) color+=starfield(offset,flight)*converge*(.24+.23*edge);
+    color*=1.-.67*window(flight,60.,64.,66.,67.)-.17*window(arrival,-4.,-2.5,-1.8,-.7);
+    return ink(color,visible);
 }
 
 void main() {
@@ -345,29 +391,35 @@ void main() {
         vec2 uv=p;
         if(seed==1.) uv.y=(p.y+progress)*.5;
         float angle=atan(uv.y,uv.x);
-        float teeth=.5+.5*sin(angle*27.+2.*sin(angle*8.)+t*.07);
-        float d=abs(length(uv)-.84-.026*pow(teeth,5.));
-        float w=.014+.022*pow(teeth,3.)+.026*abs(uv.y);
-        c=glow(vec3(.91,.77,.83)*(band(d,w)*.94+exp(-d*29.)*.72));
+        float ripple=noise(vec2(uv.x*8.+t*.11,uv.y*4.));
+        float d=length(uv)-.84-.019*sin(3.*angle+t*.07)-.011*ripple;
+        float cut=sin(angle*3.+t*.08)+.35*sin(angle*7.+t*.14);
+        float width=.004+.009*ripple+.01*abs(uv.y);
+        float veil=band(d,width)+.44*band(d+.045,width*.41)*smoothstep(.45,.81,ripple);
+        float fade=smoothstep(-.82,.13,cut)*(progress<0.?.34:1.);
+        c=glow(vec3(.98,.90,.81)*fade*(veil+.48*exp(-abs(d)*27.)));
     } else if(kind==4) {
         c=fireCel(t,seed);
     } else if(kind==6) {
-        float rough=noise(p*83.);
-        float blot=1.-smoothstep(.052,.082,r+.04*(rough-.5));
-        vec3 coal=mix(vec3(.20,.14,.28),vec3(.80,.79,.83),rough);
-        c=ink(mix(vec3(1.),coal,blot*(.32+.68*rough)),1.);
+        float rough=noise(p*54.);
+        float dist=r+.009*(rough-.5)+.014*sin(theta*7.)+.013*sin(theta*11.);
+        float corona=smoothstep(.052,.069,dist);
+        float blade=exp(-abs(p.y+.029*p.x)*390.)+exp(-abs(p.x-.18*p.y)*235.);
+        vec3 neg=mix(vec3(.014,.004,.033),vec3(1.,.96,.82),corona);
+        c=ink(neg+vec3(.94,.67,.37)*blade,.96);
     } else if(kind==8) {
-        float y=p.y*.5+.5;
-        float s=p.x/(1.34-.72*y);
-        float x=abs(s);
-        float wobble=sin(s*12.+t*.038)*.42+sin(s*21.-t*.022)*.26;
-        float strokes=abs(fract(s*11.8+wobble)-.5)*2.;
-        float foot=.17+.35*pow(strokes,.82)+.22*noise(vec2(s*15.,t*.055));
-        float d=y-foot;
-        float edge=1.-smoothstep(.66,.91,x);
-        float blades=smoothstep(-.04,.045,d)*edge;
-        float wash=exp(-abs(d)*6.)*edge;
-        c=ink(vec3(1.,.98,.87),blades)+glow(vec3(1.,.19,.025)*wash);
+        float h=p.y*.5+.5;
+        float q=p.x+.17*sin(h*3.14)*sin(seed);
+        float drag=noise(vec2(seed+h*13.-t*.46,p.x*5.));
+        float filaments=noise(vec2(seed+h*5.-t*.31,p.x*19.));
+        float tip=smoothstep(0.,.21,h)*(1.-smoothstep(.71,1.,h));
+        float width=.013+.205*(1.-h)*tip;
+        float thread=exp(-abs(q)/width)*tip;
+        float grit=smoothstep(.53,.69,drag*.42+filaments*.58)
+            *smoothstep(.05,.24,h)*(1.-smoothstep(.14,.72,abs(q)))*(1.-smoothstep(.62,1.,h));
+        float heat=1.-smoothstep(3.,18.,t);
+        vec3 burnt=mix(vec3(.33,.074,.033),vec3(1.,.59,.081),heat);
+        c=ink(burnt,.73*grit+.77*thread)+glow(vec3(1.33,.74,.17)*thread*(.55+.84*heat));
     } else if(kind==9 || kind==10) {
         c=atmosphere(kind==9,t,progress);
     } else if(kind==15) {
@@ -387,24 +439,23 @@ void main() {
     } else if(kind==13) {
         c=mushroom(t,progress,seed);
     } else if(kind==12) {
-        float cloud=noise(p*8.+vec2(1.,-.11*t));
-        float outline=.66+.086*cos(theta*5.+.7)+.058*cos(theta*8.)+.054*(cloud-.5);
-        float gap=r-outline;
-        float cover=1.-smoothstep(-.04,.06,gap);
-        vec3 hot=mix(vec3(1.,.93,.27),vec3(1.,.34,.01),smoothstep(-.20,.03,gap));
-        float white=smoothstep(2.,6.,t)*(1.-smoothstep(.25,.62,r+.12*cloud));
-        c=ink(mix(hot,vec3(1.,1.,.94),white),cover)
-                +glow(vec3(.84,.23,.018)*exp(-abs(gap)*10.));
+        float jitter=noise(vec2(theta*16.,floor(t*1.5)));
+        float lengthen=pow(.5+.5*cos(13.*theta+3.*jitter),6.)*.34;
+        float edge=r-.36-.11*jitter-lengthen;
+        float flash=(1.-smoothstep(-.035,.015,edge))*(1.-smoothstep(.21,.87,r));
+        c=glow(vec3(1.,.76,.21)*(flash+exp(-abs(edge)*29.)*.75));
     } else if(kind==11) {
         float k=floor(t*.75);
-        float tear=.029*noise(vec2(p.x*13.,k*.08))+.012*sin(p.x*31.+k*.12);
+        float fork=noise(vec2(p.x*31.,k*.123))-.5;
+        float tear=.09*noise(vec2(p.x*8.,k*.11))+.033*fork;
         float a=abs(p.y-(.27+.28*p.x-.59*p.x*p.x+.09*sin(5.4*p.x-k*.057)+tear));
         float b=abs(p.y-(-.30-.58*p.x+.28*p.x*p.x+.15*sin(3.8*p.x+k*.062)-tear));
-        float taper=1.-smoothstep(.69,1.,abs(p.x));
-        float slash=min(a,b+.006+.030*sin(p.x*3.6+k*.061));
-        float core=(1.-smoothstep(.010,.027,slash))*taper;
-        float halo=exp(-max(slash,0.)*27.)*taper;
-        c=ink(mix(vec3(1.,.76,.09),vec3(1.,1.,.91),core),.53*halo+.90*core);
+        float taper=1.-smoothstep(.65,.99,abs(p.x));
+        float slash=min(a,b+.004+.012*sin(p.x*3.6+k*.31));
+        float core=(1.-smoothstep(.003,.013,slash))*taper;
+        float halo=exp(-max(slash,0.)*42.)*taper;
+        float pulse=.73+.27*cos(k*1.46);
+        c=ink(mix(vec3(1.,.62,.055),vec3(1.,1.,.88),core),(.59*halo+.98*core)*pulse);
     } else {
         discard;
     }

@@ -7,7 +7,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** World-space arrays and cel effects shared by the game and the offscreen preview. */
 public final class ExplosionScene {
-    public enum Kind { ARRAY, FLOW, CORE, WAVE, FIRE, CROSS, NEGATIVE, RAY, SKIRT, GROUND, EXPOSURE, ARC, IGNITION,
+    public enum Kind { ARRAY, FLOW, CORE, WAVE, FIRE, CROSS, NEGATIVE, RAY, EJECTA, GROUND, EXPOSURE, ARC, IGNITION,
         CLOUD, FRAGMENTS, LENS }
     public static final int FRAGMENTS=320;
     public record Plane(Kind kind, Vec3 center, Vec3 across, Vec3 up, double clock, double progress, double seed, double alpha) {}
@@ -146,7 +146,8 @@ public final class ExplosionScene {
     }
     private void discharge(double t) {
         Vec3 seed=target.add(0,SPARK_HEIGHT,0);
-        Vec3 apex=seed.add(0,21,0);
+        double span=.32+.68*ease((target.distanceTo(feet)-8)/57);
+        Vec3 apex=seed.add(0,10+11*span,0);
         double surge=ease(t/10);
         cel(Kind.CORE,palm,.56+.94*surge,.60+1.01*surge,t,1,1,1-ease((t-5)/9));
         double travel=ease((t-4)/32);
@@ -159,7 +160,7 @@ public final class ExplosionScene {
                     .add(right.scale(Math.cos(i*2.4)*3*s));
             ribbon(Kind.FLOW,tail,nose,1.2+travel*1.45,t,1,10+i,1-ease((t-38)/13));
         }
-        double size=.45+11.5*travel;
+        double size=.45+9.6*span*travel;
         cel(Kind.CORE,nose,size,size,t,1,1,1-ease((t-36)/12));
         double open=ease((t-17)/16), collapse=ease((t-52)/11);
         double halo=open*(1-collapse);
@@ -167,14 +168,14 @@ public final class ExplosionScene {
         if (halo<.002) return;
         for (int i=0;i<3;i++) {
             double fill=ease((t-17-i*3)/15);
-            Vec3 center=throat.add(0,(i-1)*8*halo,0);
-            disk(Kind.ARRAY,center,right,forward,(20+i*13)*halo,t*(i==1?-.026:.035),
+            Vec3 center=throat.add(0,(i-1)*8*span*halo,0);
+            disk(Kind.ARRAY,center,right,forward,(20+i*13)*span*halo,t*(i==1?-.026:.035),
                     t,fill,5,halo*fill);
         }
         for (int i=0;i<36;i++) {
             double a=i*2.40+t*.009;
-            double r=(7+33*Math.sqrt((i+.5)/36))*halo;
-            Vec3 start=throat.add(r*Math.cos(a),8*halo,r*Math.sin(a));
+            double r=(7+33*Math.sqrt((i+.5)/36))*span*halo;
+            Vec3 start=throat.add(r*Math.cos(a),8*span*halo,r*Math.sin(a));
             double progress=ease((t-26-(i*7)%13)/13);
             ribbon(Kind.RAY,start,start.lerp(seed,progress),i%6==0?2.2:.91,t,1,i,halo);
         }
@@ -193,59 +194,57 @@ public final class ExplosionScene {
         }
         if (frame<13) { cel(Kind.NEGATIVE,seed,2*lens,2*lens,t,1,0,1); return; }
 
-        double fire=t-13/1.5;
-        double grow=1-Math.exp(-fire/5.5), rise=ease((fire-6)/32);
-        double scale=ExplosionSpell.RADIUS*grow;
-        double crown=SPARK_HEIGHT+scale*(.04+.48*rise);
-        if (fire<11) {
-            double burst=lens*(.13+.24*ease(fire/5));
-            cel(Kind.IGNITION,seed,burst,burst,fire,0,0,1-ease((fire-4)/7));
+        double fire=Math.max(0,t-(ExplosionCast.IMPACT-ExplosionCast.POINT));
+        double radius=ExplosionSpell.RADIUS;
+        double rise=ease((fire-12)/57), roll=ease((fire-36)/97);
+        double swell=1-Math.pow(1-Math.clamp(fire/32,0.,1.),3);
+        double capRadius=1+radius*(.70*swell+.46*roll)+.028*Math.max(0,fire-128);
+        double capHeight=SPARK_HEIGHT+radius*(.12*swell+.63*rise+.54*roll)+.068*Math.max(0,fire-124);
+        Vec3 footprint=new Vec3(radius,0,0);
+        plane(Kind.FRAGMENTS,target,footprint,UP,fire,ExplosionCast.WAVE_SPEED,0,1-ease((fire-104)/53));
+        plane(Kind.GROUND,target,footprint,UP,fire,ExplosionSpell.front(fire),ExplosionCast.WAVE_SPEED,1-ease((fire-79)/55));
+        plane(Kind.CLOUD,target,footprint,UP,fire,capRadius,capHeight,1-ease((fire-178)/79));
+
+        // A brief, tightly contained fuse. The growing fire and the cap are the same volume.
+        if (fire<9) {
+            double core=Math.min(.49*lens,1.3+capRadius*1.42);
+            cel(Kind.FIRE,seed,core,core,fire,0,3,1-ease((fire-1)/6));
+            cel(Kind.IGNITION,seed,core*1.64,core*1.64,fire,0,0,1-ease(fire/8));
         }
-        Vec3 footprint=new Vec3(ExplosionSpell.RADIUS,0,0);
-        plane(Kind.FRAGMENTS,target,footprint,UP,fire,ExplosionCast.WAVE_SPEED,0,1-ease((fire-62)/24));
-        plane(Kind.GROUND,target,footprint,UP,fire,ExplosionSpell.front(fire),ExplosionCast.WAVE_SPEED,1-ease((fire-102)/66));
-        double rolled=ease((fire-32)/106);
-        double capRadius=scale*(.81+.59*rolled)+.038*Math.max(0,fire-138);
-        double capHeight=crown+scale*.92*rolled+.103*Math.max(0,fire-138);
-        plane(Kind.CLOUD,target,footprint,UP,fire,capRadius,capHeight,
-                ease((fire-22)/31)*(1-ease((fire-219)/40)));
-        if (fire>=96) return;
-        // A fan of incandescent streaks between the rising crown and the excavated bed.
-        double plume=ease(fire/7)*(1-ease((fire-40)/24));
+        if (fire>=108) return;
+        double distance=eye.subtract(target).horizontalDistance();
+        // Fan out from several points along the moving impact front. Each jet has its own
+        // launch time and disappears from the base first as its crest falls back to earth.
+        for (int i=0;i<29 && fire<45;i++) {
+            double delay=2+(i*13)%9, age=fire-delay;
+            if (age<=0 || age>33) continue;
+            double angle=i*2.39996+.09*Math.sin(3*i);
+            Vec3 outward=new Vec3(Math.cos(angle),0,Math.sin(angle));
+            double height=.96+.58*Math.sin(i*2.82);
+            Vec3 base=target.add(outward.scale(ExplosionCast.WAVE_SPEED*delay)).add(0,-1.4,0);
+            Vec3 tip=base.add(outward.scale(age*(1.28-.48*height))).add(0,age*(height*1.42-.035*age),0);
+            ribbon(Kind.EJECTA,base.lerp(tip,ease((age-8)/19)),tip,.42+height*.95,
+                    age,height,i,ease(age/3)*(1-ease((age-9)/13))*ease(eye.distanceTo(tip)/14));
+        }
         Vec3 normal=eye.subtract(target).multiply(1,0,1).normalize();
-        double base=-ExplosionSpell.DEPTH*grow;
-        plane(Kind.SKIRT,target.add(0,(crown+base)/2,0),cameraRight(normal).scale(scale*1.23),
-                UP.scale((crown-base)/2+3*grow),fire,rise,0,plume);
+        if (normal.lengthSqr()<.00001) normal=forward;
+        double exterior=ease((distance-capRadius*.78)/(capRadius*.68));
+        double flare=ease((fire-6)/6)*(1-ease((fire-34)/17))*exterior;
+        Vec3 face=target.add(normal.scale(.92*capRadius)).add(0,capHeight,0);
+        cel(Kind.ARC,face,capRadius*1.13,capRadius*.84,fire,1,0,flare);
 
-        double flame=1-ease((fire-42)/24);
-        for (int i=0; i<19 && flame>.003; i++) {
-            boolean outer=i<11;
-            double a=outer ? i*TURN/11 : (i-11)*TURN/8+.42;
-            double spread=((outer?.53:.36)+.072*Math.sin(i*5.14))*scale;
-            double height=capHeight+((outer?-.03:.17)+.102*Math.sin(i*2.61))*scale;
-            double r=1.3+scale*(outer?.38:.43)*(1+.20*Math.sin(i*2.7));
-            Vec3 c=target.add(spread*Math.cos(a),height,spread*Math.sin(a));
-            cel(Kind.FIRE,c,r*1.26,r*(outer?1.06:1.15),fire,0,i,flame);
-        }
-        double flare=ease((fire-9)/9)*(1-ease((fire-37)/19));
-        Vec3 face=target.add(normal.scale(.74*scale)).add(0,crown,0);
-        cel(Kind.ARC,face,.84*scale,.47*scale,fire,1,0,flare);
-
-        // Draw the near and far halves separately, so the column occludes the back of each white ring.
+        // Wind shears peel off from the crown at staggered heights and flatten as they spread.
         for (int i=0;i<2;i++) {
-            double age=fire-18-i*7;
-            if (age<0) continue;
-            double radius=scale*(.68+.84*ease(age/21)+.003*age);
-            Vec3 c=target.add(0,crown+scale*(.06+.16*i)+age*.05,0);
-            double alpha=ease(age/7)*(1-ease((age-41)/29));
-            Vec3 along=normal.lengthSqr()<.00001 ? forward : normal;
-            // Foreshorten the painted fronts near the horizon; from above they open into full circles.
-            double aerial=ease((eye.y-c.y)/Math.max(1,eye.distanceTo(c)));
-            double halfDepth=radius*(.13+.37*aerial);
-            for (int side=-1;side<=1;side+=2) {
-                plane(Kind.WAVE,c.add(along.scale(side*halfDepth)),cameraRight(along).scale(radius),
-                        along.scale(halfDepth),fire,side,1,alpha);
-            }
+            double age=fire-14-i*19;
+            if (age<0 || age>60) continue;
+            double ring=capRadius*(.94+.90*ease(age/32)+.004*age);
+            Vec3 c=target.add(0,capHeight*(.77+.18*i)+age*.16,0);
+            double alpha=ease(age/7)*(1-ease((age-27)/32))*ease((distance-18)/38);
+            double halfDepth=ring*(.12+.36*ease((eye.y-c.y)/Math.max(1,eye.distanceTo(c))));
+            Vec3 along=normal.scale(halfDepth);
+            Vec3 across=cameraRight(normal).scale(ring).add(0,ring*(i==0?.044:-.074),0);
+            for (int side=-1;side<=1;side+=2)
+                plane(Kind.WAVE,c.add(along.scale(side)),across,along,fire,side,1,alpha);
         }
     }
     public static double ease(double x) { x=Math.clamp(x,0.,1.); return x*x*(3-2*x); }
@@ -266,14 +265,15 @@ public final class ExplosionScene {
     }
 
     /** Let the world fall into shadow so the ritual and the hot plume light the scene. */
-    public static double exposure(ExplosionCast c, Vec3 feet, Vec3 eye, double now) {
+    public static double exposure(ExplosionCast c, Vec3 feet, Vec3 eye, Vec3 gaze, double now) {
         if (c.stage()==ExplosionCast.Stage.CANCEL && c.changed()<c.opened()) return 0;
         double local=1-ease((Math.min(eye.distanceTo(feet),eye.distanceTo(c.target()))-138)/42);
-        double night=.96*local*ease((now-c.opened())/43);
+        double facing=ease((gaze.dot(c.target().subtract(eye).normalize())+.25)/.9);
+        double night=.88*local*facing*ease((now-c.opened())/43);
         double t=now-c.changed();
         if (c.stage()==ExplosionCast.Stage.CHANT) return -night;
         if (c.stage()==ExplosionCast.Stage.CANCEL) return -night*(1-ease(t/ExplosionCast.CANCEL_TAIL));
         if (t<ExplosionCast.IMPACT) return -night;
-        return night*(1-ease((t-ExplosionCast.IMPACT-121)/108));
+        return night*(1-ease((t-ExplosionCast.IMPACT-19)/67));
     }
 }
