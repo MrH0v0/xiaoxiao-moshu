@@ -1,6 +1,5 @@
 package dev.cleavetime.client;
 
-import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.HashSet;
 import java.util.Set;
 import net.minecraft.world.phys.Vec3;
@@ -11,9 +10,7 @@ import dev.cleavetime.explosion.ExplosionView;
 import dev.cleavetime.net.SpellNet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
-import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.client.resources.sounds.EntityBoundSoundInstance;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
@@ -25,8 +22,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 
 @EventBusSubscriber(modid=CleaveTime.ID,value=Dist.CLIENT)
 public final class ExplosionCaster {
@@ -91,48 +86,26 @@ public final class ExplosionCaster {
         if (solid) return new ExplosionView.Arms(p.lift(),p.drive(),p.brace(),1);
         return p.material()>0 ? p : null;
     }
+    // Put the fist on the lower part of the white binding in both cameras.
+    static SwordRelic.Pose heldAt(Vec3 hand,Vec3 axis,Vec3 edge) {
+        double units=1.075;
+        return new SwordRelic.Pose(hand.add(axis.normalize().scale(.135*units)),axis,edge,units);
+    }
     static SwordRelic.Pose inHand(ExplosionView.Arms p,int sign) {
-        return new SwordRelic.Pose(p.grip(sign),p.axis(sign),new Vec3(-sign,-.09,-.29));
-    }
-    static boolean slim(LivingEntity actor) {
-        return actor instanceof AbstractClientPlayer player && player.getSkin().model()==PlayerSkin.Model.SLIM;
-    }
-    // The last four texels are the fist. Use its centre in both the hand pass and the player layer.
-    private static float palmX(int sign,boolean slim) {
-        return -sign*(slim?.5f:1f)/16;
-    }
-    static void positionArm(PoseStack mat,Vec3 grip,int sign,boolean slim) {
-        // Enter from the lower outer edge, so the white binding below the fist remains visible.
-        Vec3 shoulder=new Vec3(1.23*sign,-.31,-.09);
-        Vec3 d=grip.subtract(shoulder).normalize();
-        mat.translate(grip.x,grip.y,grip.z);
-        mat.mulPose(new Quaternionf().rotationTo(0,1,0,(float)d.x,(float)d.y,(float)d.z));
-        mat.translate(-palmX(sign,slim),-.50,0);
-    }
-    static SwordRelic.Pose inWorld(ExplosionView.Arms p,PlayerModel<?> model,int sign,boolean slim) {
-        PoseStack mat=new PoseStack();
-        (sign>0?model.rightArm:model.leftArm).translateAndRotate(mat);
-        var palm=new Vector3f(palmX(sign,slim),.50f,0);
-        Vec3 grip=new Vec3(mat.last().pose().transformPosition(palm));
-        // Pitch the staff with the gaze only while aiming. At rest the heel stays beside the boot.
-        float pitch=(float)(-model.head.xRot*p.lift()),yaw=(float)(model.head.yRot*p.lift());
-        Vec3 axis=p.bodyAxis(sign).multiply(-1,-1,1).xRot(pitch).yRot(yaw);
-        Vec3 edge=new Vec3(sign,.08+.89*p.drive(),-.21).xRot(pitch).yRot(yaw);
-        // Vanilla PlayerRenderer shrinks the layer to 15/16 after setting up the player.
-        return new SwordRelic.Pose(grip,axis,edge,16./15);
+        Vec3 axis=new Vec3(sign*(.085-.17*p.lift()-.153*p.drive()+.073*p.brace()),
+                .96,-.22-.097*p.drive()-.10*p.brace());
+        return heldAt(p.grip(sign),axis,new Vec3(-sign,-.08,-.30));
     }
     public static void poseBody(PlayerModel<?> m,LivingEntity actor,float partial) {
         var p=pose(actor,partial);
-        if (p!=null) poseArm(m,p,actor.getMainArm()==HumanoidArm.RIGHT?1:-1);
-    }
-    static void poseArm(PlayerModel<?> m,ExplosionView.Arms p,int sign) {
-        var hand=sign>0?m.rightArm:m.leftArm;
+        if (p==null) return;
+        boolean left=actor.getMainArm()==HumanoidArm.LEFT;
+        var hand=left?m.leftArm:m.rightArm;
         double hold=Math.max(p.lift(),p.drive());
-        // Relaxed carry still needs a bent-forward arm so the staff never runs along the sleeve.
-        hand.xRot=(float)(-.49+(m.head.xRot-.96)*hold-.12*p.drive()-.48*p.brace());
-        hand.yRot=(float)(.31*sign+m.head.yRot*hold);
-        hand.zRot=(float)(sign*(.22-.09*hold-.12*p.brace()));
-        (sign>0?m.rightSleeve:m.leftSleeve).copyFrom(hand);
+        if (hold+p.brace()<.001) return;
+        hand.xRot+=(float)((-1.53+m.head.xRot-hand.xRot)*hold-.10*p.drive()-.79*p.brace());
+        hand.zRot+=(float)((left?1:-1)*(.22*p.lift()-.10*p.drive()-.32*p.brace()));
+        m.leftSleeve.copyFrom(m.leftArm); m.rightSleeve.copyFrom(m.rightArm);
     }
     private static ExplosionView lens(Minecraft game,double partial) {
         var player=game.player;

@@ -41,6 +41,7 @@ final class SwordArms {
 
     static void drawViewArm(PoseStack pose,MultiBufferSource buffers,int light,AbstractClientPlayer player,
                             HumanoidArm hand,Vec3 grip) {
+        if(!(Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer))return;
         boolean right=hand==HumanoidArm.RIGHT;
         // A straight arm enters at the lower edge; the inner face of each fist touches the grip.
         int sign=right?1:-1;
@@ -49,23 +50,17 @@ final class SwordArms {
         Vec3 dir=grip.subtract(shoulder).normalize();
         float reach=(float)(1+RitualFrame.smooth((-grip.z-.9)/.61)*.93);
         Vec3 pivot=grip.subtract(dir.scale(.55*reach));
+        var model=renderer.getModel();
+        var skin=buffers.getBuffer(RenderType.entityCutoutNoCull(player.getSkin().texture()));
         pose.pushPose();
         pose.translate(pivot.x,pivot.y,pivot.z);
         pose.mulPose(new Quaternionf().rotationTo(0,1,0,(float)dir.x,(float)dir.y,(float)dir.z));
         pose.scale(1,reach,1);
         pose.translate(right?.055:-.055,0,0);
-        drawSkin(pose,buffers,light,player,hand);
-        pose.popPose();
-    }
-    static void drawSkin(PoseStack pose,MultiBufferSource buffers,int light,AbstractClientPlayer player,
-                         HumanoidArm hand) {
-        if(!(Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer))return;
-        boolean right=hand==HumanoidArm.RIGHT;
-        var model=renderer.getModel();
-        var skin=buffers.getBuffer(RenderType.entityCutoutNoCull(player.getSkin().texture()));
         renderPart(right?model.rightArm:model.leftArm,pose,skin,light);
         if(player.isModelPartShown(right?PlayerModelPart.RIGHT_SLEEVE:PlayerModelPart.LEFT_SLEEVE))
             renderPart(right?model.rightSleeve:model.leftSleeve,pose,skin,light);
+        pose.popPose();
     }
     private static void renderPart(ModelPart part,PoseStack pose,VertexConsumer skin,int light) {
         var saved=part.storePose();boolean shown=part.visible;

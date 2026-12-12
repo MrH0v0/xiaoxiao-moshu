@@ -74,10 +74,8 @@ public final class PalmCasting {
                 SwordCarry.moveHand(mat,p.getMainArm(),e.getSwingProgress(),e.getEquipProgress());
                 mat.translate(-.56F*sign,.52F,.72F);
             }
-            mat.pushPose();
-            ExplosionCaster.positionArm(mat,pose.grip(),sign,ExplosionCaster.slim(p));
-            SwordArms.drawSkin(mat,out,SwordRelic.lit(e.getPackedLight(),.32+.4*staff.brace()),p,p.getMainArm());
-            mat.popPose();
+            SwordArms.drawViewArm(mat,out,SwordRelic.lit(e.getPackedLight(),.32+.4*staff.brace()),p,p.getMainArm(),
+                    SwordArms.centered(staff.grip(sign),p.getMainArm()));
             ProjectedRelic.draw(mat,out,e.getPackedLight(),null,pose,staff.material());
             mat.popPose();
             return;
@@ -109,14 +107,17 @@ public final class PalmCasting {
         var s=seal(p,partial);
         if(staff==null && s==null)return;
         int side=side(p);
+        Vec3 grip=SwordCarry.wrist(model,p.getMainArm());
+        Vec3 forward=new Vec3(0,0,-1).xRot(-model.head.xRot).yRot(model.head.yRot);
+        Vec3 right=new Vec3(-1,0,0).yRot(model.head.yRot),up=right.cross(forward);
         if(staff!=null){
-            var pose=ExplosionCaster.inWorld(staff,model,side,ExplosionCaster.slim(p));
+            var a=ExplosionCaster.inHand(staff,side);
+            Vec3 axis=right.scale(a.axis().x).add(up.scale(a.axis().y)).subtract(forward.scale(a.axis().z));
+            Vec3 edge=right.scale(a.cross().x).add(up.scale(a.cross().y)).subtract(forward.scale(a.cross().z));
+            var pose=ExplosionCaster.heldAt(grip,axis,edge);
             ProjectedRelic.draw(mat,out,light,null,pose,staff.material());
             if(staff.lift()>0) ExplosionEffects.bodyTip(p.getUUID(),mat.last().pose(),pose);
         }else{
-            Vec3 grip=SwordCarry.wrist(model,p.getMainArm());
-            Vec3 forward=new Vec3(0,0,-1).xRot(-model.head.xRot).yRot(model.head.yRot);
-            Vec3 right=new Vec3(-1,0,0).yRot(model.head.yRot),up=right.cross(forward);
             new Pattern(mat,out,s,grip.add(forward.scale(.19)),right,up).draw();
         }
     }
