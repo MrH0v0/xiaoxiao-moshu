@@ -9,6 +9,8 @@ import dev.cleavetime.sword.SwordSignal;
 import dev.cleavetime.sword.SwordTremor;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
@@ -37,6 +39,8 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
 public final class SwordEffects {
     private static final Vec3 UP=new Vec3(0,1,0),FORWARD=new Vec3(0,0,1);
     private static final List<Playback> flights=new ArrayList<>();
+    // Remember an empty-hand start across equipment updates for other players.
+    private static final Map<AbstractClientPlayer,Long> projections=new WeakHashMap<>();
     private static SwordBed bed=new SwordBed();
     private static ClientLevel level;
     private static SwordForm localCharge;
@@ -71,7 +75,7 @@ public final class SwordEffects {
         var game=Minecraft.getInstance();
         if(game.level!=level) {
             bed=new SwordBed();
-            level=game.level; flights.clear(); localCharge=null; localClock.stop(); localStarted=Double.NEGATIVE_INFINITY; body=null;
+            level=game.level; flights.clear(); projections.clear(); localCharge=null; localClock.stop(); localStarted=Double.NEGATIVE_INFINITY; body=null;
         }
         SwordSignal.bind(level);
         if(level==null)return 0;
@@ -108,12 +112,17 @@ public final class SwordEffects {
         return flight!=null && flight.beam.form()==form && flight.age(game.levelRenderer.getTicks(),0)<form.impactTick+30*SwordForm.ENERGY_STRETCH;
     }
 
-    private record Casting(SwordForm form,double held,double release,double visible,SwordBeam beam) {
+    private record Casting(SwordForm form,double held,double release,double visible,SwordBeam beam,boolean projected) {
+        Casting(SwordForm form,double held,double release,double visible,SwordBeam beam) {
+            this(form,held,release,visible,beam,false);
+        }
         boolean dark() { return form==SwordForm.MORGAN; }
         boolean active() { return held>=0 || release>=0; }
         double charge() { return Math.clamp(held/form.chargeTicks,0,1)*visible; }
         // Negative held time is the introduction. No charge effects run on that clock.
         SwordMotion.Grip grip() { return SwordMotion.grip(form); }
+        double sweepTime() { return Math.clamp((held+form.introTicks())/form.projectionTicks(),0,1); }
+        boolean usesSupport() { return projected || joined()>.001; }
         double weight() { return release>=0 ? joined() : grip().travel(held)*visible; }
         double joined() {
             if(release>=0)return 1-RitualFrame.smooth((release-(dark()?29:22))/9);
@@ -121,10 +130,11 @@ public final class SwordEffects {
         }
         double material() {
             if(release>=0 || held>=-form.gripTicks())return 1;
-            return Math.clamp((held+form.introTicks())/form.projectionTicks(),0,1)*visible;
+            return SwordProjection.material(sweepTime())*visible;
         }
         void render(PoseStack mat, MultiBufferSource out, int light, SwordRelic.Pose sword) {
-            if(material()<1) ProjectedRelic.draw(mat,out,light,form,sword,material());
+            double progress=material();
+            if(progress<1) ProjectedRelic.draw(mat,out,light,form,sword,progress);
             else SwordRelic.draw(mat,out,SwordRelic.lit(light,charge()),form,sword,bladeGlow(),held+Math.max(0,release));
         }
         double bladeGlow() { return charge()*(release<0?1:1-RitualFrame.smooth((release-form.impactTick)/4)); }
@@ -158,7 +168,7 @@ public final class SwordEffects {
                         form.gripTicks(),carried!=null);
                 localStarted=time-held;
                 lastHeldTime=time;
-                return new Casting(form,held,-1,1,null);
+                return new Casting(form,held,-1,1,null,localClock.fromProjection());
             }
             localClock.stop();
         } else {
@@ -167,8 +177,12 @@ public final class SwordEffects {
             if(form==null)return null;
             if(signal!=null && signal.form()==form && signal.started()>=0) {
                 double age=time-signal.started();
-                if(carried!=null || age<-form.gripTicks())
-                    return new Casting(form,carried==null?age:Math.max(age,-form.gripTicks()),-1,1,null);
+                if(carried!=null || age<-form.gripTicks()) {
+                    boolean projected=projections.getOrDefault(actor,Long.MIN_VALUE)==signal.started();
+                    if(carried==null && !projected)projections.put(actor,signal.started());
+                    return new Casting(form,carried==null?age:Math.max(age,-form.gripTicks()),-1,1,null,
+                            carried==null || projected);
+                }
             }
         }
         var last=latest(actor.getId());
@@ -184,7 +198,7 @@ public final class SwordEffects {
             double fade=1-RitualFrame.smooth((time-lastHeldTime)/6);
             double stopped=lastHeldTime-localStarted;
             if(fade>.001 && (carried!=null || stopped<-form.gripTicks()))
-                return new Casting(form,carried==null?stopped:Math.max(stopped,-form.gripTicks()),-1,fade,null);
+                return new Casting(form,carried==null?stopped:Math.max(stopped,-form.gripTicks()),-1,fade,null,localClock.fromProjection());
             localCharge=null;
         }
         // A materialized relic rests in the original one-handed pose, even after a reload.
@@ -220,8 +234,15 @@ public final class SwordEffects {
             localGrip=new Vec3(offset.dot(side),offset.y,offset.dot(forward));
         }
         var pose=SwordStance.pose(frame,localGrip,target,s.release>=0);
-        return new SwordRelic.Pose(feet.add(inBasis(pose.grip(),side,forward).scale(units)),
+        var world=new SwordRelic.Pose(feet.add(inBasis(pose.grip(),side,forward).scale(units)),
                 inBasis(pose.axis(),side,forward),inBasis(pose.cross(),side,forward),units);
+        if(eyes && s.projected() && s.held<s.grip().raisedKey()) {
+            var cam=Minecraft.getInstance().gameRenderer.getMainCamera();
+            Vec3 right=new Vec3(cam.getLeftVector()).scale(actor.getMainArm()==HumanoidArm.RIGHT?-1:1);
+            return SwordStance.receive(world,cam.getPosition(),right,new Vec3(cam.getUpVector()),
+                    new Vec3(cam.getLookVector()),s.held/s.grip().raisedKey(),handFovRatio);
+        }
+        return world;
     }
     private static Vec3 modelDirection(Vec3 v,float yaw) {
         Vec3 r=v.yRot(yaw*Mth.DEG_TO_RAD);
@@ -278,8 +299,12 @@ public final class SwordEffects {
         var carry=SwordCarry.body(body.model,actor.getMainArm());
         var cast=intoModel(authored(actor,s,partial,false),actor,partial);
         double weight=s.weight();
+        double t=s.sweepTime();
+        double sweep=s.projected() && weight<1 ? SwordProjection.enter(t)*s.visible : 0;
+        var horizontal=sweep>0 ? SwordProjection.body(dominant(actor).x,t) : carry;
+        if(sweep>0)carry=alignCarry(carry,horizontal).blend(horizontal,sweep);
         body.sword=alignCarry(carry,cast).blend(cast,weight);
-        if(weight<.001)return;
+        if(weight<.001 && sweep<.001)return;
         float shift=0, turn=0, lift=0, settle=0;
         if(!actor.isCrouching() && !actor.isPassenger() && !actor.isVisuallySwimming()) {
             model.body.resetPose();
@@ -312,10 +337,17 @@ public final class SwordEffects {
         }
         for(HumanoidArm arm:HumanoidArm.values()){
             boolean upper=arm==actor.getMainArm(),right=arm==HumanoidArm.RIGHT;
-            if(!upper && s.joined()<.001)continue;
+            if(!upper && !s.usesSupport())continue;
             ModelPart part=right?model.rightArm:model.leftArm;
             Vec3 target=SwordArms.hand(body.sword,upper,dominant(actor));
-            if(!upper)target=SwordCarry.wrist(body.model,arm).lerp(target,s.joined());
+            if(sweep>0) {
+                // Keep the main fist on the rotating hilt. The other fist leaves the
+                // tip in the horizontal pose so it never follows the sword upwards.
+                var start=upper?SwordProjection.mainWrist(weight>0?body.sword:horizontal)
+                        :SwordProjection.supportWrist(horizontal,t);
+                var wrist=SwordCarry.wrist(body.model,arm).lerp(start,sweep);
+                target=wrist.lerp(target,upper?weight:s.joined());
+            } else if(!upper)target=SwordCarry.wrist(body.model,arm).lerp(target,s.joined());
             part.resetPose();
             part.z+=shift-part.x*Mth.sin(turn);
             part.x*=Mth.cos(turn);
@@ -332,7 +364,7 @@ public final class SwordEffects {
 
     public static boolean replacesHandItem(LivingEntity actor,HumanoidArm arm) {
         if(arm==actor.getMainArm())return actor instanceof AbstractClientPlayer && SpellNet.relic(actor.getMainHandItem())!=null;
-        return body!=null && body.actor==actor && body.state.joined()>.001;
+        return body!=null && body.actor==actor && body.state.usesSupport();
     }
     public static void projectionLayer(LivingEntity actor,PlayerModel<?> model,PoseStack poses,
                                        MultiBufferSource buffers,int light,float partial) {
@@ -350,13 +382,13 @@ public final class SwordEffects {
         var actor=game.player;
         Casting s=casting(actor,e.getPartialTick());
         if(s==null)return;
-        if(e.getHand()!=InteractionHand.MAIN_HAND){if(s.joined()>.001)e.setCanceled(true);return;}
+        if(e.getHand()!=InteractionHand.MAIN_HAND){if(s.usesSupport())e.setCanceled(true);return;}
         if(!e.getItemStack().isEmpty() && SpellNet.relic(e.getItemStack())==null)return;
         e.setCanceled(true);
         double weight=s.weight();
         // A new sword starts at the outstretched fist. Reusing an item starts at
         // the resting sword pose. Keep the origin through the slot update.
-        double projected=localCharge==s.form && localClock.fromProjection() && s.release<0 ? s.visible : 0;
+        double projected=s.projected() ? s.visible : 0;
         float idle=(float)((1-weight)*(1-projected));
         var camera=game.gameRenderer.getMainCamera();
         var world=authored(actor,s,e.getPartialTick(),true);
@@ -364,13 +396,9 @@ public final class SwordEffects {
                 viewVector(world.axis(),camera),viewVector(world.cross(),camera),world.units());
         var sword=cast;
         if(weight<1){
-            var carry=SwordCarry.eyes(actor.getMainArm(),idle*e.getSwingProgress(),idle*e.getEquipProgress(),projected);
-            double side=actor.getMainArm()==HumanoidArm.RIGHT?1:-1;
-            double reach=1-RitualFrame.smooth((s.held+s.form.introTicks())/14);
-            var grip=carry.grip().add(new Vec3(side*(.045+.055*reach),.095-.13*reach,-.27+.055*reach).scale(projected));
-            var from=new SwordRelic.Pose(grip,carry.axis(),carry.cross());
+            var from=SwordCarry.eyes(actor.getMainArm(),idle*e.getSwingProgress(),idle*e.getEquipProgress(),projected,s.sweepTime());
             var pivot=alignCarry(from,cast).blend(cast,weight);
-            double lift=s.grip().arc(s.held)*s.visible;
+            double lift=s.grip().arc(s.held)*s.visible*(1-.8*projected);
             sword=new SwordRelic.Pose(pivot.grip().add(0,lift,0),pivot.axis(),pivot.cross(),pivot.units());
         }
         var mat=e.getPoseStack();int light=e.getPackedLight();
@@ -379,13 +407,21 @@ public final class SwordEffects {
         mat.scale(projection,projection,1);
         if((weight>0 || projected>0) && !actor.isInvisible())for(HumanoidArm arm:HumanoidArm.values()) {
             boolean upper=arm==actor.getMainArm();
-            if(!upper && s.joined()<.001)continue;
+            if(!upper && !s.usesSupport())continue;
             int side=arm==HumanoidArm.RIGHT?1:-1;
             Vec3 palm=SwordArms.hand(sword,upper,new Vec3(actor.getMainArm()==HumanoidArm.RIGHT?1:-1,0,0));
             if(upper) {
+                // Leave the near guard wing clear of the first fist as the grip materializes.
                 var center=sword.grip().add(sword.axis().scale(.038*sword.units()));
+                if(projected>0 && weight<1)
+                    center=center.lerp(SwordProjection.mainWrist(sword).add(0,-.068,-.018),projected);
                 palm=SwordArms.centered(center,arm).lerp(palm,weight);
-            } else palm=new Vec3(.40*side,-.69,-.55).lerp(palm,s.joined());
+            } else {
+                var rest=new Vec3(.47*side,-.69,-.55);
+                if(projected>0 && weight<1)
+                    rest=rest.lerp(SwordProjection.trace(sword,rest,s.sweepTime(),side),projected);
+                palm=SwordArms.centered(rest,arm).lerp(palm,s.joined());
+            }
             int handLight=s.charge()>.01?SwordRelic.lit(light,s.charge()*.82):light;
             SwordArms.drawViewArm(mat,e.getMultiBufferSource(),handLight,actor,arm,palm);
         }
