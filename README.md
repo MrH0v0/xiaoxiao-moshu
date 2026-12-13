@@ -6,6 +6,8 @@ Minecraft Java **1.21.1** · NeoForge **21.1.268** · 生存与创造 · [主线
 
 [更新日志](CHANGELOG.md) · [安装](#安装) · [创造物品栏](#创造物品栏) · [选法术](#选法术) · [刻刻帝](#刻刻帝) · [法术图鉴](docs/showcase/README.md)
 
+[![小小魔术 0.9.8 更新宣传片封面 · 王之财宝、乖离剑 EA 与刻刻帝](docs/showcase/cover.jpg)](docs/showcase/cover.jpg)
+
 ## 0.9.8-dev 更新亮点
 
 - **王之财宝与乖离剑EA**　轮盘左下内圈的金色钥匙可切换齐射、天之锁和完全解放。外圈可拔出乖离剑EA，升空蓄力后解放「天地乖离开辟之星」。
@@ -14,13 +16,11 @@ Minecraft Java **1.21.1** · NeoForge **21.1.268** · 生存与创造 · [主线
 
 这次还调整了双圣剑、爆裂魔法、炽天覆七重圆环、禁式·天渊折界和相位切割。[查看完整更新与升级注意事项](CHANGELOG.md)
 
-[![小小魔术 · 炽天覆七重圆环与双圣剑 · 0.6.0 实机宣传片](docs/showcase/cover.jpg)](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/ward-twin-swords-1080p60.mp4)
-
 ## 安装
 
 先备份存档，移走旧版 JAR，把[新版试玩包](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.gec110f939b6e/cleavetime-0.9.8-dev.gec110f939b6e.jar)放进游戏实例的 `mods` 文件夹。联机时客户端和服务端使用同一份 JAR。法术默认可以永久改变地形。
 
-[0.6.0 历史试玩包](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/cleavetime-0.6.0-dev.g3c0fea3aa564.jar)对应上方宣传片，尚未加入「小小魔术」和「王之财宝」两个创造栏分页。
+[0.6.0 历史试玩包](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/cleavetime-0.6.0-dev.g3c0fea3aa564.jar)对应[初版宣传片《炽天覆七重圆环与双圣剑》](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/ward-twin-swords-1080p60.mp4)，尚未加入「小小魔术」和「王之财宝」两个创造栏分页。
 
 自行构建时，使用 JDK 21 在项目根目录运行 `.\gradlew.bat jar`（Windows）或 `./gradlew jar`（macOS / Linux），即可在 `build/libs/` 找到 `cleavetime-0.9.8-dev-local.jar`。
 
