@@ -15,12 +15,12 @@ import org.joml.Vector3f;
 final class SwordCarry {
     private SwordCarry() {}
 
-    static SwordRelic.Pose eyes(HumanoidArm arm, float attack, float equip, double projected) {
+    static SwordRelic.Pose eyes(HumanoidArm arm, float attack, float equip, double projected, double sweepTime) {
         PoseStack pose = new PoseStack();
         moveHand(pose,arm,attack,equip);
         var win=Minecraft.getInstance().getWindow();
         double aspect=(double)win.getWidth()/win.getHeight();
-        var forming=projected>0 ? SwordStance.projectionBase(pose.last().pose(),arm,aspect) : null;
+        var forming=projected>0 ? SwordStance.projectionBase(pose.last().pose(),arm,aspect,sweepTime) : null;
         if(projected>=1)return forming;
         var rest=place(pose,arm,true,aspect);
         return forming==null ? rest : rest.blend(forming,projected);

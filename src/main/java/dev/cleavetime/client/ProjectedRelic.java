@@ -53,7 +53,10 @@ final class ProjectedRelic {
         double y=Math.abs(p.y-.095);
         if(staff) y=material==4?1.32-.32*p.distanceTo(ORB):p.y<0?-p.y*.62:p.y+.34*Math.max(p.x,0);
         else if(p.y<.33)y=.84*y+.54*Math.abs(p.x);
-        return .23+.66*Math.clamp(y/1.4,0,1);
+        return staff?.23+.66*Math.clamp(y/1.4,0,1):SwordProjection.deposit(y);
+    }
+    private double approach(Cell cell) {
+        return staff?.165+.06*cell.seed:.045+.032*cell.seed;
     }
     private void sample(Vec3 p,int material){
         int x=(int)Math.round(p.x/STEP),y=(int)Math.round(p.y/STEP),z=(int)Math.round(p.z/STEP);
@@ -185,7 +188,7 @@ final class ProjectedRelic {
             var ink=out.getBuffer(RenderType.entityCutoutNoCull(PIXEL));
             Matrix4f m=new Matrix4f();
             for(Cell cell:mesh.cells){
-                double age=progress-cell.at,life=.165+.06*cell.seed;
+                double age=progress-cell.at,life=mesh.approach(cell);
                 if(age<=-life || age>=.045)continue;
                 double t=1+age/life, travel=1-smooth((t-.21)/.79);
                 Vec3 pos=cell.destination.add(cell.drift.yRot((float)(.39*travel)).scale(travel));
@@ -201,15 +204,16 @@ final class ProjectedRelic {
         }
         var sparks=new HandLight(poses,out);
         if(progress<1){
-            double y=(staff?0:.095)+Math.max(0,(progress-.23)*2.12);
-            Vec3 center=staff && progress>.81?ORB:new Vec3(staff && y>.62 && y<.93?-.11:0,Math.min(y,staff?1.07:1.48),0);
+            double y=staff?Math.max(0,(progress-.23)*2.12):SwordProjection.front(progress);
+            Vec3 center=staff && progress>.81?ORB:new Vec3(staff && y>.62 && y<.93?-.11:0,staff?Math.min(y,1.07):y,0);
             double strength=smooth(progress/.23)*(1-smooth((progress-.96)/.04));
             double end=smooth((progress-.87)/.09);
             sparks.star(relative(pose,center),(.17+.024*Math.sin(progress*45)+.065*end)*pose.units(),glow,strength);
+            if(!staff)SwordProjection.trail(sparks,pose,progress,glow);
             // Brief glints follow individual near-field blocks as they settle. No persistent outline.
             for(Cell cell:mesh.cells){
                 if(cell.seed<.93)continue;
-                double t=1+(progress-cell.at)/(.165+.06*cell.seed);
+                double t=1+(progress-cell.at)/mesh.approach(cell);
                 if(t<0 || t>1)continue;
                 double travel=1-smooth((t-.21)/.79);
                 Vec3 pos=cell.destination.add(cell.drift.yRot((float)(.39*travel)).scale(travel));

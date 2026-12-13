@@ -111,20 +111,41 @@ public final class SwordMotionTests {
             for(var arm:HumanoidArm.values()){
                 int sign=arm==HumanoidArm.RIGHT?1:-1;
                 var hand=new Matrix4f().translation(sign*.56f,-.52f,-.72f);
-                var base=SwordStance.projectionBase(hand,arm,aspect);
+                var base=SwordStance.projectionBase(hand,arm,aspect,1);
                 var basis=base.basis(new Matrix4f());
-                double high=1,low=0;
+                double left=1,rightEdge=0;
                 for(var face:SwordRelic.Mesh.SURFACE) for(var v:List.of(face.a(),face.b(),face.c(),face.d())){
-                    if(v.p().y<SwordRelic.Pose.alongBlade(810))continue;
                     var p=new Vec3(basis.transformPosition(v.p().toVector3f()));
                     double x=.5-sign*p.x/(2*p.z*tangent*aspect),y=.5+p.y/(2*p.z*tangent);
-                    test.assertTrue(p.z<-.1 && x>.56 && x<.985 && y>.025 && y<.99,
+                    test.assertTrue(p.z<-.1 && x>.03 && x<.97 && y>.52 && y<.94,
                             "Projection base left the safe frame at "+aspect+" "+arm);
-                    if(face.blade()){high=Math.min(high,y);low=Math.max(low,y);}
+                    if(face.blade()){left=Math.min(left,x);rightEdge=Math.max(rightEdge,x);}
                 }
-                test.assertTrue(low-high>.65 && base.tip().z<base.upperGrip().z-.20,
-                        "Blade reads as a foreshortened wedge");
+                var guardAtRest=base.grip().add(base.axis().scale(.20));
+                var point=base.tip();
+                // Measure the visible blade separately from hilt, arms and glow. A fixed
+                // main fist used to leave nearly a third of the right side unused.
+                double minWidth=aspect>2?.63:aspect>=16./9?.76:aspect>=1.6?.73:.69;
+                test.assertTrue(rightEdge-left>minWidth && rightEdge>.74 && left<.14
+                        && sign*point.x<0 && Math.abs(guardAtRest.distanceTo(point)-1.2854244)<1e-5
+                        && Math.abs(point.y-guardAtRest.y)<.13 && Math.abs(base.cross().z)>.68,
+                        "Projection no longer sweeps across the player with the bevel turned away");
+                double span=Math.hypot(guardAtRest.x/guardAtRest.z-point.x/point.z,
+                        guardAtRest.y/guardAtRest.z-point.y/point.z)/(2*tangent);
+                test.assertTrue(span>1.04*Math.min(1,aspect*9/16),
+                        "Formed blade must read long even without the hand and the particles");
                 var raised=new SwordRelic.Pose(new Vec3(sign*.15,-.2,-.55),new Vec3(0,1,0),new Vec3(0,0,-1));
+                Vec3 right=new Vec3(sign,0,0),up=new Vec3(0,1,0),forward=new Vec3(0,0,-1);
+                for(double ratio:new double[]{1,1/tangent}){
+                    var catchPose=SwordStance.receive(raised,Vec3.ZERO,right,up,forward,0,ratio);
+                    var guard=catchPose.grip().add(catchPose.axis().scale(.20));
+                    var tip=catchPose.tip();
+                    test.assertTrue((guard.y/guard.z-tip.y/tip.z)/(2*tangent*ratio)>.65
+                            && catchPose.lowerGrip().y/catchPose.lowerGrip().z<tangent*ratio,
+                            "Camera shortened the blade or lost the support hand at contact");
+                    test.assertTrue(SwordStance.receive(raised,Vec3.ZERO,right,up,forward,1,ratio).equals(raised),
+                            "Projected grip failed to join the full lift");
+                }
                 for(int i=0;i<=10;i++){
                     var pose=base.blend(raised,i*.1);
                     test.assertTrue(Math.abs(pose.tip().distanceTo(pose.pommel())-base.tip().distanceTo(base.pommel()))<1e-6
@@ -132,6 +153,55 @@ public final class SwordMotionTests {
                             "Grip or length shifted during handover");
                 }
             }
+        }
+        test.succeed();
+    }
+
+    @GameTest(template="arena", batch="cleavetime_swords")
+    public static void projectionFollowsSupportHand(GameTestHelper test) {
+        for(var form:SwordForm.values())for(var arm:HumanoidArm.values()) {
+            int sign=arm==HumanoidArm.RIGHT?1:-1;
+            var hand=new Matrix4f().translation(sign*.56f,-.52f,-.72f);
+            var complete=SwordStance.projectionBase(hand,arm,16./9,1);
+            double previous=0, firstX=0, lastX=0;
+            Vec3 last=null;
+            int steps=3*form.projectionTicks();
+            for(int frame=0;frame<=steps;frame++) {
+                double t=(double)frame/steps;
+                double material=SwordProjection.material(t);
+                test.assertTrue(material>=previous && material-previous<.026,"Projection skipped or drew backwards");
+                previous=material;
+                var sword=SwordStance.projectionBase(hand,arm,16./9,t);
+                var contact=SwordProjection.trace(sword,new Vec3(-sign*.47,-.69,-.55),t,-sign);
+                if(frame==0)test.assertTrue(material==0,"Visible blade before projection");
+                if(t>=.20 && t<=.22)test.assertTrue(contact.distanceTo(SwordProjection.mainWrist(sword))<.33
+                        && sign*contact.x>0,"Support hand failed to meet the main palm before tracing");
+                var body=SwordProjection.body(-sign,t);
+                var wrist=SwordProjection.mainWrist(body);
+                test.assertTrue(Math.abs(wrist.distanceTo(new Vec3(-sign*.3125,.125,0))-.5625)<1e-5,
+                        "Main arm must reach the forming hilt without stretching");
+                if(t>=.20 && t<=.83) {
+                    var handCenter=SwordProjection.mainWrist(sword).add(0,-.068,-.018);
+                    double x=.5-sign*handCenter.x/(2*handCenter.z*Math.tan(Math.toRadians(35))*16/9);
+                    if(firstX==0)firstX=x;
+                    test.assertTrue(x>=lastX && (last==null || sign*(contact.x-last.x)<=0),
+                            "The two hands must pull in opposite directions while the sword forms");
+                    lastX=x;
+                    double along=contact.subtract(sword.grip()).dot(sword.axis());
+                    double channel=SwordProjection.deposit(along-.095);
+                    test.assertTrue(Math.abs(channel-material)<.018 && contact.y<sword.grip().y,
+                            "The light ran ahead of the palm or the wrist covered the blade");
+                    var support=SwordProjection.supportWrist(body,t);
+                    test.assertTrue(Math.abs(support.subtract(body.grip()).dot(body.axis())-along)<.016,
+                            "Spectators saw a different point of contact");
+                }
+                if(last!=null)test.assertTrue(contact.distanceTo(last)<.065,"Tracing hand teleported");
+                last=contact;
+            }
+            test.assertTrue(lastX-firstX>.24 && lastX>.87 && lastX<.94,
+                    "Main hand stayed still or left the frame during the sweep");
+            test.assertTrue(Math.abs(previous-1)<1e-6 && last.y<complete.grip().y-.18
+                    && sign*(last.x-complete.tip().x)>.3,"Hand did not drop clear of the finished blade");
         }
         test.succeed();
     }

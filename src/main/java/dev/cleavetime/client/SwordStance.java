@@ -22,15 +22,31 @@ final class SwordStance {
         return new SwordRelic.Pose(hand.subtract(axis.scale(SwordRelic.Pose.UPPER)),axis,cross);
     }
 
-    // moveHand already supplies the equip offset and swing. Move the wrist, never
-    // the tip, and rake the blade into the scene so perspective tapers it away.
-    static SwordRelic.Pose projectionBase(Matrix4f hand, HumanoidArm arm, double aspect) {
-        float sign=arm==HumanoidArm.RIGHT?1:-1;
-        float width=(float)Math.clamp(aspect*9/16,.5,1.09);
-        var palm=new Vec3(hand.transformPosition(new Vector3f(sign*(.60f*width-.56f),.002f,-.13f)));
-        var axis=new Vec3(hand.transformDirection(new Vector3f(sign*.47f*width,.842f,-.254f))).normalize();
-        var edge=new Vec3(hand.transformDirection(new Vector3f(sign*.72f,-.28f,.635f)));
-        return new SwordRelic.Pose(palm.subtract(axis.scale(SwordRelic.Pose.UPPER)),axis,edge);
+    // Sweep in the lower half of the frame. Give a narrow viewport more depth
+    // without shortening the sword or changing the equipped item transform.
+    static SwordRelic.Pose projectionBase(Matrix4f hand, HumanoidArm arm, double aspect, double t) {
+        int sign=arm==HumanoidArm.RIGHT?1:-1;
+        double distance=Math.max(.94,(16./9)/aspect);
+        double reach=1-SwordProjection.enter(t);
+        double pull=SwordProjection.viewGripX(t)+.08*reach;
+        var grip=new Vec3(hand.transformPosition(new Vector3f((float)(sign*(pull-.56)),
+                (float)(.52-(.211+.235*reach)*distance),(float)(.72-.89*distance))));
+        return new SwordRelic.Pose(grip,new Vec3(-sign,.086,.252),new Vec3(0,-.565,-.825));
+    }
+
+    // Receive the blade upright before easing into the shared charge pose. At contact
+    // the world animation alone would point the tip almost directly down the view ray.
+    static SwordRelic.Pose receive(SwordRelic.Pose world,Vec3 eye,Vec3 right,Vec3 up,Vec3 forward,
+                                   double phase,double fovRatio) {
+        double t=RitualFrame.smooth(phase);
+        // Preserve the projected length when switching from the 70 degree hand pass to the world FOV.
+        double contact=69+Math.clamp(20*(fovRatio-1),0,15);
+        double a=Math.toRadians(contact+(90-contact)*t);
+        Vec3 grip=eye.add(right.scale(.218*world.units())).add(up.scale(-.272*world.units()))
+                .add(forward.scale(.665*world.units()));
+        Vec3 axis=up.scale(Math.sin(a)).add(forward.scale(Math.cos(a)));
+        Vec3 edge=forward.scale(Math.sin(a)).subtract(up.scale(Math.cos(a)));
+        return new SwordRelic.Pose(grip,axis,edge,world.units()).blend(world,t);
     }
 
     // Width available either side of the reticle before the nearer guard wing.
