@@ -6,7 +6,11 @@ Minecraft Java **1.21.1** · NeoForge **21.1.268** · 生存与创造 · [主线
 
 [更新日志](CHANGELOG.md) · [安装](#安装) · [创造物品栏](#创造物品栏) · [选法术](#选法术) · [刻刻帝](#刻刻帝) · [法术图鉴](docs/showcase/README.md)
 
-[![小小魔术 0.9.8 更新宣传片封面 · 王之财宝、乖离剑 EA 与刻刻帝](docs/showcase/cover.jpg)](docs/showcase/cover.jpg)
+[![小小魔术 0.9.8 更新宣传片封面 · 王之财宝、乖离剑 EA 与刻刻帝](docs/showcase/cover.jpg)](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.gec110f939b6e/skysunder-0.9.8-1080p60.mp4)
+
+**[下载 0.9.8 宣传片《断天篇》 · 65 秒 · 1080p60](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.gec110f939b6e/skysunder-0.9.8-1080p60.mp4)** · [0.6.0 初版《炽天覆七重圆环与双圣剑》 · 56 秒](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/ward-twin-swords-1080p60.mp4)
+
+片中双圣剑的双手横向投影动作已合入主线，上方的 0.9.8 试玩包暂未包含这组动作。
 
 ## 0.9.8-dev 更新亮点
 

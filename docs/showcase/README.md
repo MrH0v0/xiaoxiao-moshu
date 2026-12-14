@@ -1,6 +1,8 @@
 # 小小魔术 · 法术图鉴
 
-**[下载 0.9.8 开发试玩包 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.gec110f939b6e/cleavetime-0.9.8-dev.gec110f939b6e.jar)** · [更新日志](../../CHANGELOG.md) · [安装与操作](../../README.md#安装) · [物品名与出处](../ITEM_NAMES.md) · [0.6.0 宣传片 · 56 秒](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/ward-twin-swords-1080p60.mp4)
+**[下载 0.9.8 开发试玩包 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.gec110f939b6e/cleavetime-0.9.8-dev.gec110f939b6e.jar)** · [更新日志](../../CHANGELOG.md) · [安装与操作](../../README.md#安装) · [物品名与出处](../ITEM_NAMES.md)
+
+**[下载 0.9.8 宣传片《断天篇》 · 65 秒 · 1080p60](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.gec110f939b6e/skysunder-0.9.8-1080p60.mp4)** · [0.6.0 初版《炽天覆七重圆环与双圣剑》 · 56 秒](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/ward-twin-swords-1080p60.mp4)
 
 ## 创造物品栏
 
