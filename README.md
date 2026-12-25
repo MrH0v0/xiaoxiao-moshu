@@ -2,7 +2,7 @@
 
 Minecraft Java **1.21.1** · NeoForge **21.1.268** · 生存与创造 · [主线 0.9.8-dev](src/main/resources/META-INF/neoforge.mods.toml)
 
-**[下载 0.9.8 开发试玩包 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.gec110f939b6e/cleavetime-0.9.8-dev.gec110f939b6e.jar)** · [预发布说明与校验信息](https://github.com/MrH0v0/xiaoxiao-moshu/releases/tag/v0.9.8-dev.gec110f939b6e) · [全部版本](https://github.com/MrH0v0/xiaoxiao-moshu/releases)
+**[下载 0.9.8 开发试玩包 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g4f944ec80a7d/cleavetime-0.9.8-dev.g4f944ec80a7d.jar)** · [预发布说明与校验信息](https://github.com/MrH0v0/xiaoxiao-moshu/releases/tag/v0.9.8-dev.g4f944ec80a7d) · [全部版本](https://github.com/MrH0v0/xiaoxiao-moshu/releases)
 
 [更新日志](CHANGELOG.md) · [安装](#安装) · [创造物品栏](#创造物品栏) · [选法术](#选法术) · [刻刻帝](#刻刻帝) · [法术图鉴](docs/showcase/README.md)
 
@@ -10,7 +10,7 @@ Minecraft Java **1.21.1** · NeoForge **21.1.268** · 生存与创造 · [主线
 
 **[下载 0.9.8 宣传片《断天篇》 · 65 秒 · 1080p60](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.gec110f939b6e/skysunder-0.9.8-1080p60.mp4)** · [0.6.0 初版《炽天覆七重圆环与双圣剑》 · 56 秒](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/ward-twin-swords-1080p60.mp4)
 
-片中双圣剑的双手横向投影动作已合入主线，上方的 0.9.8 试玩包暂未包含这组动作。
+新版试玩包已包含片中的双圣剑横向投影。按 `F5` 切到第三人称，还能看到乖离剑 EA 更新后的取剑、前刺和收剑动作，以及光柱照亮沿途建筑、尘浪沿地形扩散的效果。
 
 ## 0.9.8-dev 更新亮点
 
@@ -22,7 +22,7 @@ Minecraft Java **1.21.1** · NeoForge **21.1.268** · 生存与创造 · [主线
 
 ## 安装
 
-先备份存档，移走旧版 JAR，把[新版试玩包](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.gec110f939b6e/cleavetime-0.9.8-dev.gec110f939b6e.jar)放进游戏实例的 `mods` 文件夹。联机时客户端和服务端使用同一份 JAR。法术默认可以永久改变地形。
+先备份存档，移走旧版 JAR，把[新版试玩包](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g4f944ec80a7d/cleavetime-0.9.8-dev.g4f944ec80a7d.jar)放进游戏实例的 `mods` 文件夹。联机时客户端和服务端使用同一份 JAR。法术默认可以永久改变地形。
 
 [0.6.0 历史试玩包](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/cleavetime-0.6.0-dev.g3c0fea3aa564.jar)对应[初版宣传片《炽天覆七重圆环与双圣剑》](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/ward-twin-swords-1080p60.mp4)，尚未加入「小小魔术」和「王之财宝」两个创造栏分页。
 
