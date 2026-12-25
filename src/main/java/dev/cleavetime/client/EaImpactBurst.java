@@ -92,7 +92,8 @@ public final class EaImpactBurst {
     private static void select(RenderLevelStageEvent event,Object key,Vec3 p,Vec3 direction,boolean contact,double age) {
         Vec3 eye=event.getCamera().getPosition(), delta=p.subtract(eye);
         double distance=delta.length();
-        double gain=key instanceof EaImpact hit ? EaCast.overdrive(hit.power()) : 0;
+        double gain=key instanceof EaImpact hit ? EaCast.overdrive(hit.power())
+                : key instanceof EaSignal wave ? EaCast.overdrive(wave.power()) : 0;
         if (distance>165+140*gain) return;
         var clip=new Vector4f((float)delta.x,(float)delta.y,(float)delta.z,1);
         event.getModelViewMatrix().transform(clip);
@@ -103,7 +104,7 @@ public final class EaImpactBurst {
                     ClipContext.Fluid.NONE,event.getCamera().getEntity()));
             if(obstruction.getType()!=HitResult.Type.MISS && eye.distanceTo(obstruction.getLocation())<distance-1.7) return;
         }
-        float radius=(float)Math.clamp((contact?13.+10*gain:15.)/Math.max(3,distance),.075,contact?.49:1.08);
+        float radius=(float)Math.clamp((contact?13.+16*gain:15.+15*gain)/Math.max(3,distance),.075,contact?.58:1.08);
         // Ignition owns the first drawing. The impact gets its own local exposure
         // on the first drawable frame, never backdated to a late network tick.
         if(cue!=null && (contact && !cue.contact || radius<cue.radius)) return;

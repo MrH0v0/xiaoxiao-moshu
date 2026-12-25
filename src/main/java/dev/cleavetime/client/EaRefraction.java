@@ -93,9 +93,10 @@ public final class EaRefraction {
         }
     }
 
-    record Field(Vec3 source, Vec3 axis, double age, double front, double strength, double vault, double contact, double range) {
+    record Field(Vec3 source, Vec3 axis, double age, double front, double strength, double vault, double contact,
+                 double range, double pressure, double strike) {
         Field scaled(double amount) {
-            return new Field(source, axis, age, front, strength * amount, vault, contact, range);
+            return new Field(source, axis, age, front, strength * amount, vault, contact, range, pressure, strike);
         }
     }
 
@@ -132,12 +133,14 @@ public final class EaRefraction {
             double distance = source.distanceTo(eye);
             boolean ownView = camera.getEntity() == player;
             double stored=EaCast.overdrive(hold.powerAt(age));
-            double strength = charge * (seal>.01 ? 1 : .48+.52*stored) * (ownView ? 1 : 1 - smooth((distance - 7) / 61));
+            double strength = charge * (seal>.01 ? 1 : .48+.52*stored)
+                    * (ownView ? 1 : 1 - smooth((distance - 7) / (61+94*stored)));
             if (strength < MIN_LIGHT || strongest != null && strongest.strength >= strength) continue;
             if (!ownView && (!event.getFrustum().isVisible(new AABB(source, source.add(0, 5, 0)).inflate(1.25))
                     || world.clip(new ClipContext(eye, source, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE,
                             camera.getEntity())).getType() != HitResult.Type.MISS)) continue;
-            strongest = new Field(source, axis, age, 0, strength, seal, -1, EaRift.RANGE);
+            strongest = new Field(source, axis, age, 0, strength, seal, -1, EaRift.RANGE,
+                    ownView && !camera.isDetached() ? 0 : stored, -1);
         }
         if (strongest != null) {
             lastHold = new HoldLight(strongest, now);
@@ -166,17 +169,24 @@ public final class EaRefraction {
             front = source.distanceTo(head);
             double along = Math.clamp(eye.subtract(source).dot(axis), 0, front);
             double distance = eye.distanceTo(source.add(axis.scale(along)));
-            double proximity = 1 - smooth((distance - 20) / 130);
+            double proximity = 1 - smooth((distance - 20) / 170);
             double strength = (1.20 + .32 * EaCast.overdrive(wave.power())) * proximity
                     * smooth((flight + .55) / 1.3) * EaRift.feed(flight,.75);
             if (strength < MIN_LIGHT || strongest != null && strongest.strength >= strength
                     || !event.getFrustum().isVisible(new AABB(source, head).inflate(26))) continue;
             // Follow the newly exposed face. A vanished surface must not glow in empty air.
             double contact = hit.getType()==HitResult.Type.BLOCK ? front : -1;
-            strongest = new Field(source, axis, flight, front, strength, 0, contact, EaRift.range(wave.power()));
+            boolean firstPerson = !casterCamera.isDetached() && casterCamera.getEntity()!=null
+                    && casterCamera.getEntity().getId()==wave.actor();
+            double range=EaRift.range(wave.power());
+            // The pressure front stays at the original surface even after the bore cuts through it.
+            double strike=wave.reach()<range-.10 ? source.distanceTo(wave.target()) : -1;
+            strongest = new Field(source, axis, flight, front, strength, 0, contact, range,
+                    firstPerson ? 0 : .33+.67*EaCast.overdrive(wave.power()), strike);
         }
         return strongest == null ? null : new Field(strongest.source.subtract(eye), strongest.axis,
-                strongest.age, strongest.front, strongest.strength, strongest.vault, strongest.contact, strongest.range);
+                strongest.age, strongest.front, strongest.strength, strongest.vault, strongest.contact, strongest.range,
+                strongest.pressure, strongest.strike);
     }
 
     private static double smooth(double value) {
@@ -267,6 +277,7 @@ public final class EaRefraction {
         airLight.getUniform("Energy").set((float) field.age, (float) field.front, (float) field.strength * bend);
         airLight.safeGetUniform("Vault").set((float) field.vault);
         airLight.getUniform("Contact").set((float)field.contact);
+        airLight.getUniform("Pressure").set((float) field.pressure, (float) field.strike);
         airLight.getUniform("Travel").set((float)field.range, (float)(EaRift.TRAVEL_TICKS / field.range));
         drawQuad(airLight);
     }

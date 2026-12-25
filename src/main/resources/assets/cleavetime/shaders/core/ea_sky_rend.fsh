@@ -49,8 +49,8 @@ float redSeam(float x,vec2 spin) {
 // Optical depth across the projected volume. At grazing angles a surface normal alone
 // paints the entire shaft as a red outline. Looking down the bore must expose its hot core.
 float radiusAt(float d) {
-    float full=(.17+1.68*(1.-exp(-d/.93))+.57*(1.-exp(-d/5.5))+.035*d/(1.+d/94.))*ColumnShape.y;
-    float nearHilt=1.-smoothstep(15.,42.,length(ColumnRoot));
+    float full=(.12+1.73*(1.-exp(-d/2.75))+.57*(1.-exp(-d/5.5))+.035*d/(1.+d/94.))*ColumnShape.y;
+    float nearHilt=.24*(1.-smoothstep(15.,42.,length(ColumnRoot)));
     float lit=length(ColumnRoot+ColumnAxis*d)*(.086+.049*ColumnShape.y)*(.10+.90*(1.-exp(-d/1.65)))*(.86+.14*exp(-d/8.));
     full=mix(full,min(1.34*full,lit),nearHilt);
     float eye=ColumnView.y;
@@ -241,7 +241,23 @@ void main() {
     float u=flow.x,v=flow.y;
     float alpha=pigment.a;
     vec3 color=pigment.rgb;
-    if(v>139.) {
+    if(v>169.) {
+        float s=v-170.;
+        float gust=noise(vec2(u,3.*s-.18*ColumnShape.z));
+        float crest=abs(s-.18-.19*gust);
+        color=mix(vec3(1.,.16,.08),vec3(1.,.97,.82),exp(-8.*crest));
+        alpha*=exp(-5.*crest)*(.37+.63*gust);
+    } else if(v>159.) {
+        float s=v-160., slip=.18*u-.43*ColumnShape.z;
+        float curl=noise(vec2(slip,3.*s));
+        float flute=noise(vec2(2.*slip+curl,10.*s+2.*curl));
+        float edge=s-.21*(curl-.5)-.115*(flute-.5);
+        float filament=exp(-28.*abs(edge-.74));
+        float inner=1.-smoothstep(.18,.71,edge);
+        color=mix(vec3(.57,.009,.044),vec3(1.,.16,.02),inner+.21*flute);
+        color+=vec3(.82,.55,.12)*filament;
+        alpha*=(1.-smoothstep(.77,1.,edge))*smoothstep(.09,.64,flute+.32*curl)*(.6+.4*inner);
+    } else if(v>139.) {
         vec4 films=skinFlow(u,v-140.);
         color=films.rgb;
         alpha*=films.a;
@@ -300,7 +316,8 @@ void main() {
         color=mix(color,vec3(1.,.995,.92),hot*(.68+.32*broken));
         float edge=1.-smoothstep(.83,1.04,radius);
         float peel=smoothstep(.18,.83,.46+.35*sin(2.*angle+adv)+.33*(broken-.5));
-        float density=(.22*hot+.004+peel*(.135*curl+.094*tongue))*edge*(.64+.52*broad);
+        float wall=smoothstep(.49,.85,radius)*(1.-smoothstep(.73,1.,radius));
+        float density=(.45*hot+.065+.13*wall+.06*broken+peel*(.27*curl+.18*tongue))*edge*(.70+.59*broad);
         alpha*=1.-exp(-8.*pigment.r*density);
     } else if(v>93.) {
         float t=abs(v-96.), pixel=min(.84,max(.018,fwidth(v)));
@@ -425,8 +442,10 @@ void main() {
         float k=v-14.;
         float dust=noise(vec2(.73*u,2.7*k));
         float curl=noise(vec2(1.8*u+.9*dust,7.5*k+dust*1.66));
-        color*=.80+.26*dust+.19*curl;
-        alpha*=smoothstep(.12,.67,.23+.52*dust+.25*curl);
+        float crest=.43+.29*dust+.18*curl;
+        float lit=exp(-23.*abs(crest-.09-k))*smoothstep(.34,.76,curl);
+        color=color*(.55+.35*dust+.37*curl)+vec3(.56,.39,.21)*lit;
+        alpha*=smoothstep(.17,.68,.67*dust+.49*curl)*(1.-smoothstep(crest-.13,crest+.11,k));
     } else if(v>10.) {
         vec2 p=vec2(u,v-12.),spin=pigment.rg*2.-1.;
         float r=length(p), ax=abs(p.x);

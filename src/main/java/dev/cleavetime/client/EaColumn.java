@@ -34,9 +34,22 @@ record EaColumn(Vec3 root, Vec3 axis, double head, double reach, double age, dou
     static Vec3 mouth(EaSignal wave, Level level, float partial) {
         Vec3 eye = wave.source(level, partial);
         Vec3 axis = wave.target().subtract(eye).normalize();
-        int hand = level.getEntity(wave.actor()) instanceof LivingEntity p && p.getMainArm()==HumanoidArm.LEFT ? -1 : 1;
-        double room = Math.min(1, eye.distanceTo(wave.target()) / 3.);
-        return eye.add(axis.scale(1.85*room)).add(EaRift.side(axis).scale(.46*hand*room)).add(0,-.38*room,0);
+        var entity = level.getEntity(wave.actor());
+        int hand = entity instanceof LivingEntity p && p.getMainArm()==HumanoidArm.LEFT ? -1 : 1;
+        Camera camera = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera();
+        if (entity != null && camera.getEntity() == entity && !camera.isDetached()) {
+            // The viewmodel is projected with its own FOV and carries this depth across passes.
+            double depth = Math.min(1, eye.distanceTo(wave.target()) / 3.);
+            return eye.add(axis.scale(1.85*depth)).add(EaRift.side(axis).scale(.46*hand*depth)).add(0,-.38*depth,0);
+        }
+        if (entity instanceof LivingEntity actor) {
+            Vec3 point = EaRelicHands.renderedPoint(actor,wave,partial);
+            if (point != null && wave.target().subtract(point).dot(axis) > .025) return point;
+        }
+        // A distant or culled player has no hand render for this presentation.
+        double scale = entity instanceof LivingEntity p ? p.getScale() : 1.;
+        double room = Math.min(scale, eye.distanceTo(wave.target()) / 4.);
+        return eye.add(axis.scale((EaRelic.TIP+.54)*room)).add(EaRift.side(axis).scale(.37*hand*room)).add(0,-.38*room,0);
     }
 
     static EaColumn sample(EaSignal wave, Level world, Vec3 eye, Frustum frustum, double age, float partial,
@@ -102,7 +115,7 @@ record EaColumn(Vec3 root, Vec3 axis, double head, double reach, double age, dou
     }
 
     static double radius(double d,double power) {
-        return (.17 + 1.68*(-Math.expm1(-d/.93)) + .57*(-Math.expm1(-d/5.5))
+        return (.12 + 1.73*(-Math.expm1(-d/2.75)) + .57*(-Math.expm1(-d/5.5))
                 + .035*d/(1+d/94.)) * opticalWidth(power);
     }
 
@@ -113,7 +126,7 @@ record EaColumn(Vec3 root, Vec3 axis, double head, double reach, double age, dou
         // The eye can be just outside the sheath at the hilt. Fade its
         // optically thin front face there, retaining the bright middle from
         // end to end. At a distance the whole outer column is visible.
-        double near=1-EaCasterClouds.smooth((root.length()-15)/27.);
+        double near=.24*(1-EaCasterClouds.smooth((root.length()-15)/27.));
         double apparent=root.add(axis.scale(d)).length()*(.086+.049*opticalWidth(power));
         double lit=apparent*(.10+.90*(-Math.expm1(-d/1.65)))*(.86+.14*Math.exp(-d/8.));
         full+=(Math.min(1.34*full,lit)-full)*near;
@@ -121,7 +134,13 @@ record EaColumn(Vec3 root, Vec3 axis, double head, double reach, double age, dou
         double throat=.032+.047*(-Math.expm1(-d/(.078*eyeDepth)));
         double stream=throat*(eyeDepth+d)*(.70+.30/(1+d/(2.35*eyeDepth)));
         stream*=.54+.25*opticalWidth(power);
-        return (full+(Math.min(full,stream)-full)*wake)*Math.sqrt(feed);
+        return (full+(Math.min(full,stream)-full)*rearCompression())*Math.sqrt(feed);
+    }
+
+    // 'wake' selects volumetric slices when seen from behind. It must not
+    // squeeze the world column into the narrow channel used by the viewmodel.
+    private double rearCompression() {
+        return casterSpan>0 ? 1 : .25*wake;
     }
 
     void uniforms(ShaderInstance program) {
@@ -129,7 +148,7 @@ record EaColumn(Vec3 root, Vec3 axis, double head, double reach, double age, dou
         program.getUniform("ColumnAxis").set((float)axis.x,(float)axis.y,(float)axis.z);
         double eye=Math.clamp(root.dot(axis),1.1,5.5);
         float depthScale=casterSpan>0 ? (float)Math.max(1.,1.6/Math.log1p(head/eye)) : 1f;
-        program.getUniform("ColumnView").set((float)wake,(float)eye,depthScale);
+        program.getUniform("ColumnView").set((float)rearCompression(),(float)eye,depthScale);
         program.getUniform("ColumnShape").set((float)head,(float)opticalWidth(power),(float)age,ground==null ? 1f : 0f);
     }
 
@@ -148,6 +167,10 @@ record EaColumn(Vec3 root, Vec3 axis, double head, double reach, double age, dou
         double through=ground!=null ? 0 : EaCasterClouds.smooth((-root.normalize().dot(axis)-.86)/.12);
         if(through<.999) corona(out,lateral,1-through);
         Vec3 right=EaRift.side(axis), up=EaRift.up(axis);
+        // Draw the windward folds behind the opaque current. Their root and
+        // cutoff use the same moving mouth and clipped reach as the core.
+        double flank=(1-core)*(1-through)*EaCasterClouds.smooth((head-1)/6.);
+        if(flank>.004) pressureFront(out,right,up,flank);
         if(through>.001) {
             openBore(out,right,up,through);
             emitter(out,-root.normalize().dot(axis));
@@ -168,8 +191,8 @@ record EaColumn(Vec3 root, Vec3 axis, double head, double reach, double age, dou
             for(int j=0;j<=SIDES;j++) {
                 double a=j*TAU/SIDES;
                 double slip = .065*d-.16*age;
-                double w=width*(1+.033*Math.sin(3*a+slip+.49*Math.sin(1.7*slip))
-                        +.017*Math.sin(7*a-.13*d+.24*age));
+                double w=width*(1+.056*Math.sin(3*a+slip+.49*Math.sin(1.7*slip))
+                        +.024*Math.sin(7*a-.13*d+.24*age));
                 float[] v=next[j];
                 v[0]=(float)(center.x+w*(right.x*COS[j]+up.x*SIN[j]));
                 v[1]=(float)(center.y+w*(right.y*COS[j]+up.y*SIN[j]));
@@ -337,7 +360,7 @@ record EaColumn(Vec3 root, Vec3 axis, double head, double reach, double age, dou
         Vec3 right=EaRift.side(axis), up=EaRift.up(axis);
         // Each slice carries its physical interval into the absorption shader. Wider
         // intervals in deep plasma retain the integrated brightness and reduce overdraw.
-        int slices=Math.clamp((int)Math.ceil(head*.39),18,32);
+        int slices=Math.clamp((int)Math.ceil(head*.55),26,42);
         for(int i=slices-1;i>=0;i--) {
             double u=(double)i/slices, v=(double)(i+1)/slices;
             double start=head*u*u, end=head*v*v, d=.5*(start+end);
@@ -352,8 +375,11 @@ record EaColumn(Vec3 root, Vec3 axis, double head, double reach, double age, dou
                         .setColor((float)((end-start)/8.),1f,1f,(float)(feed*opacity));
             }
         }
-        axialCurrent(out,opacity);
-        shearLines(out,right,up,opacity);
+        // Seen over the shoulder the projected side strip flattens the whole
+        // volume into a diamond. Let the backlit slices carry the broad face.
+        double sideView=EaCasterClouds.smooth(axis.cross(root.normalize()).length()/.75);
+        axialCurrent(out,opacity*(.39+.44*sideView));
+        shearLines(out,right,up,opacity*(.18+.39*sideView));
     }
 
     private void axialCurrent(VertexConsumer out,double opacity) {
@@ -368,7 +394,7 @@ record EaColumn(Vec3 root, Vec3 axis, double head, double reach, double age, dou
             double t=(double)i/rows,d=head*t*t;
             double feed=EaRift.feed(age,d/reach);
             Vec3 center=root.add(axis.scale(d));
-            double width=boreRadius(d,feed)*(1.04+.031*Math.sin(.37*d-.29*age));
+            double width=boreRadius(d,feed)*(.62+.052*Math.sin(.37*d-.29*age));
             Vec3 a=center.subtract(across.scale(width)),b=center.add(across.scale(width));
             if(i>0) {
                 axialVertex(out,left,lastD,-1,lastFeed); axialVertex(out,a,d,-1,feed*opacity);
@@ -381,6 +407,69 @@ record EaColumn(Vec3 root, Vec3 axis, double head, double reach, double age, dou
     private static void axialVertex(VertexConsumer out,Vec3 p,double station,int edge,double feed) {
         out.addVertex((float)p.x,(float)p.y,(float)p.z).setUv((float)station,120+edge)
                 .setColor(1f,1f,1f,(float)feed);
+    }
+
+    private void pressureFront(VertexConsumer out, Vec3 right, Vec3 up, double opacity) {
+        double gain=dev.cleavetime.ea.EaCast.overdrive(power);
+        double end=Math.min(head,128.);
+        double startPulse=1-EaCasterClouds.smooth((age-3.)/17.);
+        // Long tongues break out of the sheath, advect towards the hit and
+        // dive back under it. Neither end is pinned to a screen-space circle.
+        int steps=Math.clamp((int)(end*.9),18,64);
+        for(int lane=0;lane<8;lane++) {
+            double seed=lane*2.4;
+            Vec3 inner=Vec3.ZERO,outer=Vec3.ZERO;
+            double last=0,previous=0;
+            for(int i=0;i<=steps;i++) {
+                double t=(double)i/steps, d=end*t;
+                double feed=EaRift.feed(age,d/reach), width=boreRadius(d,feed);
+                double a=.082*d-.155*age+seed+.23*Math.sin(.14*d-.27*age+seed);
+                double run=.21*d-(.39+.04*Math.cos(seed))*age+2.*seed;
+                double lift=.5+.5*Math.sin(run+.7*Math.cos(.53*run+seed));
+                double belly=EaCasterClouds.smooth(d/5.)*(1-EaCasterClouds.smooth((t-.74)/.26));
+                double crest=(.14+.43*gain+.18*startPulse)*belly*(.16+.84*lift);
+                Vec3 radial=right.scale(Math.cos(a)).add(up.scale(Math.sin(a)));
+                Vec3 tangent=up.scale(Math.cos(a)).subtract(right.scale(Math.sin(a)));
+                Vec3 center=root.add(axis.scale(d));
+                Vec3 lo=center.add(radial.scale(width*.78));
+                Vec3 hi=center.add(radial.scale(width*(.89+crest))).add(tangent.scale(width*.37*belly));
+                double light=opacity*feed*(.62+.36*gain)*belly;
+                if(i>0) {
+                    streamVertex(out,inner,previous+seed,160,last);
+                    streamVertex(out,lo,d+seed,160,light);
+                    streamVertex(out,hi,d+seed,161,light);
+                    streamVertex(out,outer,previous+seed,161,last);
+                }
+                inner=lo;outer=hi;previous=d;last=light;
+            }
+        }
+        if(startPulse<=.001) return;
+        // The sonic front breaks into three swept arcs as it clears the hand.
+        for(int wing=0;wing<3;wing++) {
+            Vec3 inner=Vec3.ZERO,outer=Vec3.ZERO;
+            double last=0;
+            for(int i=0;i<=32;i++) {
+                double t=i/32.,a=TAU*wing/3.+2.68*t-.062*age;
+                double peel=Math.sin(t*Math.PI);
+                double d=Math.min(head,1.+age*(.87+.40*t)+.55*Math.cos(3*a));
+                double r=boreRadius(d,1)+(.48+.58*gain)*age*(.71+.3*peel);
+                Vec3 radial=right.scale(Math.cos(a)).add(up.scale(Math.sin(a)));
+                Vec3 p=root.add(axis.scale(d)).add(radial.scale(r));
+                Vec3 q=p.subtract(axis.scale((1.3+.29*age)*peel)).add(radial.scale(.19*r*peel));
+                double light=opacity*peel*startPulse*(.59+.36*gain);
+                if(i>0) {
+                    streamVertex(out,inner,(i-1)*.31,170,last);
+                    streamVertex(out,p,i*.31,170,light);
+                    streamVertex(out,q,i*.31,171,light);
+                    streamVertex(out,outer,(i-1)*.31,171,last);
+                }
+                inner=p;outer=q;last=light;
+            }
+        }
+    }
+
+    private static void streamVertex(VertexConsumer out,Vec3 p,double u,float v,double light) {
+        out.addVertex((float)p.x,(float)p.y,(float)p.z).setUv((float)u,v).setColor(1f,1f,1f,(float)light);
     }
 
     private void shearLines(VertexConsumer out,Vec3 right,Vec3 up,double opacity) {

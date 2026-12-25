@@ -8,6 +8,8 @@ uniform vec3 Axis;
 // Age, reached distance and intensity of the active light.
 uniform vec3 Energy;
 uniform vec2 Travel;
+// Observer intensity and distance to the original surface (-1 for an air shot).
+uniform vec2 Pressure;
 uniform float Vault, Contact;
 
 in vec2 uv;
@@ -31,6 +33,11 @@ void main() {
     vec3 position = unprojected.xyz / unprojected.w;
     bool surface = depth < .9999995;
     vec3 scene = texture(Sampler0, uv).rgb;
+    float eyeDepth = length(position);
+    vec3 direction = position / max(.001,eyeDepth);
+    vec3 face = cross(dFdx(position),dFdy(position));
+    face /= max(.000001,length(face));
+    if (dot(face,direction)>0.) face=-face;
     float luminance = dot(scene, vec3(.2126, .7152, .0722));
     vec3 ember = vec3(.64, .066, .12) * (.58 + .42 * luminance);
     vec3 honey = vec3(1.0, .58, .28) * (.76 + .24 * luminance);
@@ -49,10 +56,20 @@ void main() {
         float reach=mix(7.,31.,charge);
         float bounce=surface ? exp(-distance/(.46*reach))*(1.-smoothstep(.65*reach,reach,distance)) : 0.;
         // A character near the eye of the storm receives a narrow rim, not a red overlay.
-        float rim=1.-abs(dot(normalize(cross(dFdx(position),dFdy(position))+vec3(1e-8)),ray));
+        float rim=1.-abs(dot(face,ray));
         float fall=mix(.19+.32*rim,.45,smoothstep(1.8,11.,distance));
         warm = Energy.z * breath * (.44 * haze + mix(fall,.28,Vault)*bounce);
         pigment = mix(ember, honey, .18 + .62 * haze);
+        if (Pressure.x>0. && surface && Vault<.003) {
+            float az=atan(delta.z,delta.x+.0001);
+            float r=length(delta.xz);
+            float swirl=sin(.42*r+3.*az+.34*Energy.x+.49*sin(5.*az+.1*Energy.x));
+            float rimWind=smoothstep(.56,1.,swirl)*exp(-.041*r);
+            float cold=Pressure.x*charge*exp(-.0011*distance*distance)
+                      *smoothstep(1.5,8.,distance)*(.13+.30*rimWind);
+            pigment=(pigment*warm+cold*vec3(.34,.46,1.))/max(.0001,warm+cold);
+            warm+=cold;
+        }
         if (Vault>.003) {
             // Sky and floor share a column directly over the caster. The reflected
             // circuits close from the outside in as the last tooth withdraws.
@@ -115,16 +132,58 @@ void main() {
         float scatter=mix(.53*bankMist,exp(-.49*dot(offset,offset)/(radius*radius)),arrival)*clear;
         vec3 toLight=tip-position;
         float dist=length(toLight);
-        vec3 normal=cross(dFdx(position),dFdy(position));
-        normal/=max(.0001,length(normal));
-        if(dot(normal,ray)>0.) normal=-normal;
-        float facing=max(0.,dot(normal,toLight/max(.001,dist)));
+        float facing=max(0.,dot(face,toLight/max(.001,dist)));
         float bounce=surface ? exp(-dist/(1.94*radius))*(.28+.72*facing)
                               *(1.-smoothstep(2.7,4.8,dist/radius)) : 0.;
         float hot=Energy.z*(.23*scatter+(.76+.64*arrival)*bounce);
         vec3 reflected=mix(vec3(1.,.19,.045),vec3(1.,.86,.53),exp(-.70*dist/radius));
         pigment=(warm*pigment+hot*reflected)/max(.0001,warm+hot);
         warm+=hot;
+    }
+    if (Energy.y>0. && Pressure.x>0.) {
+        // Integrate the visible part of the hot air. A wall between the viewer
+        // and the column stops the glow, but can still receive reflected light.
+        float ca=dot(direction,Axis);
+        float station=clamp((dot(Origin,direction)*ca-dot(Origin,Axis))
+                          /max(.0001,1.-ca*ca),0.,Energy.y);
+        vec3 center=Origin+Axis*station;
+        float sight=dot(center,direction);
+        float width=(2.6+3.2*Pressure.x)*(1.-.66*exp(-station*.32))+.025*station;
+        float edge=length(sight*direction-center)/width;
+        float trans=smoothstep(.8,4.,sight)*(surface?smoothstep(-.75*width,.36*width,eyeDepth-sight):1.);
+        float burn=1.-smoothstep(2.,12.,Energy.x);
+        float halo=trans*(.39+.31*burn)*exp(-.54*edge*edge);
+        float reach=dot(position-Origin,Axis);
+        vec3 toward=Origin+Axis*clamp(reach,0.,Energy.y)-position;
+        float dist=length(toward);
+        float facing=max(0.,dot(face,toward/max(.001,dist)));
+        float elapsed=Energy.x-max(0.,reach)*Travel.y;
+        float pulse=.93+.07*cos(.53*elapsed-.21*reach);
+        float bankWidth=8.+10.*Pressure.x;
+        float bank=surface ? exp(-dist/bankWidth)*(.10+.85*facing)*pulse
+                     *smoothstep(.25,3.5,dist)*(1.-smoothstep(2.4,4.1,dist/bankWidth)) : 0.;
+        // The front sweeps over real world positions, including vertical walls
+        // and trees. Its radius is independent of the receding contact face.
+        float sweep=0.;
+        if (surface && Pressure.y>0. && Energy.y+1.5>=Pressure.y) {
+            vec3 p=position-Origin-Axis*Pressure.y;
+            float radius=length(p);
+            float time=Energy.x-Pressure.y*Travel.y;
+            float jolt=(radius+.88*sin(.44*p.x+.28*p.z)+1.1*sin(.23*p.y-.32*p.z))
+                       /(2.9+1.8*Pressure.x)-time;
+            sweep=exp(-.72*abs(jolt))*smoothstep(.0,1.25,time)
+                  *(1.-smoothstep(32.,88.,radius))*(.28+.72*facing);
+        }
+        float amount=Pressure.x*Energy.z;
+        float gold=bank*(.15+.23*burn)+.44*sweep;
+        // Preserve albedo variation in the darkened terrain. The reflected
+        // component must still distinguish grass from rock in the same plane.
+        vec3 albedo=.23+.77*sqrt(clamp(scene*3.7,0.,1.));
+        vec3 reflected=vec3(1.,.104,.028)*halo+albedo*(vec3(1.,.18,.048)*bank*.34
+                      +vec3(1.,.65,.27)*gold);
+        pigment=pigment*warm+amount*reflected;
+        warm+=amount*(halo+bank*.34+gold);
+        pigment/=max(.0001,warm);
     }
     warm = clamp(warm, 0.0, .88);
     if (warm < .001) discard;

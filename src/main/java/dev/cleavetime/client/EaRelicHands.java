@@ -61,7 +61,7 @@ public final class EaRelicHands {
     private static final double KEY_IN = EaTreasury.KEY_SEATED,
             BLADE_GRIPPED = EaTreasury.GRASP, BLADE_OUT = EaCast.DRAW_TICKS;
     // Undo PlayerRenderer's uniform model shrink so the mesh dimensions are world blocks.
-    private static final double BODY_SCALE = 1.0 / .9375;
+    private static final double BODY_SCALE = EaStance.BODY_SCALE;
     private static final double TAU = 2 * Math.PI;
     private static final Vec3 VIEW_RIGHT = new Vec3(1, 0, 0);
     private static final Frame CARRY = new Frame(null, 0, 0, false, 0);
@@ -541,14 +541,18 @@ public final class EaRelicHands {
         if (blend <= 0) return;
         Vec3 target = frame.push() > 0 ? targetOnModel(actor, model, partial) : null;
         int side = actor.getMainArm() == HumanoidArm.RIGHT ? 1 : -1;
-        double twist = side * (.25 * frame.loadShoulder() + .14 * frame.pressureBrace() - .34 * frame.push());
+        double thrust = frame.push();
+        double twist = side * (.29 * frame.loadShoulder() + .16 * frame.pressureBrace()
+                - .40 * thrust + .52 * frame.axialTravel());
         if (frame.summoning() && frame.age()<BLADE_OUT && actor instanceof Player player) {
             var hold=EaSignal.held(actor.level(),actor.getId());
             var reachPose=drawOnModel(player,model,partial,drawPlacement(player,hold,frame));
             target=reachPose.grip();
             double keyReach=ease((frame.age()-4)/(KEY_IN-4))*(1-ease((frame.age()-KEY_IN)/14));
             double reach=ease((frame.age()-EaTreasury.REACH)/(BLADE_GRIPPED-EaTreasury.REACH))*(1-frame.swordLift());
-            twist = -side * .80 * Math.max(keyReach, reach);
+            // Follow the seal with the upper body. Walking direction can stay
+            // independent of the view, especially just after a lateral step.
+            twist = model.head.yRot*blend*(1-frame.swordLift()) - side * (.46 * keyReach + .38 * reach);
         }
         if (twist != 0) {
             model.body.yRot+=twist;
@@ -560,10 +564,17 @@ public final class EaRelicHands {
             }
         }
         poseArm(model, actor.getMainArm(), frame, target);
+        // Let the other shoulder counter the draw. Respect an item being used in the other hand.
+        double stance = frame.summoning() ? ease((frame.age()-EaTreasury.GRASP)/26.) : blend;
+        if (actor.getOffhandItem().isEmpty() && stance > 0) {
+            var free = side > 0 ? model.leftArm : model.rightArm;
+            free.xRot = (float)mix(free.xRot, .12 + .24 * thrust - .30 * frame.loadShoulder(), stance);
+            free.zRot = (float)mix(free.zRot, -side * (.12 + .16 * thrust), stance);
+        }
         if (!actor.onGround()) {
-            float steady = (float)(1 - .9 * blend);
-            model.leftLeg.xRot *= steady;
-            model.rightLeg.xRot *= steady;
+            double stride = .074 + .11*thrust + .075*frame.loadShoulder();
+            model.leftLeg.xRot = (float)mix(model.leftLeg.xRot, side*stride, .91*stance);
+            model.rightLeg.xRot = (float)mix(model.rightLeg.xRot, -side*stride, .91*stance);
         }
     }
 
@@ -577,8 +588,8 @@ public final class EaRelicHands {
         double brace=frame.stage()==EaSignal.Stage.HOLD ? frame.fire() : frame.stage()==EaSignal.Stage.RELEASE ? 1 : 0;
         double load = frame.loadShoulder();
         double pitch = -2.08 - .23 * brace + aim * .18 + .31 * recoil - .25 * reaching - .28 * load - .18 * frame.pressureBrace();
-        double yaw = model.head.yRot + side * (.12 + .18 * recoil + .22 * load);
-        double roll = side * (.091 + .10 * frame.keyTurn() * frame.keyOpacity() + .20 * load);
+        double yaw = EaStance.highYaw(side,model.head.yRot,load);
+        double roll = side * (.065 + .10 * frame.keyTurn() * frame.keyOpacity() + .10 * load);
         if (target != null) {
             var bone = new PoseStack();
             model.translateToHand(hand, bone);
@@ -587,11 +598,13 @@ public final class EaRelicHands {
             // Vanilla binds the arm along +Y and rotates ZYX. Forward is -Z, down is +Y.
             double t = frame.summoning() ? 1-frame.swordLift() : frame.delivery();
             if(frame.summoning()) {
-                Vec3 shift=dir.scale(Math.clamp(target.distanceTo(shoulder)-.625,-.11,.11)*t);
+                Vec3 shift=dir.scale(Math.clamp(target.distanceTo(shoulder)-EaStance.WRIST,-.115,.115)*t);
                 arm.setPos(arm.x+(float)(shift.x*16),arm.y+(float)(shift.y*16),arm.z+(float)(shift.z*16));
             } else {
-                Vec3 shift = dir.scale(11 * frame.axialTravel());
+                Vec3 shift = dir.scale(10 * frame.axialTravel());
                 arm.setPos(arm.x+(float)shift.x,arm.y+(float)shift.y,arm.z+(float)shift.z);
+                // The forearm supports the weapon from below, leaving the pommel clear of the sleeve.
+                dir = dir.add(-side*.15, .145, -.065).normalize();
             }
             pitch = mix(pitch, -Math.acos(Math.clamp(dir.y, -1, 1)), t);
             yaw += Mth.wrapDegrees((float)Math.toDegrees(Math.atan2(-dir.x, -dir.z) - yaw)) * Math.PI / 180 * t;
@@ -610,10 +623,13 @@ public final class EaRelicHands {
         Vec3 target = frame.push() > 0 ? targetOnModel(actor, model, partial) : null;
         EaRelic.Placement placement = drawInHand(actor,model,arm,frame,partial,target);
         render(poses, buffers, light, placement, frame, arm, false);
-        if (frame.feeding()) {
+        if (frame.stage()==EaSignal.Stage.HOLD) {
+            rememberPoint(actor,model,EaSignal.held(actor.level(),actor.getId()),partial,placement);
+        } else if (frame.stage()==EaSignal.Stage.RELEASE) {
             var wave = EaSignal.latestRelease(actor.level(), actor.getId());
             if (wave != null) {
-                EaPressure.discharge(poses, buffers, placement, placement.along(EaRelic.TIP + 3.5), frame.age());
+                rememberPoint(actor, model, wave, partial, placement);
+                if(frame.feeding()) EaPressure.discharge(poses, buffers, placement, placement.along(EaRelic.TIP + 3.5), frame.age());
             }
         }
         return true;
@@ -627,6 +643,7 @@ public final class EaRelicHands {
         var arm = actor.getMainArm();
         var placement=drawInHand(actor,model,arm,frame,partial,null);
         render(poses, buffers, light, placement, frame, arm, false);
+        if(frame.age()>=BLADE_OUT) rememberPoint(actor,model,EaSignal.held(actor.level(),actor.getId()),partial,placement);
         return true;
     }
 
@@ -637,7 +654,10 @@ public final class EaRelicHands {
         var hold=EaSignal.held(actor.level(),actor.getId());
         var world=drawPlacement(player,hold,frame);
         var pose=drawOnModel(player,model,partial,world);
-        return blend(pose,held,frame.swordLift());
+        var turning = blend(pose,held,frame.swordLift());
+        // Once the hand closes there is only one grip. The item swap at DRAW_TICKS
+        // uses this exact same bone transform, including on slim and left-handed skins.
+        return new EaRelic.Placement(held.grip(),turning.axis(),turning.right(),turning.scale());
     }
 
     private static EaRelic.Placement drawOnModel(Player actor, PlayerModel<?> model,float partial,EaRelic.Placement world) {
@@ -661,11 +681,26 @@ public final class EaRelicHands {
     }
 
     static Vec3 targetOnModel(Vec3 relativeToFeet, float bodyYaw, float entityScale) {
-        // Invert PlayerRenderer's yaw / mirrored axes / uniform shrink / model-origin translation.
-        double radians = Math.toRadians(bodyYaw), cos = Math.cos(radians), sin = Math.sin(radians);
-        double scale = BODY_SCALE / entityScale;
-        return new Vec3((relativeToFeet.x * cos + relativeToFeet.z * sin) * scale,
-                1.501 - relativeToFeet.y * scale, (relativeToFeet.x * sin - relativeToFeet.z * cos) * scale);
+        return EaStance.modelPoint(relativeToFeet,bodyYaw,entityScale);
+    }
+
+    private record Point(long started, long tick, float partial, Vec3 position) {}
+    private static final java.util.Map<LivingEntity, Point> points = new java.util.WeakHashMap<>();
+
+    private static void rememberPoint(LivingEntity actor, PlayerModel<?> model, EaSignal wave, float partial,
+                                      EaRelic.Placement placement) {
+        if(wave==null) return;
+        float yaw = Mth.rotLerp(partial,actor.yHeadRotO,actor.yHeadRot) - (float)Math.toDegrees(model.head.yRot);
+        Vec3 feet = actor.getPosition(partial);
+        if (actor.isCrouching()) feet = feet.add(0,-actor.getScale()/8,0);
+        Vec3 tip = feet.add(EaStance.feetOffset(placement.along(EaRelic.TIP),yaw,actor.getScale()));
+        points.put(actor,new Point(wave.started(),actor.level().getGameTime(),partial,tip));
+    }
+
+    static Vec3 renderedPoint(LivingEntity actor, EaSignal wave, float partial) {
+        Point p = points.get(actor);
+        return p != null && p.started == wave.started() && p.tick == actor.level().getGameTime()
+                && Math.abs(partial-p.partial)<.002 ? p.position : null;
     }
 
     private static EaRelic.Placement inHand(PlayerModel<?> model, HumanoidArm arm, Frame frame, Vec3 target) {
@@ -673,17 +708,24 @@ public final class EaRelicHands {
         model.translateToHand(arm, bone);
         var hand = bone.last().pose();
         int side = arm == HumanoidArm.RIGHT ? 1 : -1;
-        float rest = (float)(1 - frame.push());
-        Vec3 grip = new Vec3(hand.transformPosition(new Vector3f(-side * .038F * rest, 9.3F / 16, -.020F * rest)));
-        Vec3 carryAxis = new Vec3(hand.transformDirection(new Vector3f(-side * .115F, -.95F, -.33F)));
+        float rest = (float)(1 - frame.raised());
+        Vec3 grip = new Vec3(hand.transformPosition(new Vector3f(-side * .028F * rest, (float)EaStance.WRIST, -.022F * rest)));
+        Vec3 carryAxis = new Vec3(hand.transformDirection(new Vector3f(-side * .23F, -.47F, -.85F)));
         Vec3 forward = target != null ? target.subtract(grip).normalize()
                 : new Vec3(0, 0, -1).xRot(model.head.xRot).yRot(model.head.yRot);
         double load = frame.loadShoulder();
-        Vec3 high = new Vec3(side * (-.028 + .12*load), -.999, -.034 + .21*load).yRot(model.head.yRot * .42F);
-        Vec3 axis = carryAxis.lerp(high, frame.raised()).lerp(forward, frame.push());
-        axis = axis.lerp(forward, .23 * frame.recoil());
+        Vec3 high = new Vec3(-side * (.051 + .044*load), -1, -.055 + .24*load);
+        Vec3 sweep = new Vec3(0,0,-1).yRot(model.head.yRot);
+        // On recovery, carry straight out of the thrust. Returning through
+        // the raised keyframe used to swing the tip back across the face.
+        Vec3 start = frame.delivery()>=1. ? carryAxis : carryAxis.lerp(high, frame.raised());
+        Vec3 axis = EaStance.stroke(start, forward, sweep, frame.push());
         Vec3 carryRight = new Vec3(hand.transformDirection(new Vector3f(1, 0, 0)));
         Vec3 heldRight = VIEW_RIGHT.yRot(model.head.yRot);
+        if(target!=null && forward.horizontalDistanceSqr()>.015) {
+            Vec3 cross = new Vec3(-forward.z,0,forward.x).normalize();
+            heldRight = heldRight.lerp(cross,frame.delivery());
+        }
         Vec3 across = roll(carryRight.lerp(heldRight, frame.raised()), axis, side * .68 * frame.push());
         return new EaRelic.Placement(grip, axis, across, BODY_SCALE);
     }

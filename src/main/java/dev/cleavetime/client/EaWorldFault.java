@@ -144,7 +144,39 @@ record EaWorldFault(Vec3 start, Vec3 end, Vec3 bank, double left, double right,
     }
 
     Vec3 center() { return start.lerp(end, .5); }
+    // Dust is emitted by a measured break, not by the projected ray. Unlike
+    // the low ground haze, this cloud keeps its momentum after the lip gives way.
+    private void plume(VertexConsumer out) {
+        double width=Math.max(left,right);
+        if(width<1.25 || age<=0 || age>48 || distance<3.) return;
+        double size=Math.min(1.,width/5.4);
+        for(int i=0;i<3;i++) {
+            double phase=(seed+.38197*i)%1.;
+            double t=(age-3.2*i)/(32.+9.*phase);
+            if(t<=0 || t>=1.) continue;
+            Vec3 away=bank.scale(phase<.5 ? -1 : 1);
+            double travel=1.-Math.exp(-3.*t);
+            Vec3 origin=start.lerp(end,(i+.12+.73*phase)/3.);
+            Vec3 core=origin.add(away.scale(size*(1.+(4.+9.*phase)*travel)))
+                    .add(0,size*(1.7+8.*phase)*travel-.40,0);
+            double w=size*(1.6+3.1*phase+4.4*travel), h=w*(.64+.48*phase);
+            Vec3 side=EaRift.side(core.normalize()).scale(w);
+            Vec3 crest=core.add(away.scale(w*.44)).add(0,h,0);
+            Vec3 base=core.add(0,-h,0);
+            double opacity=(.52+.30*size)*smooth(t/.15)*(1.-smooth((t-.36)/.64))
+                    *smooth((core.length()-w)/5.);
+            int shade=FastColor.ARGB32.lerp(.86f,surface,0x392632);
+            int lit=FastColor.ARGB32.lerp((float)smooth(t),0xffca84,0x958493);
+            double u=2.+2.*Math.floor(phase*40);
+            vert(out,base.subtract(side),u,0,shade,opacity);
+            vert(out,base.add(side),u+1,0,shade,opacity);
+            vert(out,crest.add(side),u+1,1,lit,opacity);
+            vert(out,crest.subtract(side),u,1,lit,opacity);
+        }
+    }
+
     void dust(VertexConsumer out, ClientLevel level, Vec3 eye) {
+        plume(out);
         if (age <= 2 || age >= 32) return;
         double t = (age - 2) / 30;
         double offset = seed < .5 ? -left : right;
@@ -199,32 +231,39 @@ record EaWorldFault(Vec3 start, Vec3 end, Vec3 bank, double left, double right,
         double t = age - 2.5;
         if (t <= 0 || t >= 31.) return;
         double power = smooth(t / 3.1) * (1 - smooth((t - 13) / 18));
-        double radius = 1.8 + (49 + 82*stored) * (1 - Math.exp(-.072 * t));
+        double radius = 1.8 + (39 + 62*stored) * (1 - Math.exp(-.050 * t));
+        int samples=40;
+        Vec3[] foot=new Vec3[samples+1], directions=new Vec3[samples+1];
+        int[] color={0x553337,0xc97946,0xffca81,0xab9192};
+        double[] density={0,.35,.57,0};
         for (int wing = -1; wing <= 1; wing += 2) {
             Vec3[] prev = new Vec3[4], next = new Vec3[4];
             double pa = 0;
-            for (int i = 0; i <= 16; i++) {
-                double f = i / 16., angle = (f - .5) * 2.65;
+            for (int i=0;i<=samples;i++) {
+                double angle = ((double)i/samples - .5) * 2.65;
                 Vec3 radial = side.scale(wing * Math.cos(angle)).add(ahead.scale(.61 * Math.sin(angle)));
                 double lobe = .88 + .14 * Math.sin(2. * angle + .26 * wing)
                         + .055 * Math.sin(7 * angle + .13 * age);
-                Vec3 pos = groundAt(level, ground.add(radial.scale(radius * lobe)));
-                if (pos == null) {
-                    prev[0] = null;
-                    continue;
-                }
-                pos = pos.subtract(eye);
+                foot[i]=groundAt(level,ground.add(radial.scale(radius*lobe)));
+                directions[i]=radial;
+            }
+            for (int i=0;i<=samples;i++) {
+                if(foot[i]==null) { prev[0]=null; continue; }
+                Vec3 pos=foot[i].subtract(eye), radial=directions[i];
+                double f=(double)i/samples, angle=(f-.5)*2.65;
                 double bank = smooth(f / .20) * (1 - smooth((f - .78) / .22));
-                double h = (1.45 + (4.6+5.4*stored) * bank) * (.75 + .25 * Math.sin(4 * angle + .15 * age));
-                // Dust slides along the terrain behind the overhanging, sunlit crest.
+                // A tower, treetop or newly opened cliff breaks the rolling front.
+                // Feather both sides of the break before the missing strip.
+                if(i>0 && i<samples) {
+                    bank*=support(foot[i],foot[i-1])*support(foot[i],foot[i+1]);
+                }
+                double h = (1.1 + (3.6+4.1*stored)*bank)*(.86+.14*Math.sin(5*angle+.15*age));
                 double curl=smooth(t/7.)*(1-smooth((t-13)/15.));
                 next[0] = pos.subtract(radial.scale(4.9+.20*t)).add(0, .08, 0);
-                next[1] = pos.subtract(radial.scale(2.2)).add(0, h * .70, 0);
-                next[2] = pos.add(radial.scale(1.6*curl)).add(0, h, 0);
-                next[3] = pos.add(radial.scale(1.20)).add(0, .10, 0);
+                next[1] = pos.subtract(radial.scale(2.2)).add(0, h*.38, 0);
+                next[2] = pos.add(radial.scale(1.6*curl)).add(0, h*.70, 0);
+                next[3] = pos.subtract(radial.scale(.60)).add(0, h*1.22, 0);
                 if (prev[0] != null && Math.abs(prev[0].y - next[0].y) <= 3.) {
-                    int[] color = {0x563d3e, 0xaf7550, 0xffdb89, 0xc29a72};
-                    double[] density = {.06, .39, .91, .08};
                     for (int k = 0; k < 3; k++) {
                         vert(out, prev[k], (i-1)*.74-t*.19, 14 + k/3., color[k], density[k]*pa*power);
                         vert(out, next[k], i*.74-t*.19, 14 + k/3., color[k], density[k]*bank*power);
@@ -235,6 +274,10 @@ record EaWorldFault(Vec3 start, Vec3 end, Vec3 bank, double left, double right,
                 Vec3[] swap = prev; prev = next; next = swap; pa = bank;
             }
         }
+    }
+
+    private static double support(Vec3 here, Vec3 neighbor) {
+        return neighbor==null ? 0 : 1-smooth((Math.abs(here.y-neighbor.y)-1.)/2.);
     }
 
     private static Vec3 groundAt(ClientLevel level, Vec3 p) {

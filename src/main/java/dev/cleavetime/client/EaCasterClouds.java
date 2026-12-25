@@ -19,7 +19,8 @@ final class EaCasterClouds {
     static final int MAX_FIELDS = 4;
     static final int RELEASE_END = EaCast.IGNITION_TICKS + EaRift.BEAM_END + 3;
     private static final int CANCEL_END = 12;
-    record Field(Vec3 center, double time, double charge, double cover, double stored, double seed, double deck, Vec3 outlet) {}
+    record Field(Vec3 center, double time, double charge, double cover, double stored, double seed,
+                 double deck, Vec3 outlet, double flight) {}
     private record Cast(int actor, long start) {}
     private record Held(Field field, double lastSeen) {}
     private static final Map<Cast, Held> held = new HashMap<>();
@@ -55,7 +56,7 @@ final class EaCasterClouds {
             if (center.distanceToSqr(eye) > 240 * 240) continue;
             double flight = since - EaCast.IGNITION_TICKS;
             // The first wave parts the wind. The revolving cloud eye stays open while the rotor feeds.
-            double fade = (1 - .24 * smooth(flight / 22.)) * (1 - smooth((since - RELEASE_END + 20.) / 20.));
+            double fade = (1 - .08 * smooth(flight / 22.)) * (1 - smooth((since - RELEASE_END + 20.) / 20.));
             active.merge(signal.actor(), field(world, signal, center, now, signal.chargedTicks(), fade), EaCasterClouds::overlap);
         }
         var iter = held.entrySet().iterator();
@@ -72,7 +73,7 @@ final class EaCasterClouds {
             Field f = memory.field;
             Vec3 center = actor.getEyePosition(partial);
             active.merge(entry.getKey().actor, new Field(center, now, f.charge * fade, f.cover * fade, f.stored,
-                    f.seed, f.deck + f.center.y - center.y, Vec3.ZERO), EaCasterClouds::overlap);
+                    f.seed, f.deck + f.center.y - center.y, Vec3.ZERO, 0), EaCasterClouds::overlap);
         }
         var fields = new ArrayList<>(active.values());
         fields.sort(Comparator.comparingDouble(f -> f.center.distanceToSqr(eye)));
@@ -82,7 +83,8 @@ final class EaCasterClouds {
 
     private static Field overlap(Field a, Field b) {
         return new Field(a.center, a.time, Math.max(a.charge,b.charge), Math.max(a.cover,b.cover),
-                Math.max(a.stored,b.stored), a.seed, a.deck, a.outlet.lengthSqr()>b.outlet.lengthSqr() ? a.outlet : b.outlet);
+                Math.max(a.stored,b.stored), a.seed, a.deck, a.outlet.lengthSqr()>b.outlet.lengthSqr() ? a.outlet : b.outlet,
+                Math.max(a.flight,b.flight));
     }
 
     private static Field field(ClientLevel world, EaSignal cast, Vec3 center, double now, double charged, double fade) {
@@ -105,7 +107,8 @@ final class EaCasterClouds {
                 ? cast.direction().scale(.60*smooth((releaseAge-2)/5.)
                 +.40*smooth((releaseAge-EaCast.IGNITION_TICKS+1)/8.)) : Vec3.ZERO;
         return new Field(center, now, wind * fade, cover * fade, stored, cast.actor() * 2.41,
-                Float.isFinite(cloudY) ? cloudY - center.y : 0, outlet);
+                Float.isFinite(cloudY) ? cloudY - center.y : 0, outlet,
+                cast.stage()==EaSignal.Stage.RELEASE ? Math.max(0,releaseAge-EaCast.IGNITION_TICKS) : 0);
     }
 
     // Each bank covers only a sector. The cross-section rolls from a trailing skirt over
@@ -183,7 +186,7 @@ final class EaCasterClouds {
         if (cut == 0) return 1;
         double along=Math.max(0,local.dot(heading));
         double gap=Math.sqrt(Math.max(0,local.lengthSqr()-along*along));
-        return 1-cut*smooth((8+.55*along-gap)/(5+.23*along))*smooth(along/7);
+        return 1-cut*smooth((11+.58*along-gap)/(6+.27*along))*smooth(along/6);
     }
 
     // A thin trail peels off the lee side of each of the four inner banks. Both ends
@@ -256,12 +259,17 @@ final class EaCasterClouds {
         double radius = (b.near + (b.far - b.near)*u + .09*b.width*wave)
                 * (1.65-.68*f.charge-.29*f.stored*f.charge + .38*pressure*u*u);
         double breadth = (.026+.974*Math.pow(arch,.72))*b.width*(1+.14*wave)*(1+.38*pressure);
-        double roll = (.36+.29*pressure)*Math.sin(u*6.2-t*.033+seed);
+        // Delay by the undisturbed distance of each bank. The inner lip folds up
+        // first, then the gust reaches the high deck and leaves a wake downwind.
+        double arrival = f.flight - radius / (3.4 + 2.7*f.stored);
+        double crest = pressure*smooth(arrival/4.5)*(1-smooth((arrival-5.)/16.));
+        double wake = pressure*smooth(arrival/14.)*(1-smooth((arrival-73.)/32.));
+        double roll = (.36+.34*pressure)*Math.sin(u*6.2-t*.033+seed) - .65*crest;
         double bend = -1.04+3.05*v+roll;
         // Tighten the radius without unwinding the bank. Both tips must still
         // overlap the next sector at full pressure, even seen from the side.
         double angle = b.angle + f.seed + t*b.rate + b.arc*u + pressure*(1.03+.43*u) + .036*wave
-                + arch*(.15+.11*pressure)*Math.sin(bend);
+                + arch*(.15+.11*pressure)*Math.sin(bend) + .23*crest + .35*wake;
         double r = Math.max(7.2,radius + breadth*(1.39*(v-.50)+.52*Math.cos(bend)));
         double rise=.19*b.width*wave+breadth*((.78+.17*pressure)*Math.sin(bend)-.29*(v-.5));
         double y;
@@ -275,7 +283,11 @@ final class EaCasterClouds {
             double breaking=Math.sin(u*Math.PI)*(.5+.5*Math.sin(7.6*u-.022*t+seed));
             y=.54*b.y+b.rise*u+.69*rise+.16*b.width*breaking;
         }
-        return f.center.add(r*Math.cos(angle), y, r*Math.sin(angle));
+        double cos=Math.cos(angle), sin=Math.sin(angle);
+        double outflow=smooth(.38+.62*(cos*f.outlet.x+sin*f.outlet.z));
+        r += (5.5+.21*b.width)*crest + (3.+7.*outflow)*wake;
+        y += (b.y>0 ? 1 : -.46)*((4.+.22*b.width)*crest + outflow*5.*wake);
+        return f.center.add(r*cos, y, r*sin);
     }
     private static void vertex(VertexConsumer out, Vec3 p, float u, float v, int rgba) {
         out.addVertex((float)p.x, (float)p.y, (float)p.z).setUv(u,v).setColor(rgba);

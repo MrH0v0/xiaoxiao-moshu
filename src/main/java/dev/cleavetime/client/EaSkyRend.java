@@ -25,36 +25,69 @@ final class EaSkyRend {
             if(distance>185) continue;
             var hold=EaSignal.held(world,actor.getId());
             var release=EaSignal.latestRelease(world,actor.getId());
-            double energy=0, point=0;
+            boolean ownView=camera.getEntity()==actor && !camera.isDetached();
+            double energy=0, point=0, stored=0;
             if(hold!=null) {
-                double readiness=(now-hold.started())/hold.readyTicks();
-                energy=smooth((readiness-.70)/.30);
+                double chargeAge=now-hold.started();
+                double begin=hold.summoning() ? EaCast.DRAW_TICKS : 0;
+                energy=smooth((chargeAge-begin)/(hold.readyTicks()-begin));
+                stored=EaCast.overdrive(hold.powerAt(chargeAge));
             } else if(release!=null) {
                 double age=now-release.started();
                 if (age>6 && age<EaCast.IGNITION_TICKS+8) {
                     Vec3 mouth=EaColumn.mouth(release,world,partial);
-                    if (camera.getEntity()==actor && !camera.isDetached())
-                        mouth=EaRelicHands.muzzleForWorld(release,camera,mouth);
+                    if(ownView) mouth=EaRelicHands.muzzleForWorld(release,camera,mouth);
                     corona(out,mouth.subtract(eye),release.direction(),age,release.actor());
                 }
                 if(age>=0 && age<EaCast.IGNITION_TICKS+3) {
                     point=EaRelicHands.releaseStroke(age);
+                    stored=EaCast.overdrive(release.power())*(1.-point);
                     energy=1-smooth((age-EaCast.IGNITION_TICKS)/3.);
                 }
             }
-            if(distance<20 || energy<.01) continue;
+            if(ownView || energy<.01) continue;
             Vec3 forward=actor.getViewVector(partial);
             int side=actor.getMainArm()==HumanoidArm.RIGHT ? 1 : -1;
-            Vec3 tip=center.add(EaRift.side(forward).scale(.42*side)).add(forward.scale(.22)).add(0,1.0,0);
-            if(point>0) tip=tip.lerp(EaColumn.mouth(release,world,partial),point);
+            Vec3 tip=EaRelicHands.renderedPoint(actor,hold!=null ? hold : release,partial);
+            if(tip==null) {
+                tip=center.add(EaRift.side(forward).scale(.52*side)).add(forward.scale(.36))
+                        .add(0,EaRelic.TIP*actor.getScale(),0);
+                if(point>0) tip=tip.lerp(EaColumn.mouth(release,world,partial),point);
+            }
             var block=world.clip(new ClipContext(eye,tip,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,camera.getEntity()));
-            if(block.getType()!=HitResult.Type.MISS && eye.distanceTo(block.getLocation())<distance-2) continue;
+            if(block.getType()!=HitResult.Type.MISS && eye.distanceTo(block.getLocation())<eye.distanceTo(tip)-.3) continue;
             Vec3 p=tip.subtract(eye);
-            double w=(2.15+.047*Math.min(distance,140))*energy;
-            double alpha=energy*smooth((distance-20)/18.);
+            double far=smooth((distance-4)/26.);
+            double w=(.42+.91*stored+far*(1.42+.047*Math.min(distance,140)))*energy;
+            double alpha=energy*(.81+.19*far);
+            if(hold!=null && stored>.015) {
+                intake(out,p,now-hold.started(),actor.getId(),stored,side);
+            }
             for(int k=0;k<4;k++) {
                 int x=k==1 || k==2 ? 1 : -1, y=k<2 ? -1 : 1;
                 point(out,p.add(screenRight.scale(x*w*(2.7+3.9*point))).add(screenUp.scale(y*w*(.88+1.05*point))),x,61+y,0xffffff,alpha);
+            }
+        }
+    }
+
+    // Individual currents wind in from different heights. The last bright
+    // segment lands at the moving tip, so the silhouette remains readable.
+    private static void intake(VertexConsumer out, Vec3 tip, double time, int actor, double stored, int hand) {
+        for(int lane=0;lane<5;lane++) {
+            double phase=time/(17.+2*lane)+.38197*lane;
+            double front=phase-Math.floor(phase);
+            double seed=actor*1.67+lane*2.4+Math.floor(phase)*.91;
+            double size=(1.6+8.*stored)*(.77+.23*Math.cos(seed));
+            Vec3 last=tip;
+            for(int i=1;i<=27;i++) {
+                double t=i/27., r=size*t*t;
+                double a=seed+hand*(3.4*t-.046*time+.12*Math.cos(10*t-seed));
+                Vec3 p=tip.add(r*Math.cos(a),r*(.21+.38*Math.sin(seed))+.38*Math.sin(5*t),r*Math.sin(a));
+                double pulse=Math.exp(-11.*Math.abs(t+front-1.));
+                double power=stored*(1.-smooth((t-.52)/.48))*(.23+.76*pulse)
+                        *smooth(front/.09)*smooth((1.-front)/.065);
+                arc(out,last,p,(.030+.086*pulse+.092*t)*(.46+.54*stored),power);
+                last=p;
             }
         }
     }

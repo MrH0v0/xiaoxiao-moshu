@@ -341,8 +341,15 @@ final class EaTreasury {
     private static Vec3 openingForward(EaSignal signal,Player player,float partial) {
         Vec3 sight=signal==null ? player.getViewVector(partial) : signal.direction();
         Vec3 horizontal=new Vec3(sight.x,0,sight.z);
-        return horizontal.lengthSqr()>.0001 ? horizontal.normalize()
+        Vec3 initial=horizontal.lengthSqr()>.0001 ? horizontal.normalize()
                 : Vec3.directionFromRotation(0,player.getViewYRot(partial));
+        if(signal==null) return initial;
+        double age=player.level().getGameTime()+partial-signal.started();
+        if(age<=KEY_RETREATS) return initial;
+        // Body yaw can stay turned after strafing, including in first person.
+        float yaw=player.getViewYRot(partial);
+        return EaStance.reachBearing(initial,yaw,player.getMainArm()==HumanoidArm.RIGHT?1:-1,
+                smooth((age-KEY_RETREATS)/(HILT_APPEARS-KEY_RETREATS)));
     }
 
     private static Vec3 seat(EaSignal signal,Player player,double age) {
@@ -356,7 +363,9 @@ final class EaTreasury {
         Vec3 drift=feet.subtract(anchor);
         // Small movements and head turns leave the gate hanging in space. Beyond arm's
         // reach let it travel with the caster, including the optional ascent.
-        double slack=.22*scale;
+        // As the hand closes, take up the slack left by walking past the hanging gate.
+        // The keyed seal remains suspended until the reach begins.
+        double slack=(.22-.19*smooth((age-REACH)/(GRASP-REACH)))*scale;
         if(drift.length()>slack) anchor=feet.subtract(drift.normalize().scale(slack));
         return anchor.add(0,player.getEyeHeight()+.035*scale,0).add(forward.scale(.69*scale))
                 .add(right.scale(side*.29*scale));
