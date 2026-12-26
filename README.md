@@ -1,10 +1,8 @@
 # 小小魔术
 
-已发布试玩包适用 Minecraft Java **1.21.1** · NeoForge **21.1.268** · 生存与创造 · [主线 0.9.8-dev](src/main/resources/META-INF/neoforge.mods.toml)
+Minecraft Java **1.21 至 1.21.11** · NeoForge · 生存与创造 · [主线 0.9.8-dev](src/main/resources/META-INF/neoforge.mods.toml)
 
-源码支持 Minecraft Java **1.21 至 1.21.11** 的全部 12 个正式版本。每版单独打包，请按文件名末尾的游戏版本选择 JAR。[查看 NeoForge 对应表和构建方法](docs/VERSIONING.md#游戏版本兼容)
-
-**[下载 0.9.8 开发试玩包 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g4f944ec80a7d/cleavetime-0.9.8-dev.g4f944ec80a7d.jar)** · [预发布说明与校验信息](https://github.com/MrH0v0/xiaoxiao-moshu/releases/tag/v0.9.8-dev.g4f944ec80a7d) · [全部版本](https://github.com/MrH0v0/xiaoxiao-moshu/releases)
+**[按游戏版本下载 0.9.8 开发试玩包](#下载)** · [预发布说明](https://github.com/MrH0v0/xiaoxiao-moshu/releases/tag/v0.9.8-dev.g31ab0ca5b818) · [SHA-256 校验值](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/SHA256SUMS.txt) · [全部版本](https://github.com/MrH0v0/xiaoxiao-moshu/releases)
 
 [更新日志](CHANGELOG.md) · [安装](#安装) · [创造物品栏](#创造物品栏) · [选法术](#选法术) · [刻刻帝](#刻刻帝) · [法术图鉴](docs/showcase/README.md)
 
@@ -22,9 +20,32 @@
 
 这次还调整了双圣剑、爆裂魔法、炽天覆七重圆环、禁式·天渊折界和相位切割。[查看完整更新与升级注意事项](CHANGELOG.md)
 
+## 下载
+
+先在启动器里确认 Minecraft Java 版本，再下载对应行的 **一个** JAR。表中列出实际测试使用的 NeoForge 版本，带 `beta` 的是测试版。
+
+| Minecraft Java | NeoForge | 下载 |
+| --- | --- | --- |
+| **1.21.11** | `21.11.48` | [下载 1.21.11 版 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.11.jar) |
+| **1.21.10** | `21.10.64` | [下载 1.21.10 版 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.10.jar) |
+| **1.21.9** | `21.9.16-beta` | [下载 1.21.9 版 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.9.jar) |
+| **1.21.8** | `21.8.57` | [下载 1.21.8 版 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.8.jar) |
+| **1.21.7** | `21.7.25-beta` | [下载 1.21.7 版 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.7.jar) |
+| **1.21.6** | `21.6.20-beta` | [下载 1.21.6 版 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.6.jar) |
+| **1.21.5** | `21.5.101` | [下载 1.21.5 版 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.5.jar) |
+| **1.21.4** | `21.4.161` | [下载 1.21.4 版 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.4.jar) |
+| **1.21.3** | `21.3.100` | [下载 1.21.3 版 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.3.jar) |
+| **1.21.2** | `21.2.1-beta` | [下载 1.21.2 版 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.2.jar) |
+| **1.21.1** | `21.1.268` | [下载 1.21.1 版 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.1.jar) |
+| **1.21** | `21.0.167` | [下载 1.21 版 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.jar) |
+
+[构建方法与兼容说明](docs/VERSIONING.md#游戏版本兼容) · [各版本测试记录](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/record.json)
+
 ## 安装
 
-先备份存档，移走旧版 JAR，把对应游戏版本的包放进实例的 `mods` 文件夹。已发布的[试玩包](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g4f944ec80a7d/cleavetime-0.9.8-dev.g4f944ec80a7d.jar)适用于 1.21.1。联机时客户端和服务端使用同一份 JAR。法术默认可以永久改变地形。
+先备份存档，移走旧版 JAR，把[对应游戏版本的包](#下载)放进实例的 `mods` 文件夹。联机时客户端和服务端的游戏版本、模组 JAR 都要一致。法术默认可以永久改变地形，建议先了解[地形破坏开关](#地形破坏开关)。
+
+需要回退时，可以从[上一次 1.21.1 预发布](https://github.com/MrH0v0/xiaoxiao-moshu/releases/tag/v0.9.8-dev.g4f944ec80a7d)下载旧包。跨游戏版本回退请使用升级前的存档备份。
 
 [0.6.0 历史试玩包](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/cleavetime-0.6.0-dev.g3c0fea3aa564.jar)对应[初版宣传片《炽天覆七重圆环与双圣剑》](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/ward-twin-swords-1080p60.mp4)，尚未加入「小小魔术」和「王之财宝」两个创造栏分页。
 
