@@ -1,8 +1,8 @@
 # 小小魔术
 
-Minecraft Java **1.21 至 1.21.11** · NeoForge · 生存与创造 · [主线 0.9.8-dev](src/main/resources/META-INF/neoforge.mods.toml)
+Minecraft Java **1.21 至 1.21.11** · NeoForge / Fabric · 生存与创造 · [主线 0.9.8-dev](src/main/resources/META-INF/neoforge.mods.toml)
 
-**[按游戏版本下载 0.9.8 开发试玩包](#下载)** · [预发布说明](https://github.com/MrH0v0/xiaoxiao-moshu/releases/tag/v0.9.8-dev.g31ab0ca5b818) · [SHA-256 校验值](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/SHA256SUMS.txt) · [全部版本](https://github.com/MrH0v0/xiaoxiao-moshu/releases)
+**[按版本下载 0.9.8 开发试玩包](#下载)** · [Fabric 预发布](https://github.com/MrH0v0/xiaoxiao-moshu/releases/tag/v0.9.8-dev.ge483fa696363) · [NeoForge 预发布](https://github.com/MrH0v0/xiaoxiao-moshu/releases/tag/v0.9.8-dev.g31ab0ca5b818) · [全部版本](https://github.com/MrH0v0/xiaoxiao-moshu/releases)
 
 [更新日志](CHANGELOG.md) · [安装](#安装) · [创造物品栏](#创造物品栏) · [选法术](#选法术) · [刻刻帝](#刻刻帝) · [法术图鉴](docs/showcase/README.md)
 
@@ -22,34 +22,37 @@ Minecraft Java **1.21 至 1.21.11** · NeoForge · 生存与创造 · [主线 0.
 
 ## 下载
 
-先在启动器里确认 Minecraft Java 版本，再下载对应行的 **一个** JAR。表中列出实际测试使用的 NeoForge 版本，带 `beta` 的是测试版。
+先在启动器里确认 **Minecraft Java 版本和加载器**，再从对应行选一个模组。Fabric 和 NeoForge 不能混装。
 
-| Minecraft Java | NeoForge | 下载 |
-| --- | --- | --- |
-| **1.21.11** | `21.11.48` | [下载 1.21.11 版 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.11.jar) |
-| **1.21.10** | `21.10.64` | [下载 1.21.10 版 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.10.jar) |
-| **1.21.9** | `21.9.16-beta` | [下载 1.21.9 版 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.9.jar) |
-| **1.21.8** | `21.8.57` | [下载 1.21.8 版 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.8.jar) |
-| **1.21.7** | `21.7.25-beta` | [下载 1.21.7 版 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.7.jar) |
-| **1.21.6** | `21.6.20-beta` | [下载 1.21.6 版 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.6.jar) |
-| **1.21.5** | `21.5.101` | [下载 1.21.5 版 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.5.jar) |
-| **1.21.4** | `21.4.161` | [下载 1.21.4 版 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.4.jar) |
-| **1.21.3** | `21.3.100` | [下载 1.21.3 版 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.3.jar) |
-| **1.21.2** | `21.2.1-beta` | [下载 1.21.2 版 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.2.jar) |
-| **1.21.1** | `21.1.268` | [下载 1.21.1 版 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.1.jar) |
-| **1.21** | `21.0.167` | [下载 1.21 版 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.jar) |
+- **Fabric**　安装 [Fabric Loader](https://fabricmc.net/use/installer/) `0.20.1`，下载同一行的 **Fabric JAR 和 Fabric API**，一起放进 `mods`。
+- **NeoForge**　按右栏版本安装 NeoForge，只下载 **NeoForge JAR**。标有 `beta` 的 NeoForge 为测试版。
 
-[构建方法与兼容说明](docs/VERSIONING.md#游戏版本兼容) · [各版本测试记录](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/record.json)
+| Minecraft Java | Fabric 模组 | Fabric API（必装） | NeoForge 模组 | NeoForge 版本 |
+| --- | --- | --- | --- | --- |
+| **1.21.11** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.ge483fa696363/cleavetime-0.9.8-dev.ge483fa696363-fabric-mc1.21.11.jar) | [0.141.7+1.21.11](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.141.7+1.21.11/fabric-api-0.141.7+1.21.11.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.11.jar) | `21.11.48` |
+| **1.21.10** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.ge483fa696363/cleavetime-0.9.8-dev.ge483fa696363-fabric-mc1.21.10.jar) | [0.138.4+1.21.10](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.138.4+1.21.10/fabric-api-0.138.4+1.21.10.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.10.jar) | `21.10.64` |
+| **1.21.9** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.ge483fa696363/cleavetime-0.9.8-dev.ge483fa696363-fabric-mc1.21.9.jar) | [0.134.1+1.21.9](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.134.1+1.21.9/fabric-api-0.134.1+1.21.9.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.9.jar) | `21.9.16-beta` |
+| **1.21.8** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.ge483fa696363/cleavetime-0.9.8-dev.ge483fa696363-fabric-mc1.21.8.jar) | [0.136.1+1.21.8](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.136.1+1.21.8/fabric-api-0.136.1+1.21.8.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.8.jar) | `21.8.57` |
+| **1.21.7** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.ge483fa696363/cleavetime-0.9.8-dev.ge483fa696363-fabric-mc1.21.7.jar) | [0.129.0+1.21.7](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.129.0+1.21.7/fabric-api-0.129.0+1.21.7.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.7.jar) | `21.7.25-beta` |
+| **1.21.6** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.ge483fa696363/cleavetime-0.9.8-dev.ge483fa696363-fabric-mc1.21.6.jar) | [0.128.2+1.21.6](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.128.2+1.21.6/fabric-api-0.128.2+1.21.6.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.6.jar) | `21.6.20-beta` |
+| **1.21.5** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.ge483fa696363/cleavetime-0.9.8-dev.ge483fa696363-fabric-mc1.21.5.jar) | [0.128.2+1.21.5](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.128.2+1.21.5/fabric-api-0.128.2+1.21.5.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.5.jar) | `21.5.101` |
+| **1.21.4** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.ge483fa696363/cleavetime-0.9.8-dev.ge483fa696363-fabric-mc1.21.4.jar) | [0.119.4+1.21.4](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.119.4+1.21.4/fabric-api-0.119.4+1.21.4.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.4.jar) | `21.4.161` |
+| **1.21.3** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.ge483fa696363/cleavetime-0.9.8-dev.ge483fa696363-fabric-mc1.21.3.jar) | [0.114.1+1.21.3](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.114.1+1.21.3/fabric-api-0.114.1+1.21.3.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.3.jar) | `21.3.100` |
+| **1.21.2** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.ge483fa696363/cleavetime-0.9.8-dev.ge483fa696363-fabric-mc1.21.2.jar) | [0.106.1+1.21.2](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.106.1+1.21.2/fabric-api-0.106.1+1.21.2.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.2.jar) | `21.2.1-beta` |
+| **1.21.1** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.ge483fa696363/cleavetime-0.9.8-dev.ge483fa696363-fabric-mc1.21.1.jar) | [0.116.19+1.21.1](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.116.19+1.21.1/fabric-api-0.116.19+1.21.1.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.1.jar) | `21.1.268` |
+| **1.21** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.ge483fa696363/cleavetime-0.9.8-dev.ge483fa696363-fabric-mc1.21.jar) | [0.102.0+1.21](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.102.0+1.21/fabric-api-0.102.0+1.21.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/cleavetime-0.9.8-dev.g31ab0ca5b818-mc1.21.jar) | `21.0.167` |
+
+[Fabric 校验值](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.ge483fa696363/SHA256SUMS.txt) · [Fabric 测试记录](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.ge483fa696363/record.json) · [NeoForge 校验值](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/SHA256SUMS.txt) · [NeoForge 测试记录](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g31ab0ca5b818/record.json) · [构建与兼容说明](docs/VERSIONING.md#游戏版本兼容)
 
 ## 安装
 
-先备份存档，移走旧版 JAR，把[对应游戏版本的包](#下载)放进实例的 `mods` 文件夹。联机时客户端和服务端的游戏版本、模组 JAR 都要一致。法术默认可以永久改变地形，建议先了解[地形破坏开关](#地形破坏开关)。
+两个加载器均使用 Java 21。先备份存档，移走旧版模组，再按[下载表](#下载)安装。联机时，客户端与服务端的游戏版本、加载器、模组和依赖版本应保持一致。法术默认可以永久改变地形，建议先了解[地形破坏开关](#地形破坏开关)。
 
-需要回退时，可以从[上一次 1.21.1 预发布](https://github.com/MrH0v0/xiaoxiao-moshu/releases/tag/v0.9.8-dev.g4f944ec80a7d)下载旧包。跨游戏版本回退请使用升级前的存档备份。
+需要回退 NeoForge 1.21.1 时，可以从[历史预发布](https://github.com/MrH0v0/xiaoxiao-moshu/releases/tag/v0.9.8-dev.g4f944ec80a7d)下载旧包。跨游戏版本回退请使用升级前的存档备份。
 
 [0.6.0 历史试玩包](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/cleavetime-0.6.0-dev.g3c0fea3aa564.jar)对应[初版宣传片《炽天覆七重圆环与双圣剑》](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/ward-twin-swords-1080p60.mp4)，尚未加入「小小魔术」和「王之财宝」两个创造栏分页。
 
-自行构建需使用 JDK 21，构建 1.21.2 及以后版本还需 Python 3.11+。默认运行 `.\gradlew.bat jar`（Windows）或 `./gradlew jar`（macOS / Linux）会在 `build/libs/` 生成 1.21.1 版。例如使用 **Minecraft 1.21.11** 时，安装 NeoForge **21.11.48**，在项目根目录运行 `.\gradlew.bat '-PminecraftVersion=1.21.11' jar`，取用 `build/mc1.21.11/libs/` 下文件名以 `-mc1.21.11.jar` 结尾的包。
+自行构建请参阅 [Fabric 构建与安装](docs/VERSIONING.md#fabric-构建与安装)和 [NeoForge 构建与兼容说明](docs/VERSIONING.md#游戏版本兼容)。在项目根目录运行 `python tools/fabric_build.py 1.21.11` 可构建并测试 Fabric 1.21.11。默认的 `.\gradlew.bat jar`（Windows）或 `./gradlew jar`（macOS / Linux）生成 NeoForge 1.21.1 包。
 
 ## 地形破坏开关
 
