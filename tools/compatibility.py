@@ -1,4 +1,4 @@
-"""Run local, version-isolated NeoForge checks on the working tree. Never tag or publish."""
+"""Run local version checks on one or both loaders. Never tag or publish."""
 import argparse
 import json
 import os
@@ -6,10 +6,12 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tomllib
 from zipfile import BadZipFile, ZipFile
 
 from checkpoint import DESCRIPTOR, ROOT, digest, inspect
+from port import input_digest
 
 
 TARGETS = json.loads((ROOT / "gradle/minecraft-targets.json").read_bytes())
@@ -91,6 +93,7 @@ def collect(row):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--loader", choices=("neoforge", "fabric", "both"), default="neoforge")
     parser.add_argument("--probe", action="store_true", help="check compilation only, without replacing GameTest reports")
     parser.add_argument("--offline", action="store_true", help="use populated Gradle caches")
     parser.add_argument("versions", nargs="*", help="default: all supported versions")
@@ -99,6 +102,44 @@ def main():
     if unknown := set(args.versions) - targets.keys():
         parser.error(f"Unsupported: {sorted(unknown)}. Choose from {list(targets)}")
 
+    if args.loader == "neoforge":
+        return neoforge(args, targets)
+    fabric = [sys.executable, "-B", "tools/fabric_build.py"]
+    if args.offline:
+        fabric.append("--offline")
+    if args.probe:
+        fabric.append("--package-only")
+    if args.loader == "fabric":
+        return subprocess.call(fabric + args.versions, cwd=ROOT)
+
+    versions = args.versions or list(targets)
+    result = OUT / ("matrix.json" if set(versions) == targets.keys() else "matrix-partial.json")
+    if not args.probe:
+        result.unlink(missing_ok=True)
+    before = input_digest()
+    status = neoforge(args, targets)
+    fabric_status = subprocess.call(fabric + args.versions, cwd=ROOT)
+    if input_digest() != before:
+        print("Sources changed during the combined run. Recheck this set before distribution.", file=sys.stderr)
+        return 1
+    if status or fabric_status or args.probe:
+        return status or fabric_status
+    rows = []
+    for mc in versions:
+        records = [json.loads((folder / f"mc{mc}.json").read_bytes()) for folder in (OUT, OUT / "fabric")]
+        for record in records:
+            jar = ROOT / record["jar"]
+            if digest(jar) != record["sha256"] or record["minecraft"] != mc:
+                raise ValueError(f"Changed output for {mc}: {jar}")
+        if records[0]["tests"] != records[1]["tests"]:
+            raise ValueError(f"Different GameTest coverage for {mc}")
+        rows.extend(records)
+    result.write_text(json.dumps(dict(inputs=before, builds=rows), indent=2) + "\n", encoding="utf8")
+    print(f"Verified {len(rows)} JARs: {result}")
+    return 0
+
+
+def neoforge(args, targets):
     output = OUT / "compile" if args.probe else OUT
     output.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()

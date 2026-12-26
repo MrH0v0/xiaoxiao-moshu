@@ -8,3 +8,4 @@ gradlew text eol=lf
 *.ogg binary
 *.nbt binary
 *.zip binary
+tools/fabric/generate.py export-subst

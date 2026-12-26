@@ -304,7 +304,9 @@ public final class FoldGameTests {
         }
     }
 
-    @GameTest(template="arena",batch="cleavetime_fold")
+    // The walker fixtures also snap to chunk centers. Their hostile mobs can be
+    // six blocks above this empty field, inside the 16-block targeting radius.
+    @GameTest(template="arena",batch="cleavetime_fold_empty")
     public static void automaticFoldSuspendsIncomingFlightAndReleasesIt(GameTestHelper test) {
         try (var mine=new Mine(test,142,true)) {
             var level=test.getLevel();

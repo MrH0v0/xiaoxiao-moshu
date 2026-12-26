@@ -36,6 +36,36 @@ def inspect(jar, version, commit):
             raise ValueError("JAR integrity, version or source revision mismatch")
 
 
+def verify_fabric(folder, record):
+    commit, version = record["commit"], record["version"]
+    config = json.loads(git("show", f"{commit}:gradle/fabric-targets.json"))
+    if (not config["targets"] or config["targets"].keys() != record["targets"].keys()
+            or record["fabricloader"] != config["loader"]
+            or ("-dev." in version and not version.endswith(".g" + commit[:12]))):
+        raise ValueError("Fabric checkpoint differs from the tagged revision")
+    checksums = []
+    for mc, target in config["targets"].items():
+        item = record["targets"][mc]
+        jar = folder / f"cleavetime-{version}-fabric-mc{mc}.jar"
+        log = folder / f"gametest-mc{mc}.log"
+        xml = folder / f"gametest-mc{mc}.xml"
+        if (digest(jar) != item["jar_sha256"] or digest(log) != item["log_sha256"]
+                or digest(xml) != item["xml_sha256"] or item["gametests"] <= 0
+                or item["fabric_api"] != target["api"]):
+            raise ValueError(f"Fabric checkpoint files differ from the Git tag for {mc}")
+        with ZipFile(jar) as z:
+            mod = json.loads(z.read("fabric.mod.json"))
+            if (z.testzip() or mod["id"] != "cleavetime" or mod["version"] != version
+                    or mod["depends"]["minecraft"] != mc
+                    or mod["depends"]["fabricloader"] != ">=" + config["loader"]
+                    or mod["depends"]["fabric-api"] != ">=" + target["api"]):
+                raise ValueError(f"Fabric JAR metadata mismatch for {mc}")
+        checksums.append(f"{item['jar_sha256']}  {jar.name}")
+    if (folder / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines() != checksums:
+        raise ValueError("Checksum list differs from the Git tag")
+    print(f"Verified v{version} | Fabric | {len(checksums)} Minecraft versions")
+
+
 def verify(tag):
     if not re.fullmatch(TAG, tag):
         raise ValueError("Expected a checkpoint tag")
@@ -47,6 +77,8 @@ def verify(tag):
     if (record != json.loads((folder / "record.json").read_bytes()) or
             record["commit"] != commit or record["version"] != version):
         raise ValueError("Checkpoint record differs from the Git tag")
+    if record.get("loader") == "fabric":
+        return verify_fabric(folder, record)
     if "targets" in record:
         targets = json.loads(git("show", f"{commit}:gradle/minecraft-targets.json"))["build"]
         if not targets or targets.keys() != record["targets"].keys():

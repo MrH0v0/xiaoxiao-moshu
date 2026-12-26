@@ -47,7 +47,59 @@
 
 1.21.11 使用 `cleavetime:terrain_destruction` 作为地形破坏规则名。加载旧世界时读取原有布尔值，新键优先。升级前请备份世界，升级后可用[对应版本的指令](../README.md#地形破坏开关)查询。版本分包不提供跨版本联机或世界降级支持。
 
-### 验证当前工作区
+### Fabric 构建与安装
+
+每个 Minecraft 版本单独生成一个 Fabric JAR。需要 JDK 21 和 Python 3.11+。安装 [Fabric Loader](https://fabricmc.net/use/installer/) 0.20.1 后，将下面对应的 Fabric API 和一个 `-fabric-mc<游戏版本>.jar` 放进实例的 `mods`。客户端和服务端使用相同的包。请勿混装 NeoForge 包。运行游戏无需安装测试框架或 Python。
+
+| Minecraft Java | 本次验证使用的 Fabric API |
+| --- | --- |
+| 1.21 | [0.102.0+1.21](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.102.0+1.21/fabric-api-0.102.0+1.21.jar) |
+| 1.21.1 | [0.116.19+1.21.1](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.116.19+1.21.1/fabric-api-0.116.19+1.21.1.jar) |
+| 1.21.2 | [0.106.1+1.21.2](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.106.1+1.21.2/fabric-api-0.106.1+1.21.2.jar) |
+| 1.21.3 | [0.114.1+1.21.3](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.114.1+1.21.3/fabric-api-0.114.1+1.21.3.jar) |
+| 1.21.4 | [0.119.4+1.21.4](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.119.4+1.21.4/fabric-api-0.119.4+1.21.4.jar) |
+| 1.21.5 | [0.128.2+1.21.5](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.128.2+1.21.5/fabric-api-0.128.2+1.21.5.jar) |
+| 1.21.6 | [0.128.2+1.21.6](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.128.2+1.21.6/fabric-api-0.128.2+1.21.6.jar) |
+| 1.21.7 | [0.129.0+1.21.7](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.129.0+1.21.7/fabric-api-0.129.0+1.21.7.jar) |
+| 1.21.8 | [0.136.1+1.21.8](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.136.1+1.21.8/fabric-api-0.136.1+1.21.8.jar) |
+| 1.21.9 | [0.134.1+1.21.9](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.134.1+1.21.9/fabric-api-0.134.1+1.21.9.jar) |
+| 1.21.10 | [0.138.4+1.21.10](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.138.4+1.21.10/fabric-api-0.138.4+1.21.10.jar) |
+| 1.21.11 | [0.141.7+1.21.11](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.141.7+1.21.11/fabric-api-0.141.7+1.21.11.jar) |
+
+在项目根目录运行第一条命令可构建并测试全部 12 版。第二条只跑指定版本。第三条只做打包和包内容检查。
+
+```powershell
+python tools/fabric_build.py
+python tools/fabric_build.py 1.21.1 1.21.11
+python tools/fabric_build.py --package-only 1.21.4
+```
+
+通过 GameTest 的包位于 `build/compatibility/fabric/jars/`，同级目录保留每版的日志、XML 用例明细和带 SHA-256 的 JSON。仅打包的结果另存到 `build/compatibility/fabric/packages/`。优先复用本机 Gradle 缓存，缺少的依赖按[锁定清单](../gradle/fabric-targets.json)下载并校验。缓存齐全时可加 `--offline`。
+
+直接从工作区构建的 Fabric 包带 `-local` 后缀。复现已发布的开发快照时，先用 `git archive --format=zip -o source.zip <标签>` 导出对应提交，再解压到空目录，在该目录执行 `python tools/fabric_build.py`。Git 在导出时写入提交号，开发快照的版本号会以 `.g<提交号前12位>` 结尾。发布记录和校验值随各版 JAR 一并提供。
+
+Fabric 版的相位切割距离由服务端 `config/cleavetime-server.properties` 中的 `cleaveRangeBlocks` 控制，默认 100 格，可设为 8 至 256 格。修改后重启，客户端入服时同步。单人游戏使用当前实例的配置。地形破坏仍使用世界规则。
+
+### 更新内容与双加载器回归
+
+新法术的玩法、数值、网络消息、音效、模型和 GameTest 优先写在 `src/main/`。游戏版本差异由 `tools/ports/` 与 `src/ports/` 处理。Fabric 再用 `tools/fabric/` 和 `src/fabric/` 接入注册、事件、网络和渲染。新增监听器需要检查两边的触发点。Fabric 生成器会检查未绑定的处理方法和残留的 NeoForge 引用。
+
+```powershell
+python tools/compatibility.py --loader both 1.21.1 1.21.11
+python tools/compatibility.py --loader both
+```
+
+先用涉及接口变化的版本快速验证，再跑第二条命令覆盖两种加载器的 24 个目标。完整成功后生成 `build/compatibility/matrix.json`，指定部分版本时写入 `matrix-partial.json`。清单包含输入文件摘要、每包的 SHA-256 和 GameTest 数。构建中途如有源码变化，整套检查会失败。Fabric 还会逐项比对公共用例名称，排除原版的 `minecraft:always_pass`。
+
+客户端需要单独验收。改了模型或渲染时，逐版复查创造栏、背包往返、第一和第三人称、实际施法和资源重载。改了网络或存档时，加测独立客户端联机、断线重连和旧存档迁移。新的 Minecraft 接口或加载器事件可能需要补适配，保留原功能和测试断言。
+
+要比较宝具图标，请在同一游戏版本、分辨率、界面尺寸和资源包下打开「王之财宝」，将鼠标移出物品栏，分别保存两张完整截图。以下可选检查需要 Pillow。脚本逐格比较 24 个图标的 RGB 值，报告差异最大的格子。示例将每格允许的平均绝对通道差设为 3，有意改色时请重新核对基准图。
+
+```powershell
+python tools/compare_vault.py neoforge.png fabric.png --scale 3 --max-delta 3
+```
+
+### 验证 NeoForge 工作区
 
 使用 Python 3.11+。以下命令读取工作区源码，按版本写入 `build/compatibility/` 下的日志和 JSON 结果，不创建 Git 标签或发布包。
 

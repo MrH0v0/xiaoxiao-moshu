@@ -1,0 +1,112 @@
+{
+  "loader": "0.20.1",
+  "remapper": "0.13.1",
+  "remapperSha256": "55e0ae6ff30f3267fdc557cd0286638ba89ba70c32402618a5b5424ae624d9f8",
+  "libraries": {
+    "org.ow2.asm:asm:9.10.1": "ed825d10ab1399c8c0cb669e688cf0c8c82629b4c8399b58352b68e92ca10fcb",
+    "org.ow2.asm:asm-analysis:9.10.1": "dede75a21306b65974ecd8f87114ff6970f09fb794157a4ca09ab25c888c2bfc",
+    "org.ow2.asm:asm-commons:9.10.1": "6d0abefb7cbf972ea16edb37ec14835372505063a45f976ab7ea889ed9497895",
+    "org.ow2.asm:asm-tree:9.10.1": "3dfb0d5b6a106cd40b5b250e39935fbf2f927f4477546a5369a3ac609cf0506b",
+    "org.ow2.asm:asm-util:9.10.1": "1bb99d091fba2597dc6d51193e9bbcf0d8447e7ed96bd8f0198b18152f09655c",
+    "net.fabricmc:sponge-mixin:0.17.5+mixin.0.8.7": "03f0065023bfc3045d71bfb99872451d9ad5a0800a5a0dac34ab8c7d5c134f5d",
+    "net.fabricmc:fabric-loader:0.20.1": "d0c5a082e07410aaff9de7ab196aa6b4236002870f9ba3ad5c1260fcce5110ad"
+  },
+  "targets": {
+    "1.21": {
+      "api": "0.102.0+1.21",
+      "test": "2.0.4+6fc22b99d1",
+      "manifest": "86927e7a30d7b83e1260d826090e7284a3fe509b",
+      "intermediarySha256": "5567849f76f552ec3dac68bbb1da92d345e588bc28416cc176bfb9dda1bfd1ec",
+      "apiSha256": "7ec0e5a11e77957fe1ed0328487921a8211bb7eace14298cd74635bec61a3f26",
+      "testSha256": "573065d32f429eca83507e3837a1becfd7a557365ff5cdc86f04f2dc6a89e6fe"
+    },
+    "1.21.1": {
+      "api": "0.116.19+1.21.1",
+      "test": "2.0.6+6fc22b9919",
+      "manifest": "467f556e32880aa59b8eb2d209e83d96202cf94a",
+      "intermediarySha256": "e8bd6a4c39e235ee2dc73063558610775c72a2572fa0c6b32915b149074012a6",
+      "apiSha256": "45eaea339da225d036151f1781566fd57359679f565e4677e040e448617db86d",
+      "testSha256": "e1f490b31ee11026be2d3922b28edd0e2bc83af49b458c90619edeaf1b4532fb"
+    },
+    "1.21.2": {
+      "api": "0.106.1+1.21.2",
+      "test": "2.0.13+c47b9d4373",
+      "manifest": "2ab5cd1c5d0fea567c46b75a08a3ea09c526d756",
+      "intermediarySha256": "36969d35833530fca85a48fc33bb29c4f10f80efd635a4e3d8f5b2df40e38c6f",
+      "apiSha256": "d306e1cf9348bc13292bbdcec19a417a50d6dc538121eec02d10704e6b9e2ee8",
+      "testSha256": "a8820370b7896e8f7f01e0beb0047c937f795002e7488d2651601cfb748135c9"
+    },
+    "1.21.3": {
+      "api": "0.114.1+1.21.3",
+      "test": "2.0.15+fd37071f40",
+      "manifest": "2f218380f28c57d2461009fad1ec2c69c8c50786",
+      "intermediarySha256": "8b38ede7155762250cb41b4a10ddb75fb0d450cb299abbde70987c8c4f503890",
+      "apiSha256": "357a4fe24c7a7248320d2099b8567b65fd2f4271a3faf9c7f369dd2c18ab4157",
+      "testSha256": "9a96e99b9537587bbabcfbff94b72b7161fef386f2406364253b2046e5d74305"
+    },
+    "1.21.4": {
+      "api": "0.119.4+1.21.4",
+      "test": "2.0.26+7feeb73304",
+      "manifest": "a564ad80fc1a102f6a85be5e02489b972abc51f7",
+      "intermediarySha256": "2ca8d753e5338f78a44379567b391978ec694c08f681880f81ce76999da8ef51",
+      "apiSha256": "d183bacb845167f09264c2f90322b7ecffe8826debda6f60e597889264bef4af",
+      "testSha256": "1d0598ed6e33b2aaabc72fa626ed9dae85c18c138cf8f787f712f2bebb1d0b6b"
+    },
+    "1.21.5": {
+      "api": "0.128.2+1.21.5",
+      "test": "3.1.3+2a6ec84b49",
+      "manifest": "cbed808d267492ef7afb8a2576640c9f4ea317db",
+      "intermediarySha256": "20827c1b85fe6ccee6ee25ac0b3c42d28813697d60eb51faa850190ff4450764",
+      "apiSha256": "a82fd00827206e911936ed1e0ceaec6eb55d061ca5d3c5d63c7f0031426d29ae",
+      "testSha256": "ec7352826bcccaa831ce7ff69b4f364ccd2fa5565a0da1cd6324ff48ad130727"
+    },
+    "1.21.6": {
+      "api": "0.128.2+1.21.6",
+      "test": "3.1.9+39ce47f596",
+      "manifest": "78654646b16b16b56442330be734f9e9b513e584",
+      "intermediarySha256": "a5f6839bac61b7aa67acd6a33b955efcce2b2dafd3612088a1644a515ab67e79",
+      "apiSha256": "6e1d4547d7debd18da80532e561f02f167545219516af5b63c8a803a8f09822f",
+      "testSha256": "5b3da19d0d4b074c58dcac31500d5fa73cdc4df5db027195332ab4afb8e57ff4"
+    },
+    "1.21.7": {
+      "api": "0.129.0+1.21.7",
+      "test": "3.1.9+39ce47f56c",
+      "manifest": "aa544a8f7520fc3b613a39500d5480dfa8518121",
+      "intermediarySha256": "7b7ba4c8f8fc315be0c0f949a3d373130debc9782f817ff978fe005078ca4156",
+      "apiSha256": "db5f16fe1aa577f46d363bf8d7a97054249f0962d82d0ef18d19ca4d5e162768",
+      "testSha256": "494ea4e9347b9c0028dbf054aaa341531b7e45ad08c4fbac72e0029dff3fcc73"
+    },
+    "1.21.8": {
+      "api": "0.136.1+1.21.8",
+      "test": "3.1.10+39ce47f52c",
+      "manifest": "80d62686a577c7f19fe0dc2abce2cbcea524d774",
+      "intermediarySha256": "28c5e58cc82093327498edc7c62561b22421c8e80f51f3f90edb156b9b60262d",
+      "apiSha256": "24c2c9c7fa1f969982ddf142a5f17b356b88a5eb1cb1ece9c287a588f3451233",
+      "testSha256": "78042353cb269c098a89c718dbd79e054bd5aff03ed0609b67a8df9186daa3f8"
+    },
+    "1.21.9": {
+      "api": "0.134.1+1.21.9",
+      "test": "3.1.18+33df5e6e7d",
+      "manifest": "e69b4a13479b9b0bb2710357bca3904d2a0453b4",
+      "intermediarySha256": "6a7a4523a8c215e512148407ce815c261853ed853192ee6ca5363eaeb0dd2bf1",
+      "apiSha256": "43e7bf24789b5d841690d942efc274478a50fbfd943e8838f8fbc4de8162a970",
+      "testSha256": "d8d4454435aedb9d15e5d17fcc117c814f87ba54ef3bfeb688ed8a3c5126b2d5"
+    },
+    "1.21.10": {
+      "api": "0.138.4+1.21.10",
+      "test": "3.1.21+33df5e6e6f",
+      "manifest": "880d8898ca486746e727c46b49f596efe63eb62f",
+      "intermediarySha256": "3e62afb37aded204166ffdc23ec2eea86f5e9119f11c89d670fa7dd44e00369e",
+      "apiSha256": "4dd5d07067d5cf3e874d2780806c3da223819d39b28d6296c1005a36f2d0a5e4",
+      "testSha256": "e92e19d2c4e53401be10925bc3d602f4c3e8c23eb0065bc1494ad212eefe77ca"
+    },
+    "1.21.11": {
+      "api": "0.141.7+1.21.11",
+      "test": "3.1.28+4fc5413f3e",
+      "manifest": "4d5135cf09ae5cffc9af649d7a5ab24934ebca7b",
+      "intermediarySha256": "f45b9530d0becae596fd48743e3ee1733cc2cdc69128cdb7d8d3571de163ab87",
+      "apiSha256": "63bcf20cf433fd6eade427be0303827b0b84c2bc48669a40037276c5e339c6be",
+      "testSha256": "7fe5287e82d0bf2dca2c92a031a4cd9d419158dc608a675258969f8abc969120"
+    }
+  }
+}

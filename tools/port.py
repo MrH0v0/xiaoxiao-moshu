@@ -1,5 +1,6 @@
 """Prepare version-specific Java and resource trees from the common mod sources."""
 import argparse
+import hashlib
 import importlib
 from pathlib import Path
 
@@ -7,6 +8,20 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = Path("dev/cleavetime")
 PARTS = ("gameplay", "models", "postfx", "render",
          "modern_game", "modern_models", "modern_tests", "modern_render")
+
+
+def input_digest():
+    """Identify the source set used by a multi-target run, including uncommitted changes."""
+    files = [ROOT / name for name in ("build.gradle", "settings.gradle", "gradle.properties",
+             "tools/port.py", "tools/compatibility.py", "tools/fabric_build.py",
+             "gradle/minecraft-targets.json", "gradle/fabric-targets.json")]
+    for directory in ("src", "tools/ports", "tools/fabric"):
+        files.extend(p for p in (ROOT / directory).rglob("*") if p.is_file() and "__pycache__" not in p.parts)
+    result = hashlib.sha256()
+    for path in sorted(files):
+        result.update(path.relative_to(ROOT).as_posix().encode() + b"\0")
+        result.update(hashlib.sha256(path.read_bytes()).digest())
+    return result.hexdigest()
 
 
 def tree(folder):
@@ -26,11 +41,11 @@ def save(root, files):
             dest.unlink()
 
 
-def generate(minor, output, parts=PARTS, include_resources=True):
+def prepare(minor, parts=PARTS, include_resources=True):
     java = tree(ROOT / "src/main/java" / PACKAGE)
     resources = tree(ROOT / "src/main/resources") if include_resources else {}
     sources = {path: data.decode("utf-8").replace("\r\n", "\n") for path, data in java.items()}
-    for part in parts:
+    for part in parts if minor >= 2 else ():
         if minor < 5 and part.startswith("modern_"):
             continue
         port = importlib.import_module("ports." + part)
@@ -46,6 +61,11 @@ def generate(minor, output, parts=PARTS, include_resources=True):
                 resources.update(tree(overlay / "resources"))
         if hasattr(port, "finalize"):
             port.finalize(sources, resources, minor)
+    return sources, resources
+
+
+def generate(minor, output, parts=PARTS, include_resources=True):
+    sources, resources = prepare(minor, parts, include_resources)
     save(output / "java" / PACKAGE, {k: v.encode("utf-8") for k, v in sources.items()})
     if include_resources:
         save(output / "resources", resources)
