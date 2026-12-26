@@ -23,7 +23,7 @@ import net.neoforged.neoforge.client.model.geometry.SimpleUnbakedGeometry;
 import net.neoforged.neoforge.client.model.pipeline.QuadBakingVertexConsumer;
 
 /** Bake once per resource reload. Held, framed, dropped and GUI stacks use ordinary item rendering. */
-@EventBusSubscriber(modid = CleaveTime.ID, value = Dist.CLIENT)
+@EventBusSubscriber(modid = CleaveTime.ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
 public final class VaultItemModel extends SimpleUnbakedGeometry<VaultItemModel> {
     private final VaultTreasure treasure;
 

@@ -1,6 +1,8 @@
 # 小小魔术
 
-Minecraft Java **1.21.1** · NeoForge **21.1.268** · 生存与创造 · [主线 0.9.8-dev](src/main/resources/META-INF/neoforge.mods.toml)
+已发布试玩包适用 Minecraft Java **1.21.1** · NeoForge **21.1.268** · 生存与创造 · [主线 0.9.8-dev](src/main/resources/META-INF/neoforge.mods.toml)
+
+源码支持 Minecraft Java **1.21 至 1.21.11** 的全部 12 个正式版本。每版单独打包，请按文件名末尾的游戏版本选择 JAR。[查看 NeoForge 对应表和构建方法](docs/VERSIONING.md#游戏版本兼容)
 
 **[下载 0.9.8 开发试玩包 JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g4f944ec80a7d/cleavetime-0.9.8-dev.g4f944ec80a7d.jar)** · [预发布说明与校验信息](https://github.com/MrH0v0/xiaoxiao-moshu/releases/tag/v0.9.8-dev.g4f944ec80a7d) · [全部版本](https://github.com/MrH0v0/xiaoxiao-moshu/releases)
 
@@ -22,21 +24,23 @@ Minecraft Java **1.21.1** · NeoForge **21.1.268** · 生存与创造 · [主线
 
 ## 安装
 
-先备份存档，移走旧版 JAR，把[新版试玩包](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g4f944ec80a7d/cleavetime-0.9.8-dev.g4f944ec80a7d.jar)放进游戏实例的 `mods` 文件夹。联机时客户端和服务端使用同一份 JAR。法术默认可以永久改变地形。
+先备份存档，移走旧版 JAR，把对应游戏版本的包放进实例的 `mods` 文件夹。已发布的[试玩包](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.g4f944ec80a7d/cleavetime-0.9.8-dev.g4f944ec80a7d.jar)适用于 1.21.1。联机时客户端和服务端使用同一份 JAR。法术默认可以永久改变地形。
 
 [0.6.0 历史试玩包](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/cleavetime-0.6.0-dev.g3c0fea3aa564.jar)对应[初版宣传片《炽天覆七重圆环与双圣剑》](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/ward-twin-swords-1080p60.mp4)，尚未加入「小小魔术」和「王之财宝」两个创造栏分页。
 
-自行构建时，使用 JDK 21 在项目根目录运行 `.\gradlew.bat jar`（Windows）或 `./gradlew jar`（macOS / Linux），即可在 `build/libs/` 找到 `cleavetime-0.9.8-dev-local.jar`。
+自行构建需使用 JDK 21，构建 1.21.2 及以后版本还需 Python 3.11+。默认运行 `.\gradlew.bat jar`（Windows）或 `./gradlew jar`（macOS / Linux）会在 `build/libs/` 生成 1.21.1 版。例如使用 **Minecraft 1.21.11** 时，安装 NeoForge **21.11.48**，在项目根目录运行 `.\gradlew.bat '-PminecraftVersion=1.21.11' jar`，取用 `build/mc1.21.11/libs/` 下文件名以 `-mc1.21.11.jar` 结尾的包。
 
 ## 地形破坏开关
 
 想在建筑附近施法，可以先关闭地形破坏。单人世界开启作弊后可用，联机由管理员执行。设置对当前存档的所有玩家和维度立即生效，重启后保留。
 
-| 用途 | 指令 |
-|---|---|
-| 关闭破坏，保护地形 | `/gamerule cleavetimeTerrainDestruction false` |
-| 开启破坏（默认） | `/gamerule cleavetimeTerrainDestruction true` |
-| 查询当前设置 | `/gamerule cleavetimeTerrainDestruction` |
+| 用途 | 1.21 至 1.21.10 | 1.21.11 |
+|---|---|---|
+| 关闭破坏，保护地形 | `/gamerule cleavetimeTerrainDestruction false` | `/gamerule cleavetime:terrain_destruction false` |
+| 开启破坏（默认） | `/gamerule cleavetimeTerrainDestruction true` | `/gamerule cleavetime:terrain_destruction true` |
+| 查询当前设置 | `/gamerule cleavetimeTerrainDestruction` | `/gamerule cleavetime:terrain_destruction` |
+
+升级到 1.21.11 时会沿用已有的地形破坏设置。如果存档里同时有新旧两项，以新设置为准。
 
 关闭后，相位切割、解和断天的刀路可命中生物，双圣剑和爆裂魔法仍有伤害和演出。乖离剑EA 仍可撕开天空并命中沿途生物，经过的地层会保留原状。刀路、剑沟和爆坑停止继续开挖。已经挖掉的方块不会自动恢复。
 

@@ -15,7 +15,7 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import org.lwjgl.glfw.GLFW;
 
-@EventBusSubscriber(modid="cleavetime",value=Dist.CLIENT)
+@EventBusSubscriber(modid="cleavetime",value=Dist.CLIENT,bus=EventBusSubscriber.Bus.MOD)
 public final class FoldControls {
     private static final KeyMapping SWITCH = new KeyMapping("key.cleavetime.fold_mode", KeyConflictContext.IN_GAME,
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, KeyMapping.CATEGORY_GAMEPLAY);

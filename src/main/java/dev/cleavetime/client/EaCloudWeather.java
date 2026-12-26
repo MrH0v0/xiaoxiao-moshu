@@ -41,7 +41,7 @@ public final class EaCloudWeather {
     private static double daylight, exposure;
     private static int count, colorFramebuffer;
 
-    @SubscribeEvent public static void register(RegisterShadersEvent event) {
+    static void register(RegisterShadersEvent event) {
         try {
             event.registerShader(new ShaderInstance(event.getResourceProvider(), CleaveTime.id("ea_overcast"),
                     DefaultVertexFormat.POSITION), p -> shade = p);

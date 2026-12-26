@@ -16,9 +16,18 @@ public final class ProjectedSword extends SwordItem {
                 .component(DataComponents.UNBREAKABLE, new Unbreakable(true)));
     }
 
+    public static boolean allows(Holder<Enchantment> enchantment) {
+        return !enchantment.is(Enchantments.UNBREAKING) && !enchantment.is(Enchantments.MENDING);
+    }
+
     @Override
+    public boolean isPrimaryItemFor(ItemStack stack, Holder<Enchantment> enchantment) {
+        return allows(enchantment) && super.isPrimaryItemFor(stack, enchantment);
+    }
+
+    // NeoForge 21.1 adds this hook. 21.0 checks the enchantment directly at the anvil.
+    @SuppressWarnings("deprecation")
     public boolean supportsEnchantment(ItemStack stack, Holder<Enchantment> enchantment) {
-        return !enchantment.is(Enchantments.UNBREAKING) && !enchantment.is(Enchantments.MENDING)
-                && super.supportsEnchantment(stack, enchantment);
+        return allows(enchantment) && enchantment.value().isSupportedItem(stack);
     }
 }

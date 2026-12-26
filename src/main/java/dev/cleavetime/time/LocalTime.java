@@ -90,11 +90,15 @@ public final class LocalTime {
             data.put("Motion",encode(motion));
         }
     }
+    // NeoForge 21.0 only exposes the protected map constructor. Keep the snapshot size hint.
+    private static final class SnapshotTag extends CompoundTag {
+        SnapshotTag(int size) { super(HashMap.newHashMap(size)); }
+    }
     private record EntityBefore(CompoundTag tag, AABB extent, Pose pose, float head, float body, int age, UUID vehicle, DropTick drop) {
         static EntityBefore capture(Entity e, EntityBefore previous) {
             boolean item = e.getClass() == ItemEntity.class;
             CompoundTag tag = previous==null ? new CompoundTag() :
-                    new CompoundTag(previous.tag.size() + (item ? 4 : 0));
+                    new SnapshotTag(previous.tag.size() + (item ? 4 : 0));
             boolean saved = e instanceof FlyingStructure flight ? flight.saveSnapshot(tag) : e.saveAsPassenger(tag);
             if (!saved) return null;
             tag.remove("Passengers");

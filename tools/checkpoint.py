@@ -44,10 +44,32 @@ def verify(tag):
     record = json.loads(git("for-each-ref", "--format=%(contents)", ref))
     folder = OUT / tag
     version = tag[1:]
-    jar = folder / f"cleavetime-{version}.jar"
     if (record != json.loads((folder / "record.json").read_bytes()) or
-            record["commit"] != commit or record["version"] != version or
-            record["jar_sha256"] != digest(jar) or
+            record["commit"] != commit or record["version"] != version):
+        raise ValueError("Checkpoint record differs from the Git tag")
+    if "targets" in record:
+        targets = json.loads(git("show", f"{commit}:gradle/minecraft-targets.json"))["build"]
+        if not targets or targets.keys() != record["targets"].keys():
+            raise ValueError("Checkpoint does not cover the tagged Minecraft versions")
+        checksums = []
+        for mc, loader in targets.items():
+            item = record["targets"][mc]
+            if not re.fullmatch(r"\d+\.\d+(?:\.\d+)?", mc) or item["neoforge"] != loader:
+                raise ValueError(f"Unexpected target: {mc}")
+            jar = folder / f"cleavetime-{version}-mc{mc}.jar"
+            log = folder / f"gametest-mc{mc}.log"
+            if (item["jar_sha256"] != digest(jar) or item["log_sha256"] != digest(log) or
+                    item["gametests"] <= 0 or
+                    f"All {item['gametests']} required tests passed" not in log.read_text(encoding="utf-8", errors="replace")):
+                raise ValueError(f"Checkpoint files differ from the Git tag for {mc}")
+            inspect(jar, version, commit)
+            checksums.append(f"{item['jar_sha256']}  {jar.name}")
+        if (folder / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines() != checksums:
+            raise ValueError("Checksum list differs from the Git tag")
+        print(f"Verified {tag} | {len(targets)} Minecraft versions")
+        return
+    jar = folder / f"cleavetime-{version}.jar"
+    if (record["jar_sha256"] != digest(jar) or
             record["log_sha256"] != digest(folder / "gametest.log")):
         raise ValueError("Checkpoint files differ from the Git tag")
     inspect(jar, version, commit)

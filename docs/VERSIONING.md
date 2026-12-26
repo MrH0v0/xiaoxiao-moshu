@@ -14,6 +14,53 @@
 
 旧包在 `releases/legacy/`，可用 [历史包清单](legacy-builds.json) 比对 SHA-256。多份旧包在游戏里显示相同版本，无法仅凭文件名认定其源码。早期版本没有补造发布标签。
 
+## 游戏版本兼容
+
+同一份源码按 Minecraft 版本分包。下表列出[构建配置](../gradle/minecraft-targets.json)选用的 NeoForge 版本。联机双方的游戏版本和模组 JAR 都须一致。默认构建仍对应 1.21.1。
+
+| Minecraft Java | NeoForge | 适配说明 |
+| --- | --- | --- |
+| 1.21 | 21.0.167 | 可构建，单独修正圣剑连续命中的伤害结算 |
+| 1.21.1 | 21.1.268 | 可构建，默认版本 |
+| 1.21.2 | 21.2.1-beta | 适配实体伤害、爆炸和圣剑连续命中 |
+| 1.21.3 | 21.3.100 | 适配玩家模型与法术着色器 |
+| 1.21.4 | 21.4.161 | 增加新版物品定义，适配日月绘制 |
+| 1.21.5 | 21.5.101 | 改用注册式 GameTest 和新版图形接口 |
+| 1.21.6 | 21.6.20-beta | 按具体渲染阶段注册监听，适配声音暂停 |
+| 1.21.7 | 21.7.25-beta | 适配客户端发包和图形设备检查 |
+| 1.21.8 | 21.8.57 | 沿用分阶段绘制与客户端发包接口 |
+| 1.21.9 | 21.9.16-beta | 适配实体延迟绘制、区块访问和输入事件 |
+| 1.21.10 | 21.10.64 | 沿用新版实体绘制和区块访问接口 |
+| 1.21.11 | 21.11.48 | 迁移地形规则，适配资源标识符、物品图集和渲染管线 |
+
+使用 JDK 21。1.21.2 起还需 Python 3.11+，只使用标准库。PowerShell 中给带点号的参数加引号。macOS 和 Linux 将 `.\gradlew.bat` 换成 `./gradlew`。如果 Python 不在 PATH 上，给 Gradle 传入 `-Ppython=<解释器路径>`。
+
+```powershell
+.\gradlew.bat '-PminecraftVersion=1.21' jar
+.\gradlew.bat '-PminecraftVersion=1.21.4' jar
+.\gradlew.bat '-PminecraftVersion=1.21.11' jar
+```
+
+指定目标后，产物位于 `build/mc<游戏版本>/libs/`，文件名带 `-mc<游戏版本>`。不指定目标时仍输出到 `build/libs/`。每个包的描述文件只允许对应的游戏版本。名称带 `-beta` 的 NeoForge 构建是测试版。
+
+共用代码与资源在 `src/main/`。从 1.21.2 起，`prepareVersionSources` 调用 `tools/port.py`，按 `tools/ports/` 中的接口变化生成目标源码。每个步骤依次加载 `src/ports/<步骤>/<起始小版本>/` 的文件，较新的同名文件覆盖旧版。单一版本的附加文件放在 `src/mc<游戏版本>/`。修改共用代码后请重新生成和验证，避免直接编辑 `build/` 中的生成文件。
+
+1.21.11 使用 `cleavetime:terrain_destruction` 作为地形破坏规则名。加载旧世界时读取原有布尔值，新键优先。升级前请备份世界，升级后可用[对应版本的指令](../README.md#地形破坏开关)查询。版本分包不提供跨版本联机或世界降级支持。
+
+### 验证当前工作区
+
+使用 Python 3.11+。以下命令读取工作区源码，按版本写入 `build/compatibility/` 下的日志和 JSON 结果，不创建 Git 标签或发布包。
+
+```powershell
+python tools/compatibility.py
+python tools/compatibility.py 1.21.2 1.21.3 1.21.4
+python tools/compatibility.py --probe 1.21.11
+```
+
+第一条命令依次构建 12 个 JAR，安装到各自的 GameTest 目录，核对包哈希、依赖范围、Mixin、运行时版本和实际通过的用例数。通过的包集中复制到 `build/compatibility/jars/`，每个实例只安装对应版本的一份。第二条只检查指定的三个版本。任一目标失败时最终退出码为非零。客户端另行验收。
+
+第三条通过 `--probe` 只检查编译，将日志单独写入 `build/compatibility/compile/`。本机已缓存对应依赖和资产时可加 `--offline`。
+
 ## 并行开发
 
 - 法术专项从同一个主线提交创建自己的分支和独立工作目录。分支用 `feature/<法术>` 或 `fix/<问题>`，避免在共用目录里切换分支。已在共用目录改动的专项，先按文件或补丁保存自己的改动。
@@ -61,6 +108,8 @@ python tools/checkpoint.py --offline-cache .tools
 真人验收后，在主线单独提交去掉 `-dev` 的版本变更，再运行 `python tools/checkpoint.py --stable`。正式版要求工作区干净，可附加相同的离线参数。两种方式都不会推送到远程或开启客户端。
 
 ## 验证和回退
+
+多版本快照共用一个标签和一份 `record.json`，其中的 `targets` 按游戏版本记录 NeoForge 版本、JAR 和测试日志的 SHA-256 及通过的用例数。只下载某一版时，可对照同一发布页的 `SHA256SUMS.txt` 校验该 JAR。下方 `--verify` 用于包含原始测试日志的本地完整归档，也支持以前的单版本标签。
 
 用 `git tag --list "v*"` 查标签。以下 `$tag` 填入要恢复的标签。
 

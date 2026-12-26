@@ -1,0 +1,144 @@
+"""Run local, version-isolated NeoForge checks on the working tree. Never tag or publish."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tomllib
+from zipfile import BadZipFile, ZipFile
+
+from checkpoint import DESCRIPTOR, ROOT, digest, inspect
+
+
+TARGETS = json.loads((ROOT / "gradle/minecraft-targets.json").read_bytes())
+OUT = ROOT / "build/compatibility"
+
+
+def verify_jar(mc, loader, log, *, commit=None):
+    base = tomllib.loads((ROOT / "src/main/resources" / DESCRIPTOR).read_text(encoding="utf-8"))
+    version = base["mods"][0]["version"]
+    if commit is None:
+        version += "-local"
+    elif version.endswith("-dev"):
+        version += ".g" + commit[:12]
+    build = ROOT / "build" / ("mc" + mc)
+    jar = build / "libs" / f"cleavetime-{version}-mc{mc}.jar"
+    installed = list((build / "gametest" / version / "mods").glob("*.jar"))
+    inspect(jar, version, commit or "local")
+    # NeoForge 21.0 omits the mod list. Check a mod-specific test batch there
+    # and verify the sole installed JAR by content on every loader.
+    identity = "Running test batch 'cleavetime_vault:" if mc == "1.21" else f"{version} (cleavetime)"
+    if identity not in log:
+        raise ValueError("Unexpected mod version on the GameTest server")
+    sha = digest(jar)
+    if len(installed) != 1 or digest(installed[0]) != sha:
+        raise ValueError("GameTest must load exactly the packaged JAR")
+    with ZipFile(jar) as z:
+        meta = tomllib.loads(z.read(DESCRIPTOR).decode())
+        ranges = {d["modId"]: d["versionRange"] for d in meta["dependencies"]["cleavetime"]
+                  if d["type"] == "required" and d["side"] == "BOTH"}
+        major, minor, _ = loader.split(".")
+        if ranges.get("minecraft") != f"[{mc}]" or ranges.get("neoforge") != f"[{loader},{major}.{int(minor)+1})":
+            raise ValueError(f"Incorrect dependency ranges: {ranges}")
+        configs = {entry["config"] for entry in meta["mixins"]}
+        legacy = "cleavetime.1.21.mixins.json"
+        if "cleavetime.mixins.json" not in configs or (legacy in configs) != (mc == "1.21"):
+            raise ValueError(f"Incorrect mixins for {mc}: {configs}")
+        if (legacy in z.namelist()) != (mc == "1.21"):
+            raise ValueError("1.21 cooldown mixin resources do not match target")
+        if int(minor) >= 4:
+            models = {}
+            for name in z.namelist():
+                if name.startswith("assets/cleavetime/models/item/vault_") and name.endswith(".json"):
+                    model = json.loads(z.read(name))
+                    if "treasure" in model:
+                        models[Path(name).stem] = model["treasure"]
+            if len(models) != 24 or len(set(models.values())) != 24:
+                raise ValueError("Expected 24 distinct treasure models")
+            for item in models:
+                definition = json.loads(z.read(f"assets/cleavetime/items/{item}.json"))
+                if definition["model"].get("model") != f"cleavetime:item/{item}":
+                    raise ValueError(f"Incorrect item model for {item}")
+        if int(minor) >= 5:
+            z.getinfo("dev/cleavetime/check/RegisteredGameTests.class")
+        for name in configs:
+            config = json.loads(z.read(name))
+            for key in ("mixins", "client", "server"):
+                for name in config.get(key, []):
+                    z.getinfo((config["package"] + "." + name).replace(".", "/") + ".class")
+    expected = sum(len(re.findall(r"@GameTest\s*\(", f.read_text(encoding="utf-8")))
+                   for tree in ("main", "mc" + mc) for f in (ROOT / "src" / tree / "java").rglob("*.java"))
+    started = re.findall(r"(\d+) tests are now running", log)
+    passed = re.findall(r"All (\d+) required tests passed", log)
+    if not expected or started != [str(expected)] or passed != started:
+        raise ValueError(f"Expected {expected} required GameTests, see server log")
+    if not re.search(rf"NeoForge mod loading, version {re.escape(loader)}, for MC {re.escape(mc)}\s*$", log, re.M):
+        raise ValueError("Unexpected runtime version")
+    return dict(tests=expected, jar=jar.relative_to(ROOT).as_posix(), sha256=sha)
+
+
+def collect(row):
+    jar = ROOT / row["jar"]
+    folder = OUT / "jars"
+    folder.mkdir(parents=True, exist_ok=True)
+    copy = folder / jar.name
+    shutil.copyfile(jar, copy)
+    if digest(copy) != row["sha256"]:
+        raise ValueError(f"Copied JAR differs from tested artifact: {copy}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--probe", action="store_true", help="check compilation only, without replacing GameTest reports")
+    parser.add_argument("--offline", action="store_true", help="use populated Gradle caches")
+    parser.add_argument("versions", nargs="*", help="default: all supported versions")
+    args = parser.parse_args()
+    targets = TARGETS["build"]
+    if unknown := set(args.versions) - targets.keys():
+        parser.error(f"Unsupported: {sorted(unknown)}. Choose from {list(targets)}")
+
+    output = OUT / "compile" if args.probe else OUT
+    output.mkdir(parents=True, exist_ok=True)
+    env = os.environ.copy()
+    env.pop("MOD_CLASSES", None)
+    wrapper = [str(ROOT / "gradlew.bat")] if os.name == "nt" else ["sh", "./gradlew"]
+    command = wrapper + ["--no-daemon", "--console=plain", "--max-workers=3"]
+    if args.offline:
+        command.append("--offline")
+    task = "compileJava" if args.probe else "runGameTestServer"
+    failed = False
+    for mc in args.versions or targets:
+        row = dict(minecraft=mc, neoforge=targets[mc], task=task)
+        path = output / f"mc{mc}.log"
+        print(f"Checking Minecraft {mc} / NeoForge {targets[mc]} ...", flush=True)
+        report = path.with_suffix(".json")
+        report.unlink(missing_ok=True)
+        with path.open("wb") as stream:
+            result = subprocess.run(command + ["-PminecraftVersion=" + mc, task], cwd=ROOT,
+                                    env=env, stdout=stream, stderr=subprocess.STDOUT)
+        log = path.read_text(encoding="utf-8", errors="replace")
+        row["exit_code"] = result.returncode
+        if args.probe:
+            # Gradle repeats the same javac diagnostics indented in the failure summary.
+            files = re.findall(r"^(\S[^\r\n]*?\.java):\d+: (?:error|错误):", log, re.M)
+            if files:
+                row.update(javac_errors=len(files), affected_files=len(set(files)))
+        try:
+            if result.returncode or "BUILD SUCCESSFUL" not in log:
+                raise ValueError(f"Gradle failed, see {path}")
+            if not args.probe:
+                row.update(verify_jar(mc, targets[mc], log))
+                collect(row)
+        except (KeyError, ValueError, OSError, BadZipFile) as exc:
+            row["error"] = str(exc)
+            failed = True
+        report.write_text(json.dumps(row, indent=2) + "\n", encoding="utf-8")
+        print(row.get("error") or ("Compiled only" if args.probe else f"{row['tests']} tests passed | {row['jar']}"),
+              flush=True)
+    return int(failed)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

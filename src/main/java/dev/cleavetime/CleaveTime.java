@@ -107,11 +107,16 @@ public final class CleaveTime {
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> VAULT_TAB = TABS.register("vault", () ->
             CreativeModeTab.builder().title(Component.translatable("itemGroup.cleavetime.vault"))
                     .icon(() -> TREASURES.getFirst().toStack())
-                    .displayItems(TREASURES).build());
+                    .displayItems((parameters, output) -> TREASURES.forEach(item -> output.accept(item.get()))).build());
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> MAGIC_TAB = TABS.register("magic", () ->
             CreativeModeTab.builder().title(Component.translatable("itemGroup.cleavetime.magic"))
                     .icon(EA::toStack).withTabsBefore(VAULT_TAB.getId())
-                    .displayItems(List.of(EXCALIBUR, MORGAN, EA, EXPLOSION_STAFF)).build());
+                    .displayItems((parameters, output) -> {
+                        output.accept(EXCALIBUR.get());
+                        output.accept(MORGAN.get());
+                        output.accept(EA.get());
+                        output.accept(EXPLOSION_STAFF.get());
+                    }).build());
 
     // Registry entry only, so existing saves containing the retired item still load.
     public static final DeferredItem<Item> STAFF = ITEMS.registerSimpleItem("staff", new Item.Properties().stacksTo(1));

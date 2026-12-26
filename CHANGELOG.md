@@ -1,5 +1,13 @@
 # 小小魔术更新日志
 
+## 0.9.8-dev · Minecraft Java 1.21 全系列兼容
+
+2026 年 12 月 26 日 · Minecraft Java 1.21 至 1.21.11 · NeoForge
+
+- **按游戏版本下载**　12 个游戏版本各有一份 JAR。只安装文件名末尾与游戏版本相同的包，联机双方使用同一份。[查看 NeoForge 对应表](docs/VERSIONING.md#游戏版本兼容)
+- **升级存档**　请先备份世界。1.21.11 会保留旧版地形破坏设置，查询命令改为 `/gamerule cleavetime:terrain_destruction`。1.21 至 1.21.10 沿用 `/gamerule cleavetimeTerrainDestruction`。
+- **兼容修正**　适配各版的圣剑连续伤害、时停时的容器交互、宝具物品模型、法术轮盘和渲染管线。1.21.11 延后创建绘图缓冲区，避免加载模组时过早初始化图形库。
+
 ## 0.9.8-dev · 乖离剑EA 第三人称演出与双圣剑投影
 
 2026 年 12 月 26 日 · Minecraft Java 1.21.1 · NeoForge 21.1.268

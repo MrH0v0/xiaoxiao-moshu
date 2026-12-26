@@ -18,6 +18,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
@@ -30,6 +31,12 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
                         @Nullable Vec3 landfall, long releasedAt, int held)
         implements CustomPacketPayload {
     public static final Type<SwordBeam> TYPE = new Type<>(CleaveTime.id("sword_beam"));
+    /** Preserve vanilla indirect magic and attribution, identifying only our hits for the 21.0 fix. */
+    public static final class SwordMagic extends DamageSource {
+        private SwordMagic(ServerPlayer caster) {
+            super(caster.damageSources().indirectMagic(caster,caster).typeHolder(),caster,caster);
+        }
+    }
     public static final StreamCodec<FriendlyByteBuf, SwordBeam> CODEC = StreamCodec.of((buf, beam) -> {
         buf.writeVarInt(beam.casterId);
         buf.writeEnum(beam.form);
@@ -94,7 +101,7 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
         var direct = new HashSet<Integer>();
         if (target != null) {
             direct.add(target.entity.getId());
-            target.entity.hurt(caster.serverLevel().damageSources().indirectMagic(caster,caster),beam.damage());
+            target.entity.hurt(new SwordMagic(caster),beam.damage());
         }
         beam.sweep(caster,0,beam.origin.distanceTo(impact.end),new HashSet<>(),direct,null);
         return impact;
@@ -169,7 +176,7 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
                     float amount=(float)((form==SwordForm.MORGAN?3.4:2.2)*gain*
                             (1+.18*(Math.sqrt(form.power(form.pulseBirth(wave.n)))-1)));
                     Vec3 velocity=e.getDeltaMovement();
-                    if(e.hurt(level.damageSources().indirectMagic(caster,caster),amount)){
+                    if(e.hurt(new SwordMagic(caster),amount)){
                         // Replace vanilla's full melee recoil with a single, small outward impulse.
                         double push=gain*(1+.28*form.overdrive(form.pulseBirth(wave.n)))*(1-e.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE));
                         Vec3 away=new Vec3(delta.x,0,delta.z).normalize();
@@ -234,7 +241,7 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
             if (target != null) {
                 landing = beam.atTarget(caster,target,tornCover);
                 touched.add(target.entity.getId());
-                target.entity.hurt(caster.serverLevel().damageSources().indirectMagic(caster,caster),beam.damage());
+                target.entity.hurt(new SwordMagic(caster),beam.damage());
             } else if (shortened || front >= distance - 1e-6) {
                 landing = beam;
                 if (shortened) {
@@ -297,10 +304,10 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
                     || clip(view,CollisionContext.of(caster),origin,edge,cover).point.distanceToSqr(edge)>1e-8)continue;
             if(offset<=core) {
                 direct.add(e.getId());
-                e.hurt(level.damageSources().indirectMagic(caster,caster),damage());
+                e.hurt(new SwordMagic(caster),damage());
             } else {
                 grazed.add(e.getId());
-                e.hurt(level.damageSources().indirectMagic(caster,caster),(float)(damage()*(.08+.42*(1-fringe)*(1-fringe))));
+                e.hurt(new SwordMagic(caster),(float)(damage()*(.08+.42*(1-fringe)*(1-fringe))));
             }
         }
     }
@@ -338,7 +345,7 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
             float amount=(float)(damage()*(1-.84*r*r)*(1-.34*h/110)*live);
             if(amount<=0)continue;
             touched.add(e.getId());
-            e.hurt(level.damageSources().indirectMagic(caster,caster),amount);
+            e.hurt(new SwordMagic(caster),amount);
         }
     }
 

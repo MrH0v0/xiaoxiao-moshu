@@ -556,7 +556,9 @@ public final class SwordGameTests {
                         a.act(Action.SELECT_CLEAVE);
                         a.ticks(form.impactTick + (dark ? 2 : 1));
                         float expected = (dark ? 240 : 160) * (extra == 20 ? 2.5f : 15f);
-                        test.assertTrue(victim.getHealth()==Math.max(0,1000-expected) && beam.power()*form.damage==expected, "Wrong charged damage or width");
+                        test.assertTrue(victim.getHealth()==Math.max(0,1000-expected) && beam.power()*form.damage==expected,
+                                form+" +"+extra+" ticks: expected damage "+expected+", committed "+beam.power()*form.damage
+                                        +", remaining health "+victim.getHealth()+", target "+victim.position()+", beam "+beam);
                         a.ticks(1200);
                         test.assertTrue(level.getBlockState(near).isAir() && level.getBlockState(far).isAir()==(extra>187)
                                 && level.getBlockState(beyond).is(Blocks.STONE),

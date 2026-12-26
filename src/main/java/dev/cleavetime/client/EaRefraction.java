@@ -38,7 +38,7 @@ import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL30;
 
-@EventBusSubscriber(modid = CleaveTime.ID, value = Dist.CLIENT)
+@EventBusSubscriber(modid = CleaveTime.ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
 public final class EaRefraction {
     private static final ResourceLocation WIND_TEXTURE = CleaveTime.id("textures/effect/sword_currents.png");
     private static ShaderInstance shader;

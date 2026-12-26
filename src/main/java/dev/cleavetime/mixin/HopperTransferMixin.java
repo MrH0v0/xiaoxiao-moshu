@@ -1,7 +1,8 @@
 package dev.cleavetime.mixin;
 
-import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalIntRef;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import dev.cleavetime.time.LocalTime;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -18,6 +19,9 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(HopperBlockEntity.class)
 abstract class HopperTransferMixin {
@@ -31,36 +35,50 @@ abstract class HopperTransferMixin {
         return bounds;
     }
 
-    @WrapMethod(method = "ejectItems")
-    private static boolean cleavetime$push(Level level, BlockPos pos, HopperBlockEntity hopper, Operation<Boolean> vanilla) {
-        if (!(level instanceof ServerLevel server) || !LocalTime.tracking(server)) return vanilla.call(level,pos,hopper);
-        AABB path = cleavetime$path(level,pos,pos.relative(hopper.getBlockState().getValue(HopperBlock.FACING)));
-        boolean moved = vanilla.call(level,pos,hopper);
-        if (moved) LocalTime.transaction(server,path);
-        return moved;
+    // MixinExtras 0.3 (NeoForge 21.0) supports per-invocation @Share, including nested transfers.
+    @Inject(method = "ejectItems", at = @At("HEAD"))
+    private static void cleavetime$beforePush(Level level, BlockPos pos, HopperBlockEntity hopper,
+            CallbackInfoReturnable<Boolean> ci, @Share("push") LocalRef<AABB> path) {
+        if (level instanceof ServerLevel server && LocalTime.tracking(server))
+            path.set(cleavetime$path(level,pos,pos.relative(hopper.getBlockState().getValue(HopperBlock.FACING))));
     }
 
-    @WrapMethod(method = "suckInItems")
-    private static boolean cleavetime$pull(Level level, Hopper hopper, Operation<Boolean> vanilla) {
-        if (!(level instanceof ServerLevel server) || !LocalTime.tracking(server)) return vanilla.call(level,hopper);
+    @Inject(method = "ejectItems", at = @At("RETURN"))
+    private static void cleavetime$afterPush(Level level, BlockPos pos, HopperBlockEntity hopper,
+            CallbackInfoReturnable<Boolean> ci, @Share("push") LocalRef<AABB> path) {
+        if (ci.getReturnValueZ() && path.get() != null) LocalTime.transaction((ServerLevel) level,path.get());
+    }
+
+    @Inject(method = "suckInItems", at = @At("HEAD"))
+    private static void cleavetime$beforePull(Level level, Hopper hopper,
+            CallbackInfoReturnable<Boolean> ci, @Share("pull") LocalRef<AABB> path) {
+        if (!(level instanceof ServerLevel server) || !LocalTime.tracking(server)) return;
         BlockPos source = BlockPos.containing(hopper.getLevelX(),hopper.getLevelY(),hopper.getLevelZ());
-        AABB path = cleavetime$path(level,source,source.above());
-        boolean moved = vanilla.call(level,hopper);
-        if (moved) LocalTime.transaction(server,path);
-        return moved;
+        path.set(cleavetime$path(level,source,source.above()));
     }
 
-    @WrapMethod(method = "addItem(Lnet/minecraft/world/Container;Lnet/minecraft/world/entity/item/ItemEntity;)Z")
-    private static boolean cleavetime$takeLooseItem(Container target, ItemEntity item, Operation<Boolean> vanilla) {
+    @Inject(method = "suckInItems", at = @At("RETURN"))
+    private static void cleavetime$afterPull(Level level, Hopper hopper,
+            CallbackInfoReturnable<Boolean> ci, @Share("pull") LocalRef<AABB> path) {
+        if (ci.getReturnValueZ() && path.get() != null) LocalTime.transaction((ServerLevel) level,path.get());
+    }
+
+    @Inject(method = "addItem(Lnet/minecraft/world/Container;Lnet/minecraft/world/entity/item/ItemEntity;)Z", at = @At("HEAD"))
+    private static void cleavetime$beforePickup(Container target, ItemEntity item, CallbackInfoReturnable<Boolean> ci,
+            @Share("pickup") LocalRef<AABB> path, @Share("count") LocalIntRef count) {
         if (!(item.level() instanceof ServerLevel server) || !(target instanceof Hopper hopper) || !LocalTime.tracking(server))
-            return vanilla.call(target,item);
-        AABB path = new AABB(item.position(),new Vec3(hopper.getLevelX(),hopper.getLevelY(),hopper.getLevelZ()));
-        int count = item.getItem().getCount();
-        boolean consumed = vanilla.call(target,item);
-        if (consumed || count != item.getItem().getCount()) {
-            LocalTime.transaction(server,path);
-            LocalTime.link(item,path);
+            return;
+        path.set(new AABB(item.position(),new Vec3(hopper.getLevelX(),hopper.getLevelY(),hopper.getLevelZ())));
+        count.set(item.getItem().getCount());
+    }
+
+    @Inject(method = "addItem(Lnet/minecraft/world/Container;Lnet/minecraft/world/entity/item/ItemEntity;)Z", at = @At("RETURN"))
+    private static void cleavetime$afterPickup(Container target, ItemEntity item, CallbackInfoReturnable<Boolean> ci,
+            @Share("pickup") LocalRef<AABB> path, @Share("count") LocalIntRef count) {
+        // A partially accepted stack changes count but returns false.
+        if (path.get() != null && (ci.getReturnValueZ() || count.get() != item.getItem().getCount())) {
+            LocalTime.transaction((ServerLevel) item.level(),path.get());
+            LocalTime.link(item,path.get());
         }
-        return consumed;
     }
 }

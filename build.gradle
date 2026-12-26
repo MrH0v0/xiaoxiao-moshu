@@ -4,6 +4,37 @@ plugins {
 }
 
 group = 'dev.cleavetime'
+// Keep the default build and checkpoint paths stable. Explicit targets have
+// independent generated game classes, resources, run directories and JARs.
+def targets = new groovy.json.JsonSlurper().parse(file('gradle/minecraft-targets.json'))
+def requested = providers.gradleProperty('minecraftVersion')
+def minecraft = requested.getOrElse('1.21.1')
+def loader = targets.build[minecraft]
+if (!loader) throw new GradleException("Unknown Minecraft version '${minecraft}'")
+def component = loader.tokenize('.')[1].toInteger()
+def isolated = requested.isPresent()
+if (isolated) layout.buildDirectory.set(layout.projectDirectory.dir("build/mc${minecraft}"))
+def loaderRange = "[${loader},21.${component + 1})"
+if (component >= 2) {
+    def output = layout.buildDirectory.dir("generated/port")
+    def prepare = tasks.register('prepareVersionSources', Exec) {
+        inputs.dir("src/main")
+        inputs.dir("src/ports")
+        inputs.file("tools/port.py")
+        inputs.files(fileTree("tools/ports") { include "**/*.py" })
+        inputs.property('target', minecraft)
+        outputs.dir(output)
+        commandLine(providers.gradleProperty('python').getOrElse(
+                System.getProperty("os.name").startsWith("Windows") ? 'python' : 'python3'),
+                '-B', 'tools/port.py', component.toString())
+    }
+    sourceSets.main.java.setSrcDirs([prepare.map { output.get().dir("java") }])
+    sourceSets.main.resources.setSrcDirs([prepare.map { output.get().dir("resources") }])
+}
+def targetSources = file("src/mc${minecraft}")
+sourceSets.main.java.srcDir(new File(targetSources, 'java'))
+sourceSets.main.resources.srcDir(new File(targetSources, 'resources'))
+
 // Keep the descriptor usable by IDE launches and standalone resource tests.
 def descriptor = file('src/main/resources/META-INF/neoforge.mods.toml')
 def versions = (descriptor.getText('UTF-8') =~ /(?m)^version="([0-9]+\.[0-9]+\.[0-9]+(?:-dev)?)"\s*$/)
@@ -15,27 +46,49 @@ version = commit == null ? base + '-local' : (base.endsWith('-dev') ? base + '.g
 def buildVersion = version.toString()
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
+def replacements = [
+    ('version="' + base + '"') : 'version="' + buildVersion + '"',
+    'versionRange="[1.21.1]"': 'versionRange="[' + minecraft + ']"',
+    'versionRange="[21.1.268,21.2)"': 'versionRange="' + loaderRange + '"',
+]
+if (minecraft == '1.21') {
+    replacements['config="cleavetime.mixins.json"'] = 'config="cleavetime.mixins.json"\n\n[[mixins]]\nconfig="cleavetime.1.21.mixins.json"'
+}
+def lines = descriptor.readLines('UTF-8')*.trim()
+replacements.keySet().each { key ->
+    if (lines.count(key) != 1) throw new GradleException("Expected one '${key}' in ${descriptor}")
+}
 tasks.named('processResources') {
     filteringCharset = 'UTF-8'
-    inputs.property('buildVersion', buildVersion)
+    inputs.property('descriptorValues', replacements)
     filesMatching('META-INF/neoforge.mods.toml') {
-        filter { line -> line.trim() == 'version="' + base + '"' ? 'version="' + buildVersion + '"' : line }
+        filter { line -> replacements.getOrDefault(line.trim(), line) }
     }
 }
 tasks.named('jar') {
+    if (isolated) archiveClassifier.set("mc${minecraft}")
     manifest.attributes('Implementation-Version': buildVersion, 'Git-Commit': commit ?: 'local')
 }
 
+def testWorld = layout.buildDirectory.dir(isolated ? "gametest/${buildVersion}" : 'checkpoint-world')
 neoForge {
-    version = '21.1.268'
+    enable {
+        version = loader
+        // Use the loader's patched game binary for the cross-version builds.
+        disableRecompilation = isolated
+    }
     runs {
-        client { client() }
+        client {
+            client()
+            if (isolated) gameDirectory = file("runs/mc${minecraft}/client")
+        }
         gameTestServer {
             type = 'gameTestServer'
-            systemProperty 'neoforge.enabledGameTestNamespaces', 'cleavetime'
-            if (commit != null) {
+            if (component >= 5) programArguments.addAll('--tests', 'cleavetime:*')
+            else systemProperty 'neoforge.enabledGameTestNamespaces', 'cleavetime'
+            if (commit != null || isolated) {
                 loadedMods.set([])
-                gameDirectory = file('build/checkpoint-world')
+                gameDirectory.set(testWorld)
                 jvmArguments.addAll('-Xmx1024m', '-XX:ActiveProcessorCount=4')
             }
         }
@@ -44,10 +97,10 @@ neoForge {
         cleavetime { sourceSet sourceSets.main }
     }
 }
-if (commit != null) {
+if (commit != null || isolated) {
     def install = tasks.register('installCheckpoint', Copy) {
         from tasks.named('jar')
-        into 'build/checkpoint-world/mods'
+        into testWorld.map { it.dir('mods') }
     }
     tasks.named('runGameTestServer') { dependsOn install }
 }

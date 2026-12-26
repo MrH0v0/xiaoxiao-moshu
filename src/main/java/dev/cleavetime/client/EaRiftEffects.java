@@ -49,10 +49,11 @@ public final class EaRiftEffects {
 
     static boolean hasGroundStrike() { return skyRend != null; }
 
-    @EventBusSubscriber(modid = CleaveTime.ID, value = Dist.CLIENT)
+    @EventBusSubscriber(modid = CleaveTime.ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
     public static final class Programs {
         @SubscribeEvent
         public static void register(RegisterShadersEvent event) {
+            EaCloudWeather.register(event);
             try {
                 event.registerShader(new ShaderInstance(event.getResourceProvider(), CleaveTime.id("ea_pressure"),
                         DefaultVertexFormat.POSITION_TEX_COLOR), compiled -> pressure = compiled);
