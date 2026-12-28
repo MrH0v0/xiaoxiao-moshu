@@ -40,13 +40,19 @@ public final class VaultGameTests {
         vault.buildContents(parameters);
         magic.buildContents(parameters);
         var treasures = List.copyOf(vault.getDisplayItems());
-        t.assertTrue(treasures.size() == 24 && treasures.size() == VaultTreasure.values().length,
+        var expected=("silverwing tidefork eclipse shellcrescent sunspire blue_lotus "
+                +"firewing star_ring ivory_fork sun_lotus nightfin skyneedle "
+                +"jade_ring crimson_fork ripple dawnwing duskspire golden_crescent "
+                +"jade_lotus frostspire moon_ring azurewing sunfork bloodfin "
+                +"merodach dainsleif durandal harpe vajra caladbolg").split(" ");
+        t.assertTrue(treasures.size() == expected.length && treasures.size() == VaultTreasure.values().length,
                 "Expected one item per treasure, not one per firing slot");
         var diamond = Items.DIAMOND_SWORD.getDefaultInstance();
         int index = 0;
         for (var treasure : VaultTreasure.values()) {
             var stack = treasures.get(index++);
-            t.assertTrue(BuiltInRegistries.ITEM.getKey(stack.getItem()).equals(CleaveTime.id(treasure.itemId()))
+            t.assertTrue(BuiltInRegistries.ITEM.getKey(stack.getItem()).equals(CleaveTime.id("vault_"+expected[index-1]))
+                    && VaultTreasure.byId(treasure.id())==treasure && VaultTreasure.of(stack)==treasure
                     && stack.is(ItemTags.SWORDS) && stack.getMaxDamage() == diamond.getMaxDamage()
                     && diamond.get(DataComponents.ATTRIBUTE_MODIFIERS).equals(stack.get(DataComponents.ATTRIBUTE_MODIFIERS))
                     && SpellNet.relic(stack) == null && vault.getSearchTabDisplayItems().contains(stack),
@@ -54,10 +60,10 @@ public final class VaultGameTests {
         }
         var casters = magic.getDisplayItems().stream().map(ItemStack::getItem).toList();
         t.assertTrue(casters.equals(List.of(CleaveTime.EXCALIBUR.get(), CleaveTime.MORGAN.get(),
-                        CleaveTime.EA.get(), CleaveTime.EXPLOSION_STAFF.get()))
-                && magic.getSearchTabDisplayItems().size() == 4
+                        CleaveTime.EA.get(), CleaveTime.EXPLOSION_STAFF.get(), CleaveTime.RHONGOMYNIAD.get()))
+                && magic.getSearchTabDisplayItems().size() == 5
                 && magic.getDisplayItems().stream().allMatch(stack -> SpellNet.relic(stack) != null),
-                "Casting tab must contain exactly the four usable foci");
+                "Casting tab must contain exactly the five usable foci");
         t.succeed();
     }
 
@@ -294,7 +300,7 @@ public final class VaultGameTests {
             t.assertTrue(buf.readableBytes()<12288 && v.equals(VaultSignal.CODEC.decode(buf)) && !buf.isReadable()
                     && horizon.forward().dot(VaultPattern.Frame.of(p,1).forward())<0,"truncated or redirected canopy");
             var anchor=new VaultSignal.Anchor(p.position(),false);
-            var parked=new VaultSignal(8,20,20,VaultSignal.Stage.PARK_SKY,shots,horizon,anchor);
+            var parked=new VaultSignal(8,20,20,VaultSignal.Stage.PARK_SKY,shots,horizon,anchor,VaultTreasure.DAINSLEIF);
             VaultSignal.CODEC.encode(buf,parked);
             int whole=buf.readableBytes();
             var frozen=VaultSignal.CODEC.decode(buf);
@@ -306,6 +312,9 @@ public final class VaultGameTests {
             var cached=frozen.refresh(VaultSignal.CODEC.decode(buf));
             t.assertTrue(!buf.isReadable() && cached.anchor().queued() && cached.stamp()==40
                     && cached.shots()==frozen.shots() && cached.horizon()==frozen.horizon()
+                    && whole<12288 && cached.featured()==VaultTreasure.DAINSLEIF
+                    && cached.shots().stream().filter(s->cached.feature(s.slot())!=null).count()==1
+                    && cached.feature(78)==VaultTreasure.DAINSLEIF
                     && bytes<48 && bytes*30<whole,"heartbeat rebuilt, lost or resent the bank");
             t.assertTrue(cached.refresh(new VaultSignal(8,19,45,VaultSignal.Stage.PULSE,List.of(),null,anchor))==cached
                     && cached.refresh(new VaultSignal(8,20,30,VaultSignal.Stage.PULSE,List.of(),null,anchor))==cached,
@@ -666,6 +675,10 @@ public final class VaultGameTests {
             try {
                 VaultSignal.CODEC.encode(buf, signal);
                 t.assertTrue(buf.readableBytes()<4096 && signal.equals(VaultSignal.CODEC.decode(buf)) && !buf.isReadable(), "volley packet");
+                var lead=new VaultSignal(78,182,222,VaultSignal.Stage.SALVO,List.copyOf(shots),null,null,VaultTreasure.MERODACH);
+                VaultSignal.CODEC.encode(buf,lead);
+                t.assertTrue(buf.readableBytes()<4096 && lead.equals(VaultSignal.CODEC.decode(buf))
+                        && lead.feature(0)==VaultTreasure.MERODACH && lead.feature(1)==null,"single leader packet");
             } finally { buf.release(); }
             t.succeed();
         } finally { finish(p); }

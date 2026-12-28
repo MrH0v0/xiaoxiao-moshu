@@ -1,0 +1,102 @@
+{
+  "open": {
+    "subtitle": "subtitles.cleavetime_avenger.open",
+    "sounds": [
+      {
+        "name": "cleavetime_avenger:open",
+        "attenuation_distance": 48,
+        "preload": true
+      }
+    ]
+  },
+  "chain": {
+    "subtitle": "subtitles.cleavetime_avenger.chain",
+    "sounds": [
+      {
+        "name": "cleavetime_avenger:chain",
+        "attenuation_distance": 44,
+        "preload": true
+      }
+    ]
+  },
+  "glass": {
+    "subtitle": "subtitles.cleavetime_avenger.glass",
+    "sounds": [
+      {
+        "name": "cleavetime_avenger:glass",
+        "attenuation_distance": 44,
+        "preload": true
+      }
+    ]
+  },
+  "rush": {
+    "subtitle": "subtitles.cleavetime_avenger.rush",
+    "sounds": [
+      {
+        "name": "cleavetime_avenger:rush",
+        "attenuation_distance": 38,
+        "preload": true
+      }
+    ]
+  },
+  "trail": {
+    "subtitle": "subtitles.cleavetime_avenger.trail",
+    "sounds": [
+      {
+        "name": "cleavetime_avenger:trail",
+        "attenuation_distance": 40,
+        "preload": true
+      }
+    ]
+  },
+  "draw": {
+    "subtitle": "subtitles.cleavetime_avenger.draw",
+    "sounds": [
+      {
+        "name": "cleavetime_avenger:draw",
+        "attenuation_distance": 46,
+        "preload": true
+      }
+    ]
+  },
+  "ignite": {
+    "subtitle": "subtitles.cleavetime_avenger.ignite",
+    "sounds": [
+      {
+        "name": "cleavetime_avenger:ignite",
+        "attenuation_distance": 48,
+        "preload": true
+      }
+    ]
+  },
+  "hit": {
+    "subtitle": "subtitles.cleavetime_avenger.hit",
+    "sounds": [
+      {
+        "name": "cleavetime_avenger:hit",
+        "attenuation_distance": 56,
+        "preload": true
+      }
+    ]
+  },
+  "jet": {
+    "subtitle": "subtitles.cleavetime_avenger.jet",
+    "sounds": [
+      {
+        "name": "cleavetime_avenger:jet",
+        "attenuation_distance": 52,
+        "preload": true
+      }
+    ]
+  },
+  "cut": {
+    "subtitle": "subtitles.cleavetime_avenger.cut",
+    "sounds": [
+      {
+        "name": "cleavetime_avenger:cut",
+        "attenuation_distance": 46,
+        "preload": true
+      }
+    ]
+  }
+}

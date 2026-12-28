@@ -105,6 +105,12 @@ public final class RhoAias {
         return contact;
     }
 
+    /** An intervening membrane prevents the curse being pronounced. No projectile or wear. */
+    public static Vec3 thrustContact(ServerLevel level, Vec3 start, Vec3 end) {
+        var contact = firstContact(level, start, end);
+        return contact == null ? null : start.lerp(end, contact.time);
+    }
+
     /** A treasury projection has no arrow entity, but must still stop at the first standing layer. */
     public static Vec3 interceptProjection(ServerLevel level, Vec3 start, Vec3 end, double damage) {
         var contact = firstContact(level, start, end);

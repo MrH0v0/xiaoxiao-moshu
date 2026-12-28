@@ -18,20 +18,13 @@ import org.joml.Quaternionf;
 final class SwordArms {
     private SwordArms() {}
 
-    static Vec3 hand(SwordRelic.Pose sword, boolean upper, Vec3 dominantSide) {
-        Vec3 side=sword.cross().cross(sword.axis()).normalize();
-        if(side.dot(dominantSide)<0)side=side.scale(-1);
-        Vec3 onHilt=upper?sword.upperGrip():sword.lowerGrip();
-        return onHilt.add(side.scale((upper?.055:-.055)*sword.units()));
-    }
-
     static void aim(ModelPart arm,Vec3 hand) {
         Vec3 shoulder=new Vec3(arm.x,arm.y,arm.z).scale(1/16.);
         Vec3 dir=hand.subtract(shoulder).normalize();
         arm.setRotation((float)-Math.acos(Math.clamp(dir.y,-1,1)),(float)Math.atan2(-dir.x,-dir.z),0);
     }
 
-    private static final double INNER_FACE = .070;
+    static final double INNER_FACE = .070;
 
     // drawViewArm anchors two fists at their inner faces. For a single fist,
     // center the handle inside the palm instead.

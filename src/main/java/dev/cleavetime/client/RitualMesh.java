@@ -35,13 +35,20 @@ final class RitualMesh {
                     .setTextureState(new RenderStateShard.TextureStateShard(CleaveTime.id("textures/effect/hourglass_sand.png"),false,false))
                     .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
                     .setCullState(RenderStateShard.NO_CULL).createCompositeState(false));
+    private static final RenderType RHONGO_SKY = RenderType.create("cleavetime_rhongo_sky", DefaultVertexFormat.POSITION_TEX_COLOR,
+            VertexFormat.Mode.QUADS, BUFFER_SIZE, false, false, RenderType.CompositeState.builder()
+                    .setShaderState(new RenderStateShard.ShaderStateShard(GameRenderer::getPositionTexColorShader))
+                    .setTextureState(new RenderStateShard.TextureStateShard(CleaveTime.id("textures/effect/rhongo_sky.png"),true,false))
+                    .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
+                    .setCullState(RenderStateShard.NO_CULL).setWriteMaskState(RenderStateShard.COLOR_WRITE)
+                    .createCompositeState(false));
     private static final RenderType GLASS = RenderType.create("cleavetime_glass", DefaultVertexFormat.POSITION_COLOR,
             VertexFormat.Mode.QUADS, BUFFER_SIZE, false, true, RenderType.CompositeState.builder()
                     .setShaderState(RenderStateShard.POSITION_COLOR_SHADER)
                     .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
                     .setCullState(RenderStateShard.NO_CULL).setWriteMaskState(RenderStateShard.COLOR_WRITE)
                     .createCompositeState(false));
-    private static final RenderType LIGHT = RenderType.create("cleavetime_light", DefaultVertexFormat.POSITION_COLOR,
+    static final RenderType LIGHT = RenderType.create("cleavetime_light", DefaultVertexFormat.POSITION_COLOR,
             VertexFormat.Mode.QUADS, BUFFER_SIZE, RenderType.CompositeState.builder()
                     .setShaderState(RenderStateShard.POSITION_COLOR_SHADER)
                     .setTransparencyState(RenderStateShard.LIGHTNING_TRANSPARENCY)
@@ -49,6 +56,7 @@ final class RitualMesh {
                     .createCompositeState(false));
     // These passes are authored together. Isolated buffers keep a grain inside a
     // transparent vessel visible, while a hill or an opaque part of the vessel still occludes it.
+    private static final MultiBufferSource.BufferSource skyBatch = MultiBufferSource.immediate(new ByteBufferBuilder(BUFFER_SIZE));
     private static final MultiBufferSource.BufferSource glassBatch = MultiBufferSource.immediate(new ByteBufferBuilder(BUFFER_SIZE));
     private static final MultiBufferSource.BufferSource lightBatch = MultiBufferSource.immediate(new ByteBufferBuilder(BUFFER_SIZE));
     private static final MultiBufferSource.BufferSource sandBatch = MultiBufferSource.immediate(new ByteBufferBuilder(BUFFER_SIZE));
@@ -62,6 +70,11 @@ final class RitualMesh {
     private final VertexConsumer light;
     private final VertexConsumer sand;
     private final VertexConsumer chasedMetal;
+    private VertexConsumer rhongoSky;
+    private double rhongoFar=Double.POSITIVE_INFINITY;
+    void rhongoViewDistance(int chunks) {
+        rhongoFar=64.*Math.max(2,chunks);
+    }
     private final Matrix4f worldPose;
     private Matrix4f pose;
     private Vec3 localEye = Vec3.ZERO;
@@ -158,6 +171,22 @@ final class RitualMesh {
                 .setColor(rgb>>16 & 255,rgb>>8 & 255,rgb & 255,alpha);
     }
 
+    void skyVertex(Vec3 p,double u,double v,int rgb,double alpha) {
+        if (rhongoSky==null) rhongoSky=skyBatch.getBuffer(RHONGO_SKY);
+        // A six-chunk client sees the same 400-block descent. Fold only the last
+        // quarter of the sky frustum along its sight rays, beyond the terrain
+        // range. The projected size, spin and depth occlusion are unchanged.
+        double d2=p.lengthSqr();
+        if (d2>.5625*rhongoFar*rhongoFar) {
+            double d=Math.sqrt(d2);
+            double t=(d/rhongoFar-.75)/.22;
+            p=p.scale((.75+.22*t/(1+t))*rhongoFar/d);
+        }
+        rhongoSky.addVertex(pose,(float)p.x,(float)p.y,(float)p.z)
+                .setUv((float)u,(float)v)
+                .setColor(rgb>>16&255,rgb>>8&255,rgb&255,(int)Math.clamp(Math.round(255*alpha*opacity),0,255));
+    }
+
     void haze(Vec3 a, Vec3 b, Vec3 c, Vec3 d, int color, int inner, int outer) {
         int from = (int)(inner * opacity), to = (int)(outer * opacity);
         if (from <= 0 && to <= 0) return;
@@ -208,6 +237,14 @@ final class RitualMesh {
         vertex(light,b.add(edgeB),color,0); vertex(light,a.add(edgeA),color,0);
     }
 
+    /** An additive strip with an explicit shared edge, so joined arcs have no dark radial notches. */
+    void gleam(Vec3 a, Vec3 b, Vec3 c, Vec3 d, int rgb, int inner, int outer) {
+        int from = (int)Math.clamp(inner * opacity, 0, 255), to = (int)Math.clamp(outer * opacity, 0, 255);
+        if ((from | to) == 0) return;
+        vertex(light,a,rgb,from); vertex(light,b,rgb,from);
+        vertex(light,c,rgb,to); vertex(light,d,rgb,to);
+    }
+
     void groundLight(double x, double y, double z, int rgb, int alpha) {
         face(light,survey(x,y,z),survey(x+1,y,z),survey(x+1,y,z+1),survey(x,y,z+1),rgb,alpha);
     }
@@ -253,6 +290,7 @@ final class RitualMesh {
         // opening the texture batch, so glass, metal and letters keep terrain depth.
         chasedBatch.endBatch(CHASED);
         buffers.endBatch(METAL);
+        if (rhongoSky!=null) skyBatch.endBatch(RHONGO_SKY);
         sandBatch.endBatch(SAND);
         if (!inlays.isEmpty()) {
             VertexConsumer ink = buffers.getBuffer(INLAY);

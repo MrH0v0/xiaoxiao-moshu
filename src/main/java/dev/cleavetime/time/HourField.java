@@ -65,14 +65,51 @@ public record HourField(UUID owner,int hour,int entity,Vec3 center,long opened,l
     public static void expire(Level l) {
         var list=FIELDS.get(l);
         if(list!=null) list.removeIf(f->f.end<=l.getGameTime());
+        if (l instanceof ServerLevel && !freed.isEmpty()) freed.entrySet().removeIf(entry -> {
+            var p=entry.getKey();
+            if (p.isRemoved() || !p.isAlive()) return true;
+            if (p.level()!=l) return false;
+            entry.getValue().removeIf(f -> f.end<=l.getGameTime() || list==null || !list.contains(f));
+            return entry.getValue().isEmpty();
+        });
     }
-    public static void unload(Level l) { FIELDS.remove(l); }
+    public static void unload(Level l) {
+        FIELDS.remove(l);
+        if (l instanceof ServerLevel) freed.keySet().removeIf(p -> p.level()==l);
+    }
     private boolean contains(Vec3 p) {
         return (hour==2 || hour==10) && center.distanceToSqr(p) <= (hour==2?SMALL_RADIUS*SMALL_RADIUS:COURT_RADIUS*COURT_RADIUS);
     }
     private boolean affects(Entity e) {
         return entity>=0?e.getId()==entity:!owner.equals(e.getUUID()) && contains(e.position());
     }
+    // Keep connection/player ticks running. Only motion and actual play inputs are held.
+    // Use the field instance, so a second casting by the same owner never inherits an escape.
+    private static final Map<ServerPlayer,Set<HourField>> freed = new WeakHashMap<>();
+
+    private boolean holds(ServerPlayer p) {
+        if (hour!=10 || end<=p.level().getGameTime() || !affects(p) || !p.isAlive() || p.isRemoved()
+                || p.isCreative() || p.isSpectator() || freed.getOrDefault(p,Set.of()).contains(this)) return false;
+        var caster=p.serverLevel().getPlayerByUUID(owner);
+        return caster instanceof ServerPlayer s && s.isAlive() && !s.isSpectator()
+                && !s.isAlliedTo(p) && !p.isAlliedTo(s) && s.canHarmPlayer(p);
+    }
+
+    public static boolean stopped(Player p) {
+        if (p instanceof ServerPlayer s) {
+            for (var f:in(s.level())) if (f.holds(s)) return true;
+            return false;
+        }
+        var signal=dev.cleavetime.avenger.EmberSignal.state(p.getId());
+        return signal!=null && (signal.restraints() & dev.cleavetime.avenger.EmberSignal.STOP)!=0;
+    }
+
+    public static void escape(ServerPlayer p) {
+        for (var f:in(p.level())) if (f.holds(p))
+            freed.computeIfAbsent(p, ignored -> Collections.newSetFromMap(new IdentityHashMap<>())).add(f);
+    }
+    public static void forget(ServerPlayer p) { freed.remove(p); }
+
     private static int period(Entity e) {
         if(e instanceof Player) return 1;
         int slow=1; boolean fast=false;

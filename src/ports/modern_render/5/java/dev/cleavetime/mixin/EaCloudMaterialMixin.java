@@ -33,7 +33,9 @@ abstract class EaCloudMaterialMixin {
                     float pressure=0.;
                     for(int i=0;i<cleavetimeCount;i++){
                         float r=length(point.xz/point.w-cleavetimeClouds[i].xz);
-                        pressure=max(pressure,(1.-smoothstep(138.,198.,r))*cleavetimeClouds[i].w);
+                        vec4 mask=cleavetimeClouds[i];
+                        float edge=mask.w<0.?smoothstep(.86,1.22,r/mask.y):smoothstep(138.,198.,r);
+                        pressure=max(pressure,(1.-edge)*abs(mask.w));
                     }
                     fragColor.a*=1.-smoothstep(.06,.83,pressure);
                     if(fragColor.a<.1)discard;

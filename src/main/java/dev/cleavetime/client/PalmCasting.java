@@ -25,7 +25,8 @@ public final class PalmCasting {
     private static long opened,closed;
     private static int slot;
     static void begin(Minecraft game, Mode selected){
-        mode=selected.sword==null && selected!=Mode.EXPLOSION && selected!=Mode.EA && !selected.treasury()?selected:null;
+        mode=selected.sword==null && selected!=Mode.MOON && selected!=Mode.EXPLOSION && selected!=Mode.EA
+                && selected!=Mode.FLOWER && selected!=Mode.GAE_BOLG && selected!=Mode.AVENGER && selected!=Mode.RHONGOMYNIAD && !selected.treasury()?selected:null;
         opened=game.level.getGameTime();closed=-1;
         slot=game.player.getInventory().selected;
     }
@@ -80,8 +81,47 @@ public final class PalmCasting {
 
     @SubscribeEvent public static void hand(RenderHandEvent e){
         var p=Minecraft.getInstance().player;
-        if(p==null || p.isInvisible() || e.getHand()!=InteractionHand.MAIN_HAND || !e.getItemStack().isEmpty() && !e.getItemStack().is(CleaveTime.EXPLOSION_STAFF.get()))return;
+        if(p==null || p.isInvisible())return;
         var mat=e.getPoseStack();var out=e.getMultiBufferSource();int sign=side(p);
+        if (MoonEffects.hand(mat,out,p,e.getPackedLight(),e.getPartialTick(),e.getHand(),e.getItemStack())) {
+            e.setCanceled(true);
+            return;
+        }
+        boolean main=e.getHand()==InteractionHand.MAIN_HAND;
+        if(main && RhongoRelic.visible(p)){
+            e.setCanceled(true);
+            if(Minecraft.getInstance().getCameraEntity()!=p)return;
+            mat.pushPose();
+            RhongoRelic.hand(p,mat,out,e.getPackedLight(),e.getPartialTick());
+            mat.popPose();
+            return;
+        }
+        if(!main && !VaultHands.returningToOffhand(p))return;
+        var vault=VaultHands.state(p,e.getPartialTick());
+        if(vault!=null){
+            e.setCanceled(true);
+            mat.pushPose();
+            if(main)VaultHands.hand(p,mat,out,e.getPackedLight(),vault);
+            mat.popPose();
+            return;
+        }
+        if(!main || !e.getItemStack().isEmpty() && !e.getItemStack().is(CleaveTime.EXPLOSION_STAFF.get()))return;
+        var avenger=AvengerRig.first(p,e.getPartialTick());
+        if(avenger!=null) {
+            e.setCanceled(true);
+            mat.pushPose();
+            AvengerRig.firstPerson(mat,out,p,avenger,e.getPackedLight());
+            mat.popPose();
+            return;
+        }
+        var spear=GaeBolgEffects.pose(p,e.getPartialTick());
+        if(spear!=null) {
+            e.setCanceled(true);
+            mat.pushPose();
+            GaeBolgEffects.handModel(p,mat,out,e.getPackedLight(),spear,sign);
+            mat.popPose();
+            return;
+        }
         var staff=ExplosionCaster.pose(p,e.getPartialTick());
         if(staff!=null){
             e.setCanceled(true);
@@ -97,6 +137,7 @@ public final class PalmCasting {
             mat.popPose();
             return;
         }
+        if(FlowerHands.view(p,mat,out,e.getPackedLight(),e.getPartialTick())){e.setCanceled(true);return;}
         var s=seal(p,e.getPartialTick());
         if(s==null)return;
         e.setCanceled(true);
@@ -124,8 +165,15 @@ public final class PalmCasting {
         mat.popPose();
     }
     public static void poseArms(PlayerModel<?> m,LivingEntity p,float partial){
+        if (MoonEffects.pose(m,p,partial)) return;
+        if(VaultHands.pose(m,p,partial))return;
+        if(AvengerRig.pose(m,p,partial))return;
+        if(GaeBolgStance.pose(m,p,partial))return;
+        if(FlowerHands.pose(m,p,partial))return;
+        if(RhongoRelic.visible(p)){ RhongoRelic.arm(m,p,partial); return; }
         var s=seal(p,partial);
         if(s==null || s.type==Mode.RHO_AIAS)return;
+        if(s.type==Mode.VAULT && VaultHands.volleyPose(m,p,partial,s.alpha,s.drive))return;
         int side=side(p);
         var arm=side>0?m.rightArm:m.leftArm;
         arm.xRot+=(float)((m.head.xRot-1.50-arm.xRot)*s.alpha-.16*s.drive);
@@ -134,7 +182,12 @@ public final class PalmCasting {
         (side>0?m.rightSleeve:m.leftSleeve).copyFrom(arm);
     }
     static void body(LivingEntity p,PlayerModel<?> model,PoseStack mat,MultiBufferSource out,int light,float partial){
-        if(p.isInvisible())return;
+        if(p.isInvisible() || MoonEffects.palm(p,model,mat,out,partial))return;
+        if(VaultHands.body(p,mat,out,partial))return;
+        if(AvengerRig.body(p,model,mat,out,partial))return;
+        if(GaeBolgSteel.body(p,model,mat,out,partial))return;
+        if(FlowerHands.body(p,model,mat,out,partial))return;
+        if(RhongoRelic.visible(p)){ RhongoRelic.body(p,model,mat,out,light,partial); return; }
         var staff=ExplosionCaster.pose(p,partial);
         var s=seal(p,partial);
         if(staff==null && (s==null || s.type==Mode.VAULT))return;

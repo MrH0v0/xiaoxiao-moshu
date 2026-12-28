@@ -252,6 +252,12 @@ vec4 shower(vec2 p) {
 }
 
 void main() {
+    // Cut gold and inlay share the existing premultiplied vault pass. No screen-space texture.
+    if (flow.x > 30.) {
+        float glint = step(34., flow.x);
+        fragColor = vec4(pigment.rgb * (1. + .22*glint), 1. - .72*glint) * pigment.a;
+        return;
+    }
     // Metal writes depth. All light passes use premultiplied colour and preserve the depth buffer.
     if (flow.x < -2.) {
         float code = floor(pigment.r*255.+.5);

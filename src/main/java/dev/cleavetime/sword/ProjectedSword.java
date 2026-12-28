@@ -8,6 +8,8 @@ import net.minecraft.world.item.Tiers;
 import net.minecraft.world.item.component.Unbreakable;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.neoforged.neoforge.common.ItemAbilities;
+import net.neoforged.neoforge.common.ItemAbility;
 
 public final class ProjectedSword extends SwordItem {
     public ProjectedSword(int attackBonus) {
@@ -18,6 +20,12 @@ public final class ProjectedSword extends SwordItem {
 
     public static boolean allows(Holder<Enchantment> enchantment) {
         return !enchantment.is(Enchantments.UNBREAKING) && !enchantment.is(Enchantments.MENDING);
+    }
+
+    // Swordplay supplies a directional sweep and checks the line of sight to each victim.
+    // The vanilla sweep around the primary target would also catch mobs behind cover.
+    @Override public boolean canPerformAction(ItemStack stack, ItemAbility ability) {
+        return ability!=ItemAbilities.SWORD_SWEEP && super.canPerformAction(stack,ability);
     }
 
     @Override

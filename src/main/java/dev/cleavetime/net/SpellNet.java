@@ -9,7 +9,13 @@ import dev.cleavetime.explosion.ExplosionSpell;
 import dev.cleavetime.fold.FoldField;
 import dev.cleavetime.fold.FoldGait;
 import dev.cleavetime.fold.FoldSpell;
+import dev.cleavetime.gaebolg.GaeBolg;
+import dev.cleavetime.gaebolg.GaeBolgSignal;
+import dev.cleavetime.rhongo.RhongoSignal;
+import dev.cleavetime.rhongo.Rhongomyniad;
 import dev.cleavetime.sword.SwordBeam;
+import dev.cleavetime.sword.SwordCut;
+import dev.cleavetime.sword.Swordplay;
 import dev.cleavetime.sword.SwordForm;
 import dev.cleavetime.sword.SwordSignal;
 import dev.cleavetime.time.LocalTime;
@@ -20,6 +26,8 @@ import dev.cleavetime.time.HourTrace;
 import dev.cleavetime.vault.HeavenChain;
 import dev.cleavetime.vault.VaultCast;
 import dev.cleavetime.vault.VaultSignal;
+import dev.cleavetime.avenger.AvengerCast;
+import dev.cleavetime.avenger.EmberSignal;
 import dev.cleavetime.ward.RhoAias;
 import dev.cleavetime.ward.WardFrame;
 import io.netty.handler.codec.DecoderException;
@@ -49,14 +57,23 @@ public final class SpellNet {
                          SELECT_RHO_AIAS, WARD_PRESS, WARD_RELEASE,
                          SELECT_EXPLOSION, EXPLOSION_PRESS, EXPLOSION_RELEASE, HOUR_CUT, SELECT_UNBOUND, SELECT_SKY,
                          SELECT_EA, EA_PRESS, EA_RELEASE, EA_RISE, SELECT_VAULT, VAULT_PRESS, VAULT_RELEASE,
-                         SELECT_CHAIN, SELECT_VAULT_SKY, VAULT_PARK, VAULT_FIRE, VAULT_RECALL }
+                         SELECT_CHAIN, SELECT_VAULT_SKY, VAULT_PARK, VAULT_FIRE, VAULT_RECALL, SELECT_AVENGER,
+                         SELECT_GAE_BOLG, GAE_BOLG_PRESS, SELECT_FLOWER, SELECT_MOON, MOON_PRESS, MOON_RELEASE,
+                         SWORD_ATTACK, SWORD_BACK, EA_HOVER,
+                         SELECT_RHONGOMYNIAD, RHONGO_PRESS, RHONGO_RELEASE,
+                         RHONGO_STRIKE, RHONGO_LEFT, RHONGO_RIGHT, RHONGO_FORWARD, RHONGO_FORWARD_LEFT, RHONGO_FORWARD_RIGHT }
     public enum Mode {
         CLEAVE(Action.SELECT_CLEAVE, null), TIME(Action.SELECT_TIME, null),
         EXCALIBUR(Action.SELECT_EXCALIBUR, SwordForm.EXCALIBUR), MORGAN(Action.SELECT_MORGAN, SwordForm.MORGAN),
         FOLD(Action.SELECT_FOLD, null), FOLD_AUTO(Action.SELECT_FOLD_AUTO, null), RHO_AIAS(Action.SELECT_RHO_AIAS, null),
         EXPLOSION(Action.SELECT_EXPLOSION, null), UNBOUND(Action.SELECT_UNBOUND, null), SKY(Action.SELECT_SKY,null),
         EA(Action.SELECT_EA, null), VAULT(Action.SELECT_VAULT, null),
-        CHAIN(Action.SELECT_CHAIN, null), VAULT_SKY(Action.SELECT_VAULT_SKY, null);
+        CHAIN(Action.SELECT_CHAIN, null), VAULT_SKY(Action.SELECT_VAULT_SKY, null),
+        AVENGER(Action.SELECT_AVENGER, null),
+        GAE_BOLG(Action.SELECT_GAE_BOLG, null),
+        FLOWER(Action.SELECT_FLOWER, null),
+        MOON(Action.SELECT_MOON, null),
+        RHONGOMYNIAD(Action.SELECT_RHONGOMYNIAD, null);
         public boolean treasury() { return this==VAULT || this==CHAIN || this==VAULT_SKY; }
 
         public boolean cleave() { return this == CLEAVE || this == UNBOUND || this == SKY; }
@@ -198,20 +215,27 @@ public final class SpellNet {
         boolean lowerHeld;
         int swordTicks = -1, introTicks = -1;
         SwordBeam.Charge pressure;
+        final Swordplay melee = new Swordplay();
         long swordStarted, lastVisibleStart = -1;
         SwordForm lastVisibleForm;
         final List<SwordBeam.Flight> strokes = new ArrayList<>();
         int slot = -1;
+        GaeBolg gaeBolg;
+        long nextThrust;
         Vec3 aimForward;
         boolean foldHeld;
         RhoAias ward;
         ExplosionSpell explosion;
         EaCast ea;
+        EaCast.Descent eaDescent;
+        final Rhongomyniad lance = new Rhongomyniad();
         VaultCast vault;
         VaultCast.Station station;
         HeavenChain chain;
+        final AvengerCast avenger=new AvengerCast();
         long nextVault;
         boolean queuedVault;
+        ItemStack vaultOffer=ItemStack.EMPTY;
         final List<VaultCast.Volley> volleys = new ArrayList<>();
         BlockPos center;
         Vec3 sealOrigin;
@@ -240,16 +264,19 @@ public final class SpellNet {
             slot = -1;
         }
         VaultCast openVault(ServerPlayer player,long now) {
+            var offered=vaultOffer;
+            vaultOffer=ItemStack.EMPTY;
             return new VaultCast(player,now,switch(mode) {
                 case CHAIN -> VaultSignal.Stage.AIM_CHAIN;
                 case VAULT_SKY -> VaultSignal.Stage.AIM_SKY;
                 default -> VaultSignal.Stage.OPEN;
-            });
+            },offered);
         }
 
         void startVault(ServerPlayer player) {
             // A quick tap and the next hold can be delivered together. Keep the new press,
             // but never start two volleys with the same tick and actor.
+            if (!queuedVault) vaultOffer=player.getOffhandItem();
             queuedVault = level.getGameTime() < nextVault;
             if (queuedVault) return;
             vault = openVault(player,level.getGameTime());
@@ -261,7 +288,7 @@ public final class SpellNet {
                 queuedVault=false;
                 slot=-1;
                 // Capture the release bearing now. Reserve at most one extra tick, even on a burst.
-                if (nextVault>now+1) return;
+                if (nextVault>now+1) { vaultOffer=ItemStack.EMPTY; return; }
                 now=Math.max(now,nextVault);
                 vault=openVault(player,now);
             }
@@ -289,12 +316,21 @@ public final class SpellNet {
                 volleys.clear();
             }
         }
+        void finishEa(boolean release) {
+            var descent = ea.finish(release);
+            if (descent != null) eaDescent = descent;
+            ea = null;
+        }
         void interrupt() {
+            if (gaeBolg != null) { gaeBolg.cancel(); gaeBolg = null; }
+            melee.clear();
+            lance.interrupt();
             focus = null;
             lowerHeld=false;
             queuedVault = false;
+            vaultOffer=ItemStack.EMPTY;
             if (vault != null) { vault.cancel(volleys); vault = null; }
-            if (ea != null) { ea.finish(false); ea = null; }
+            if (ea != null) finishEa(false);
             if (explosion != null) { explosion.cancel(); explosion = null; }
             if (ward != null) { ward.close(); ward = null; }
             aimForward = null;
@@ -309,11 +345,17 @@ public final class SpellNet {
     private SpellNet() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("hand-4");
-        VaultSignal.register(registrar.versioned("vault-5"));
+        var registrar = event.registrar("hand-7");
+        VaultSignal.register(registrar.versioned("vault-6"));
+        VaultDraw.register(registrar.versioned("vault-draw-1"));
+        dev.cleavetime.vault.VaultGesture.register(registrar.versioned("vault-stage-1").optional());
+        EmberSignal.register(registrar.versioned("avenger-1"));
+        RhongoSignal.register(registrar.versioned("rhongomyniad-5"));
         EaSignal.register(registrar.versioned("ea-7"));
         MindMenu.register(registrar.versioned("mind-1"));
+        dev.cleavetime.flower.FlowerSignal.register(registrar.versioned("flower-1"));
         HourField.register(registrar.versioned("hour-1"));
+        dev.cleavetime.moon.MoonSignal.register(registrar.versioned("moon-1"));
         HourTrace.register(registrar.versioned("hour-1"));
         RewindMemory.register(registrar.versioned("rewind-memory-1").optional());
         registrar.playToServer(Input.TYPE, Input.CODEC, (input, context) -> handle((ServerPlayer) context.player(), input.action));
@@ -321,8 +363,16 @@ public final class SpellNet {
         registrar.playToClient(State.TYPE, State.CODEC, (state, context) -> receiveState(state));
         registrar.playToClient(Recovery.TYPE, Recovery.CODEC, (recovery, context) -> receiveRecovery(recovery.state));
         var swords = registrar.versioned("sword-radiance-5");
+        swords.playToClient(SwordCut.TYPE, SwordCut.CODEC, (cut, context) -> cut.receive(context.player().level()));
+        swords.optional().playToClient(SwordCut.Impact.TYPE, SwordCut.Impact.CODEC,
+                (impact, context) -> impact.receive(context.player().level()));
         swords.playToClient(SwordBeam.TYPE, SwordBeam.CODEC, (beam, context) -> SwordSignal.receive(context.player().level(),beam));
         swords.playToClient(SwordSignal.TYPE, SwordSignal.CODEC, (status, context) -> status.receive(context.player().level()));
+        var spear = registrar.versioned("gae-bolg-1");
+        spear.playToServer(GaeBolgSignal.Confirm.TYPE, GaeBolgSignal.Confirm.CODEC,
+                (press, context) -> confirmThrust((ServerPlayer) context.player(), press));
+        spear.playToClient(GaeBolgSignal.TYPE, GaeBolgSignal.CODEC,
+                (result, context) -> result.receive(context.player().level()));
         var fold = registrar.versioned("fold-2");
         fold.playToClient(FoldField.TYPE, FoldField.CODEC, (field, context) -> field.apply(context.player().level()));
         fold.playToServer(FoldGait.Input.TYPE, FoldGait.Input.CODEC, (input, context) -> input.accept((ServerPlayer)context.player()));
@@ -369,6 +419,7 @@ public final class SpellNet {
         return cancelled;
     }
     public static void clearClientState() {
+        dev.cleavetime.flower.FlowerSignal.clear();
         MindMenu.resetClient();
         HourTrace.clearClient();
         RewindMemory.clearClient();
@@ -379,10 +430,14 @@ public final class SpellNet {
         lastRecoveryCast = 0;
         pendingCancel = null;
         SwordSignal.bind(null);
+        SwordCut.bind(null);
         EaSignal.bind(null);
         VaultSignal.bind(null);
+        EmberSignal.bind(null);
+        RhongoSignal.clear();
         lastCancelCast = 0;
     }
+    public static void thrust(long id) { PacketDistributor.sendToServer(new GaeBolgSignal.Confirm(id)); }
     public static void send(Action action) { PacketDistributor.sendToServer(new Input(action)); }
     public static void cut(Vec3 eye, List<Vec3> rays) { PacketDistributor.sendToServer(new Stroke(eye, rays)); }
 
@@ -391,6 +446,7 @@ public final class SpellNet {
         if (stack.is(CleaveTime.EXCALIBUR.get())) return Mode.EXCALIBUR;
         if (stack.is(CleaveTime.MORGAN.get())) return Mode.MORGAN;
         if (stack.is(CleaveTime.EA.get())) return Mode.EA;
+        if (stack.is(CleaveTime.RHONGOMYNIAD.get())) return Mode.RHONGOMYNIAD;
         if (stack.is(CleaveTime.EXPLOSION_STAFF.get())) return Mode.EXPLOSION;
         return null;
     }
@@ -412,6 +468,7 @@ public final class SpellNet {
             case EXCALIBUR -> CleaveTime.EXCALIBUR;
             case MORGAN -> CleaveTime.MORGAN;
             case EA -> CleaveTime.EA;
+            case RHONGOMYNIAD -> CleaveTime.RHONGOMYNIAD;
             case EXPLOSION -> CleaveTime.EXPLOSION_STAFF;
             default -> throw new IllegalStateException("No projected item for " + control.mode);
         };
@@ -426,30 +483,62 @@ public final class SpellNet {
         if (previous != null && previous.level == player.serverLevel()) return previous;
         Controls next = new Controls(player.serverLevel());
         if (previous != null) {
-            if (previous.ward != null || previous.explosion != null || previous.ea != null || previous.vault != null) previous.interrupt();
+            if (previous.gaeBolg != null || previous.ward != null || previous.explosion != null || previous.ea != null || previous.vault != null) previous.interrupt();
             previous.stopVolleys();
+            next.avenger.inherit(previous.avenger);
+            HourField.forget(player);
+            next.lance.inherit(previous.lance);
             next.mode = previous.mode;
             next.hour = previous.hour;
             next.castId = previous.castId;
+            next.nextThrust = previous.nextThrust;
         }
         controls.put(player, next);
         return next;
     }
 
+    public static boolean chained(ServerPlayer p) {
+        for (var c:controls.values()) if (c.chain!=null && c.chain.restrains(p)) return true;
+        return false;
+    }
+    public static void breakChains(ServerPlayer p) {
+        for (var c:controls.values()) if (c.chain!=null && c.chain.restrains(p)) {
+            c.chain.end();
+            c.chain=null;
+        }
+    }
+    static long avengerTicket(ServerPlayer p) { return controlsFor(p).avenger.ticket(); }
+    public static void avenger(ServerPlayer p, EmberSignal.Input input) {
+        var c=controlsFor(p);
+        if (c.mode==Mode.AVENGER && c.slot<0 && MoonRiver.riding(p)==null) c.avenger.accept(p,input,c.station);
+    }
+
     static State state(ServerPlayer player) { return controlsFor(player).state(); }
+    public static boolean flowerSelected(ServerPlayer player) {
+        var control = controlsFor(player);
+        return control.mode == Mode.FLOWER && control.slot < 0 && canCast(player)
+                && !HourField.stopped(player) && MoonRiver.riding(player)==null;
+    }
+    public static Swordplay melee(ServerPlayer player) {
+        var c=controls.get(player);
+        return c!=null && c.level==player.serverLevel() ? c.melee : null;
+    }
+    static RhongoSignal lance(ServerPlayer player) { return controlsFor(player).lance.snapshot(player); }
     static int loadedHour(ServerPlayer player) { return controlsFor(player).hour; }
     static void syncSelection(ServerPlayer player) {
         var c=controlsFor(player);
         MindMenu.sync(player,c.hour);
         HourField.syncTo(player);
+        c.avenger.sync(player);
         c.last=null;
         publish(player,c);
     }
     static void loadHour(ServerPlayer player, int hour) {
-        if (!canCast(player) || !MindMenu.validHour(hour)) return;
+        if (HourField.stopped(player) || !canCast(player) || !MindMenu.validHour(hour)) return;
         Controls c=controlsFor(player);
         if (c.mode==Mode.TIME && c.hour!=12) HourSpells.cancel(player);
         c.interrupt();
+        c.avenger.cancel(player);
         c.mode=Mode.TIME;
         c.hour=hour;
         MindMenu.notifyLoaded(player,hour,true);
@@ -463,16 +552,47 @@ public final class SpellNet {
     private static boolean interrupted(ServerPlayer player, Controls control) {
         return !canChannel(player) || relic(player.getMainHandItem()) != control.focus
                 || control.slot != player.getInventory().selected
-                || player.hurtTime > control.lastHurt || control.ea != null && control.ea.displaced()
+                || player.hurtTime > control.lastHurt || control.lance.wounded(player)
+                || control.ea != null && control.ea.displaced()
                 || control.vault != null && control.vault.displaced();
     }
 
+    static long thrustId(ServerPlayer player) {
+        var cast = controlsFor(player).gaeBolg;
+        return cast == null ? 0 : cast.id();
+    }
+
+    static void confirmThrust(ServerPlayer player, GaeBolgSignal.Confirm press) {
+        Controls c = controlsFor(player);
+        if (c.gaeBolg == null || c.gaeBolg.id() != press.id()) return;
+        if (c.mode != Mode.GAE_BOLG || HourField.stopped(player) || interrupted(player, c)) { c.interrupt(); return; }
+        var cast = c.gaeBolg;
+        c.gaeBolg = null;
+        c.slot = -1;
+        cast.thrust();
+    }
+
+    static boolean freeToSwim(ServerPlayer player) {
+        Controls c=controls.get(player);
+        return c==null || (c.slot<0 && c.pending==null && c.ea==null);
+    }
+
     static void handle(ServerPlayer player, Action action) {
+        if (HourField.stopped(player)) return;
+        if (MoonRiver.riding(player)!=null) return;
+        if (action!=Action.MOON_PRESS && action!=Action.MOON_RELEASE) MoonRiver.cancel(player);
         Controls control = controlsFor(player);
         Mode item = relic(player.getMainHandItem());
         if (action == Action.CANCEL || control.slot >= 0 && interrupted(player, control)) {
+            control.avenger.cancel(player);
             if (control.mode==Mode.TIME && control.hour!=12) HourSpells.cancel(player);
             control.interrupt();
+        } else if (action == Action.SWORD_ATTACK || action == Action.SWORD_BACK) {
+            if (item!=null && item.sword!=null && canChannel(player) && control.slot<0
+                    && (control.strokes.isEmpty() || !control.strokes.getLast().travelling())) {
+                control.melee.start(player,item.sword,action==Action.SWORD_BACK);
+            }
+            return;
         } else if (action == Action.TIME_RELEASE) {
             if (control.lowerHeld) {
                 control.lowerHeld=false; control.slot=-1;
@@ -480,12 +600,45 @@ public final class SpellNet {
             } else if (control.casting()) release(player, control);
         } else if (!canChannel(player)) {
             player.displayClientMessage(Component.translatable("message.cleavetime.casting_unavailable"), true);
+        } else if (item == Mode.RHONGOMYNIAD || item == null && control.mode == Mode.RHONGOMYNIAD
+                && (action == Action.RHONGO_PRESS || action == Action.RHONGO_RELEASE)) {
+            switch (action) {
+                case RHONGO_PRESS -> {
+                    if (control.slot < 0 && control.lance.press(player, item == null)) {
+                        control.slot = player.getInventory().selected;
+                        control.focus = item;
+                        control.lastHurt = player.hurtTime;
+                    }
+                }
+                case RHONGO_RELEASE -> {
+                    if (control.lance.channeling()) {
+                        control.lance.release(player);
+                        // Once planted, the seal can finish opening with the button up.
+                        // Keep checking the original slot and damage through the reveal.
+                        if (!control.lance.channeling()) {
+                            control.slot = -1;
+                            control.focus = null;
+                        }
+                    }
+                }
+                case RHONGO_STRIKE, RHONGO_LEFT, RHONGO_RIGHT, RHONGO_FORWARD, RHONGO_FORWARD_LEFT, RHONGO_FORWARD_RIGHT -> {
+                    if (control.slot < 0 && control.lance.attack(player,
+                            action == Action.RHONGO_LEFT || action == Action.RHONGO_FORWARD_LEFT ? 1 :
+                            action == Action.RHONGO_RIGHT || action == Action.RHONGO_FORWARD_RIGHT ? -1 : 0,
+                            action == Action.RHONGO_FORWARD || action == Action.RHONGO_FORWARD_LEFT || action == Action.RHONGO_FORWARD_RIGHT)) {
+                        control.slot = player.getInventory().selected;
+                        control.focus = item;
+                        control.lastHurt = player.hurtTime;
+                    }
+                }
+                default -> { }
+            }
         } else if (item == null || action == Action.SWORD_PRESS || action == Action.SWORD_RELEASE
-                || action == Action.EA_PRESS || action == Action.EA_RELEASE || action == Action.EA_RISE
+                || action == Action.EA_PRESS || action == Action.EA_RELEASE || action == Action.EA_RISE || action == Action.EA_HOVER
                 || action == Action.EXPLOSION_PRESS || action == Action.EXPLOSION_RELEASE) {
             Mode selected = item == null ? control.mode : item;
             switch (action) {
-                case SELECT_SKY, SELECT_UNBOUND, SELECT_CLEAVE, SELECT_TIME, SELECT_EXCALIBUR, SELECT_MORGAN, SELECT_FOLD, SELECT_FOLD_AUTO, SELECT_RHO_AIAS, SELECT_EXPLOSION, SELECT_EA, SELECT_VAULT, SELECT_CHAIN, SELECT_VAULT_SKY -> {
+                case SELECT_SKY, SELECT_UNBOUND, SELECT_CLEAVE, SELECT_TIME, SELECT_EXCALIBUR, SELECT_MORGAN, SELECT_FOLD, SELECT_FOLD_AUTO, SELECT_RHO_AIAS, SELECT_EXPLOSION, SELECT_EA, SELECT_VAULT, SELECT_CHAIN, SELECT_VAULT_SKY, SELECT_AVENGER, SELECT_GAE_BOLG, SELECT_FLOWER, SELECT_MOON, SELECT_RHONGOMYNIAD -> {
                     if(control.mode==Mode.TIME && control.hour!=12) HourSpells.cancel(player);
                     if (action == Action.SELECT_TIME && control.hour != 12) {
                         control.interrupt();
@@ -501,9 +654,16 @@ public final class SpellNet {
                             }
                             if (!(control.foldHeld && mode.fold())) control.interrupt();
                             control.mode = mode;
+                            control.avenger.tick(player,mode==Mode.AVENGER,control.station);
                             break;
                         }
                     }
+                }
+                case MOON_PRESS -> {
+                    if (selected==Mode.MOON && freeToSwim(player)) MoonRiver.press(player);
+                }
+                case MOON_RELEASE -> {
+                    if (selected==Mode.MOON) MoonRiver.release(player);
                 }
                 case AIM -> {
                     if (control.mode.cleave() && control.aimForward == null) {
@@ -546,16 +706,28 @@ public final class SpellNet {
                     control.lastHurt = player.hurtTime;
                     control.ea = new EaCast(player);
                 }
-                case EA_RISE -> {
-                    if (selected == Mode.EA && control.ea != null) control.ea.requestLift();
+                case EA_RISE, EA_HOVER -> {
+                    if (selected == Mode.EA && control.ea != null) control.ea.setRising(action == Action.EA_RISE);
                 }
                 case EA_RELEASE -> {
                     if (control.ea == null) break;
                     if (control.focus == null && control.ea.age() >= EaCast.DRAW_TICKS) materialize(player, control);
-                    control.ea.finish(true);
-                    control.ea = null;
+                    control.finishEa(true);
                     control.focus = null;
                     control.slot = -1;
+                }
+                case GAE_BOLG_PRESS -> {
+                    if (selected != Mode.GAE_BOLG || control.slot >= 0) break;
+                    long now = player.level().getGameTime();
+                    if (now < control.nextThrust) break;
+                    control.gaeBolg = GaeBolg.begin(player);
+                    if (control.gaeBolg == null) {
+                        player.displayClientMessage(Component.translatable("message.cleavetime.gae_bolg_aim"), true);
+                        break;
+                    }
+                    control.nextThrust = now + GaeBolg.COOLDOWN;
+                    control.slot = player.getInventory().selected;
+                    control.lastHurt = player.hurtTime;
                 }
                 case WARD_PRESS -> {
                     if (control.mode != Mode.RHO_AIAS || control.ward != null) break;
@@ -625,6 +797,7 @@ public final class SpellNet {
                 case SWORD_PRESS -> {
                     if (selected.sword != null && control.swordTicks < 0 && control.introTicks < 0
                             && (control.strokes.isEmpty() || !control.strokes.getLast().travelling())) {
+                        control.melee.clear();
                         control.focus = item;
                         control.introTicks = item == null ? 0 : selected.sword.projectionTicks();
                         control.swordStarted = player.serverLevel().getGameTime() + selected.sword.introTicks() - control.introTicks;
@@ -704,6 +877,7 @@ public final class SpellNet {
     }
 
     static void finishCut(ServerPlayer player, Stroke stroke) {
+        if (HourField.stopped(player)) return;
         Controls control = controls.get(player);
         if (control == null || control.level != player.serverLevel() || control.aimForward == null) return;
         Vec3 forward = control.aimForward;
@@ -728,9 +902,14 @@ public final class SpellNet {
 
     public static void afterTick(ServerPlayer player) {
         MindMenu.tick(player);
-        if (!controls.containsKey(player) && !canCast(player)) return;
+        boolean stopped=HourField.stopped(player);
+        if (!controls.containsKey(player) && !canCast(player) && !stopped && !player.getMainHandItem().is(CleaveTime.RHONGOMYNIAD.get())) return;
         Controls control = controlsFor(player);
-        if (control.slot >= 0 && interrupted(player, control)) {
+        boolean swimming=MoonRiver.riding(player)!=null;
+        if (stopped || swimming) control.melee.clear();
+        else control.melee.tick(player);
+        control.avenger.tick(player,!swimming && control.mode==Mode.AVENGER,control.station);
+        if (control.slot >= 0 && (stopped || interrupted(player, control))) {
             if (control.lowerHeld) HourSpells.cancel(player);
             control.interrupt();
         }
@@ -742,6 +921,11 @@ public final class SpellNet {
             control.rewoundBlocks = List.of();
             control.ticks = 0;
         }
+        boolean drawing = control.lance.channeling();
+        if (drawing) control.lastHurt = player.hurtTime;
+        if (control.lance.needsItem()) materialize(player, control);
+        control.lance.tick(player, player.getMainHandItem().is(CleaveTime.RHONGOMYNIAD.get()) && canChannel(player));
+        if (drawing && !control.lance.channeling()) { control.focus = null; control.slot = -1; }
         if (control.pending != null && --control.ticksUntilRecovery == 0) recover(player, control);
         if (control.casting() && ++control.previewTicks >= 16) {
             control.previewTicks = 0;
@@ -768,6 +952,7 @@ public final class SpellNet {
         if (control.swordTicks > 0 && control.pressure != null) control.pressure.advance(player,player.position(),true);
         control.strokes.removeIf(stroke -> stroke.advance(player));
         control.lastHurt = player.hurtTime;
+        if (control.gaeBolg != null && !control.gaeBolg.ongoing()) control.interrupt();
         if (control.ward != null) control.ward.tick(player);
         if (control.chain!=null && control.chain.advance(player)) control.chain=null;
         if (control.station!=null) {
@@ -777,12 +962,14 @@ public final class SpellNet {
             } else {
                 var shot=control.station.tick(player);
                 if (shot!=null) {
+                    control.avenger.fired(player,control.station);
                     control.volleys.add(shot);
                     control.station=null;
                     control.nextVault=player.serverLevel().getGameTime()+1;
                 }
             }
         }
+        if (control.eaDescent != null && !control.eaDescent.tick(player)) control.eaDescent = null;
         if (control.queuedVault) control.startVault(player);
         if (control.vault != null) {
             var shot = control.vault.tick();
@@ -827,17 +1014,26 @@ public final class SpellNet {
     }
 
     public static void leave(ServerPlayer player) {
+        HourField.forget(player);
+        for (var c : controls.values()) if (c.gaeBolg != null && c.gaeBolg.targets(player)) c.interrupt();
+        dev.cleavetime.flower.FlowerSpell.leave(player);
+        MoonRiver.leave(player);
         MindMenu.close(player);
         HourSpells.cancel(player);
         Controls control = controls.get(player);
         if (control != null) {
-            if (control.ward != null || control.explosion != null || control.ea != null || control.vault != null || control.queuedVault) control.interrupt();
+            control.melee.clear();
+            if (control.gaeBolg != null || control.ward != null || control.explosion != null || control.ea != null || control.vault != null || control.queuedVault) control.interrupt();
+            control.avenger.cancel(player);
+            control.lance.leave(player);
             control.stopVolleys();
         }
     }
     public static void unload(ServerLevel level) {
+        dev.cleavetime.flower.FlowerSpell.unload(level);
+        MoonRiver.unload(level);
         MindMenu.unload(level);
-        for (Controls c : controls.values()) if (c.level == level && (c.ea != null || c.vault != null)) c.interrupt();
+        for (Controls c : controls.values()) if (c.level == level && (c.gaeBolg != null || c.ea != null || c.vault != null)) c.interrupt();
         controls.values().removeIf(control -> control.level == level);
         RhoAias.unload(level);
     }

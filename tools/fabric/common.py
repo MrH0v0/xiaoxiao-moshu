@@ -84,7 +84,9 @@ def apply(sources, resources, minor, mixins):
                                        "CompoundTag.CODEC.xmap(SkyCut::load, SkyCut::save), null);")
     projected = "sword/ProjectedSword.java"
     text = sources[projected]
-    text = text[:text.index("    @Override\n    public boolean isPrimaryItemFor")] + "}\n"
+    # Fabric handles the sweep check in PlayerAttackMixin, and enchantments below.
+    text = text[:text.index("    // Swordplay supplies")] + "}\n"
+    text = re.sub(r"^import net\.neoforged\.neoforge\.common\.ItemAbilit(?:ies|y);\n", "", text, flags=re.M)
     sources[projected] = text.replace("attackBonus - Tiers.NETHERITE.getAttackDamageBonus()",
                                      "attackBonus - (int)Tiers.NETHERITE.getAttackDamageBonus()")
     # Fabric supplies the table and survival-anvil checks. Keep the creative exception

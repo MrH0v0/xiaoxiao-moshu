@@ -132,7 +132,7 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
         return hit.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK?hit.getLocation():stop.face==null?null:stop.point;
     }
 
-    private static boolean enemy(Player caster,LivingEntity e) {
+    static boolean enemy(Player caster,LivingEntity e) {
         return e!=caster && e.isAlive() && !e.isSpectator() && !e.isAlliedTo(caster)
                 && !(e instanceof Player p && (p.isCreative() || !caster.canHarmPlayer(p)))
                 && !(e instanceof net.minecraft.world.entity.decoration.ArmorStand);

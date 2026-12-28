@@ -110,6 +110,98 @@
     "subtitle": "subtitles.cleavetime.explosion_impact",
     "sounds": [{"name": "cleavetime:explosion_front", "preload": true, "attenuation_distance": 160}]
   },
+  "excalibur_cut": {
+    "subtitle": "subtitles.cleavetime.excalibur_cut",
+    "sounds": [
+      {"name": "cleavetime:swordplay/excalibur_cut", "preload": true},
+      {"name": "cleavetime:swordplay/excalibur_cut_b", "preload": true}
+    ]
+  },
+  "excalibur_return": {
+    "subtitle": "subtitles.cleavetime.excalibur_return",
+    "sounds": [{"name": "cleavetime:swordplay/excalibur_return", "preload": true}]
+  },
+  "excalibur_rush": {
+    "subtitle": "subtitles.cleavetime.excalibur_rush",
+    "sounds": [{"name": "cleavetime:swordplay/excalibur_rush", "preload": true}]
+  },
+  "excalibur_back": {
+    "subtitle": "subtitles.cleavetime.excalibur_back",
+    "sounds": [{"name": "cleavetime:swordplay/excalibur_back", "preload": true}]
+  },
+  "excalibur_coil": {
+    "subtitle": "subtitles.cleavetime.excalibur_coil",
+    "sounds": [{"name": "cleavetime:swordplay/excalibur_coil", "preload": true}]
+  },
+  "excalibur_thrust": {
+    "subtitle": "subtitles.cleavetime.excalibur_thrust",
+    "sounds": [{"name": "cleavetime:swordplay/excalibur_thrust", "preload": true}]
+  },
+  "excalibur_wind": {
+    "subtitle": "subtitles.cleavetime.excalibur_wind",
+    "sounds": [{"name": "cleavetime:swordplay/excalibur_wind", "preload": true}]
+  },
+  "excalibur_hit": {
+    "subtitle": "subtitles.cleavetime.excalibur_hit",
+    "sounds": [
+      {"name": "cleavetime:swordplay/excalibur_hit", "preload": true},
+      {"name": "cleavetime:swordplay/excalibur_hit_b", "preload": true}
+    ]
+  },
+  "excalibur_heavy_hit": {
+    "subtitle": "subtitles.cleavetime.excalibur_heavy_hit",
+    "sounds": [{"name": "cleavetime:swordplay/excalibur_heavy_hit", "preload": true}]
+  },
+  "morgan_lift": {
+    "subtitle": "subtitles.cleavetime.morgan_lift",
+    "sounds": [
+      {"name": "cleavetime:swordplay/morgan_lift", "preload": true},
+      {"name": "cleavetime:swordplay/morgan_lift_b", "preload": true}
+    ]
+  },
+  "morgan_return": {
+    "subtitle": "subtitles.cleavetime.morgan_return",
+    "sounds": [{"name": "cleavetime:swordplay/morgan_return", "preload": true}]
+  },
+  "morgan_rush": {
+    "subtitle": "subtitles.cleavetime.morgan_rush",
+    "sounds": [{"name": "cleavetime:swordplay/morgan_rush", "preload": true}]
+  },
+  "morgan_guard": {
+    "subtitle": "subtitles.cleavetime.morgan_guard",
+    "sounds": [{"name": "cleavetime:swordplay/morgan_guard", "preload": true}]
+  },
+  "morgan_parry": {
+    "subtitle": "subtitles.cleavetime.morgan_parry",
+    "sounds": [{"name": "cleavetime:swordplay/morgan_parry", "preload": true}]
+  },
+  "morgan_coil": {
+    "subtitle": "subtitles.cleavetime.morgan_coil",
+    "sounds": [{"name": "cleavetime:swordplay/morgan_coil", "preload": true}]
+  },
+  "morgan_split": {
+    "subtitle": "subtitles.cleavetime.morgan_split",
+    "sounds": [{"name": "cleavetime:swordplay/morgan_split", "preload": true}]
+  },
+  "morgan_wave": {
+    "subtitle": "subtitles.cleavetime.morgan_wave",
+    "sounds": [{"name": "cleavetime:swordplay/morgan_wave", "preload": true}]
+  },
+  "morgan_riposte": {
+    "subtitle": "subtitles.cleavetime.morgan_riposte",
+    "sounds": [{"name": "cleavetime:swordplay/morgan_riposte", "preload": true}]
+  },
+  "morgan_hit": {
+    "subtitle": "subtitles.cleavetime.morgan_hit",
+    "sounds": [
+      {"name": "cleavetime:swordplay/morgan_hit", "preload": true},
+      {"name": "cleavetime:swordplay/morgan_hit_b", "preload": true}
+    ]
+  },
+  "morgan_heavy_hit": {
+    "subtitle": "subtitles.cleavetime.morgan_heavy_hit",
+    "sounds": [{"name": "cleavetime:swordplay/morgan_heavy_hit", "preload": true}]
+  },
   "excalibur_hold": {
     "sounds": [{"name": "cleavetime:excalibur_hold", "preload": true, "attenuation_distance": 64}]
   },
@@ -185,5 +277,275 @@
   "rewind_recovery": {
     "subtitle": "subtitles.cleavetime.rewind_recovery",
     "sounds": [{"name": "cleavetime:rewind_recovery", "attenuation_distance": 224, "preload": true}]
+  },
+  "rhongo_full": {
+    "subtitle": "subtitles.cleavetime.rhongo_full",
+    "sounds": [
+      {
+        "name": "cleavetime:rhongo_full",
+        "preload": true
+      }
+    ]
+  },
+  "rhongo_weave": {
+    "subtitle": "subtitles.cleavetime.rhongo_weave",
+    "sounds": [
+      {
+        "name": "cleavetime:rhongo_weave",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "rhongo_turn": {
+    "subtitle": "subtitles.cleavetime.rhongo_turn",
+    "sounds": [
+      {
+        "name": "cleavetime:rhongo_turn",
+        "attenuation_distance": 38
+      }
+    ]
+  },
+  "rhongo_intake": {
+    "subtitle": "subtitles.cleavetime.rhongo_intake",
+    "sounds": [
+      {
+        "name": "cleavetime:rhongo_intake",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "rhongo_advent": {
+    "subtitle": "subtitles.cleavetime.rhongo_advent",
+    "sounds": [
+      {
+        "name": "cleavetime:rhongo_advent",
+        "attenuation_distance": 80
+      }
+    ]
+  },
+  "rhongo_call": {
+    "subtitle": "subtitles.cleavetime.rhongo_call",
+    "sounds": [
+      {
+        "name": "cleavetime:rhongo_call",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "rhongo_anchor": {
+    "subtitle": "subtitles.cleavetime.rhongo_anchor",
+    "sounds": [
+      {
+        "name": "cleavetime:rhongo_anchor",
+        "attenuation_distance": 54
+      }
+    ]
+  },
+  "rhongo_surge": {
+    "subtitle": "subtitles.cleavetime.rhongo_surge",
+    "sounds": [
+      {
+        "name": "cleavetime:rhongo_surge",
+        "attenuation_distance": 59
+      }
+    ]
+  },
+  "rhongo_release_anchor": {
+    "subtitle": "subtitles.cleavetime.rhongo_release_anchor",
+    "sounds": [
+      {
+        "name": "cleavetime:rhongo_release_anchor",
+        "attenuation_distance": 83
+      }
+    ]
+  },
+  "rhongo_crush": {
+    "subtitle": "subtitles.cleavetime.rhongo_crush",
+    "sounds": [
+      {
+        "name": "cleavetime:rhongo_crush",
+        "attenuation_distance": 38
+      }
+    ]
+  },
+  "rhongo_draw": {
+    "subtitle": "subtitles.cleavetime.rhongo_draw",
+    "sounds": [
+      {
+        "name": "cleavetime:rhongo_draw",
+        "attenuation_distance": 36
+      }
+    ]
+  },
+  "rhongo_set": {
+    "subtitle": "subtitles.cleavetime.rhongo_set",
+    "sounds": [
+      {
+        "name": "cleavetime:rhongo_set",
+        "attenuation_distance": 54
+      }
+    ]
+  },
+  "rhongo_lift": {
+    "subtitle": "subtitles.cleavetime.rhongo_lift",
+    "sounds": [
+      {
+        "name": "cleavetime:rhongo_lift",
+        "attenuation_distance": 56
+      }
+    ]
+  },
+  "rhongo_drawback": {
+    "subtitle": "subtitles.cleavetime.rhongo_drawback",
+    "sounds": [
+      {
+        "name": "cleavetime:rhongo_drawback",
+        "attenuation_distance": 22
+      }
+    ]
+  },
+  "rhongo_thrust": {
+    "subtitle": "subtitles.cleavetime.rhongo_thrust",
+    "sounds": [
+      {
+        "name": "cleavetime:rhongo_thrust",
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "rhongo_sweep": {
+    "subtitle": "subtitles.cleavetime.rhongo_sweep",
+    "sounds": [
+      {
+        "name": "cleavetime:rhongo_sweep",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "rhongo_metal": {
+    "subtitle": "subtitles.cleavetime.rhongo_metal",
+    "sounds": [
+      {
+        "name": "cleavetime:rhongo_metal",
+        "attenuation_distance": 34
+      }
+    ]
+  },
+  "rhongo_strike": {
+    "subtitle": "subtitles.cleavetime.rhongo_strike",
+    "sounds": [
+      {
+        "name": "cleavetime:rhongo_strike",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "rhongo_latch": {
+    "subtitle": "subtitles.cleavetime.rhongo_latch",
+    "sounds": [
+      {
+        "name": "cleavetime:rhongo_latch",
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "rhongo_coil": {
+    "subtitle": "subtitles.cleavetime.rhongo_coil",
+    "sounds": [
+      {
+        "name": "cleavetime:rhongo_coil",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "rhongo_lock": {
+    "subtitle": "subtitles.cleavetime.rhongo_lock",
+    "sounds": [
+      {
+        "name": "cleavetime:rhongo_lock",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "rhongo_pivot": {
+    "subtitle": "subtitles.cleavetime.rhongo_pivot",
+    "sounds": [
+      {
+        "name": "cleavetime:rhongo_pivot",
+        "attenuation_distance": 52
+      }
+    ]
+  },
+  "rhongo_stream": {
+    "subtitle": "subtitles.cleavetime.rhongo_stream",
+    "sounds": [
+      {
+        "name": "cleavetime:rhongo_stream",
+        "attenuation_distance": 115
+      }
+    ]
+  },
+  "rhongo_splinter": {
+    "subtitle": "subtitles.cleavetime.rhongo_splinter",
+    "sounds": [
+      {
+        "name": "cleavetime:rhongo_splinter",
+        "attenuation_distance": 128
+      }
+    ]
+  },
+  "rhongo_cloud": {
+    "subtitle": "subtitles.cleavetime.rhongo_cloud",
+    "sounds": [
+      {
+        "name": "cleavetime:rhongo_cloud",
+        "attenuation_distance": 495
+      }
+    ]
+  },
+  "rhongo_gyre": {
+    "subtitle": "subtitles.cleavetime.rhongo_gyre",
+    "sounds": [
+      {
+        "name": "cleavetime:rhongo_gyre",
+        "attenuation_distance": 482
+      }
+    ]
+  },
+  "rhongo_plunge": {
+    "subtitle": "subtitles.cleavetime.rhongo_plunge",
+    "sounds": [
+      {
+        "name": "cleavetime:rhongo_plunge",
+        "attenuation_distance": 525
+      }
+    ]
+  },
+  "rhongo_impact": {
+    "subtitle": "subtitles.cleavetime.rhongo_impact",
+    "sounds": [
+      {
+        "name": "cleavetime:rhongo_impact",
+        "attenuation_distance": 560
+      }
+    ]
+  },
+  "rhongo_echo": {
+    "subtitle": "subtitles.cleavetime.rhongo_echo",
+    "sounds": [
+      {
+        "name": "cleavetime:rhongo_echo",
+        "attenuation_distance": 516
+      }
+    ]
+  },
+  "rhongo_shatter": {
+    "subtitle": "subtitles.cleavetime.rhongo_shatter",
+    "sounds": [
+      {
+        "name": "cleavetime:rhongo_shatter",
+        "attenuation_distance": 72
+      }
+    ]
   }
 }

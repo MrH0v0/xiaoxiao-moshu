@@ -8,6 +8,7 @@ import xml.etree.ElementTree as ET
 from zipfile import ZipFile
 
 import port
+from compatibility import verify_treasures
 from fabric.build import classpath, jdk, run
 from fabric.dependencies import digest
 from fabric.generate import TARGETS
@@ -53,18 +54,7 @@ def verify_jar(jar, mc):
         sprite = mod.read(base + "textures/" + metal.removeprefix("cleavetime:") + ".png")
         if any(int.from_bytes(sprite[i:i+4], "big") % 16 for i in (16, 20)):
             raise ValueError("Vault texture would reduce atlas mip levels")
-        enum = (port.ROOT / "src/main/java/dev/cleavetime/vault/VaultTreasure.java").read_text("utf8")
-        treasures = {t.strip().lower() for t in enum.split("enum VaultTreasure {")[1].split(";")[0].split(",")}
-        items = {Path(k).stem: data["treasure"] for k in names
-                 if k.startswith(models + "vault_") and k.endswith(".json")
-                 and "treasure" in (data := json.loads(mod.read(k)))}
-        if items != {"vault_" + t: t for t in treasures}:
-            raise ValueError("Treasure models do not match the common registry")
-        if mc not in ("1.21", "1.21.1", "1.21.2", "1.21.3"):
-            for item in items:
-                definition = json.loads(mod.read(base + "items/" + item + ".json"))
-                if definition["model"].get("model") != "cleavetime:item/" + item:
-                    raise ValueError("Incorrect item model: " + item)
+        verify_treasures(mod, 0 if mc == "1.21" else int(mc.split(".")[-1]))
         return meta
 
 

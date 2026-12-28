@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:adventure/root",
+  "display": {
+    "icon": { "id": "minecraft:ender_pearl" },
+    "title": { "translate": "advancements.cleavetime.canada.title" },
+    "description": { "translate": "advancements.cleavetime.canada.description" },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": true
+  },
+  "criteria": { "crossed": { "trigger": "minecraft:impossible" } }
+}

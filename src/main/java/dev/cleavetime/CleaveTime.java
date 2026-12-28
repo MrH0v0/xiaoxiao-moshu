@@ -73,6 +73,26 @@ public final class CleaveTime {
     public static final DeferredHolder<SoundEvent, SoundEvent> REWIND_SNAP = sound("rewind_snap");
     public static final DeferredHolder<SoundEvent, SoundEvent> REWIND_RECOVERY = sound("rewind_recovery");
     public static final DeferredHolder<SoundEvent, SoundEvent> REWIND_ECHO = sound("rewind_echo");
+    public static final DeferredHolder<SoundEvent, SoundEvent> EXCALIBUR_CUT = sound("excalibur_cut");
+    public static final DeferredHolder<SoundEvent, SoundEvent> EXCALIBUR_RETURN = sound("excalibur_return");
+    public static final DeferredHolder<SoundEvent, SoundEvent> EXCALIBUR_RUSH = sound("excalibur_rush");
+    public static final DeferredHolder<SoundEvent, SoundEvent> EXCALIBUR_BACK = sound("excalibur_back");
+    public static final DeferredHolder<SoundEvent, SoundEvent> EXCALIBUR_COIL = sound("excalibur_coil");
+    public static final DeferredHolder<SoundEvent, SoundEvent> EXCALIBUR_THRUST = sound("excalibur_thrust");
+    public static final DeferredHolder<SoundEvent, SoundEvent> EXCALIBUR_WIND = sound("excalibur_wind");
+    public static final DeferredHolder<SoundEvent, SoundEvent> EXCALIBUR_HIT = sound("excalibur_hit");
+    public static final DeferredHolder<SoundEvent, SoundEvent> EXCALIBUR_HEAVY_HIT = sound("excalibur_heavy_hit");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MORGAN_LIFT = sound("morgan_lift");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MORGAN_RETURN = sound("morgan_return");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MORGAN_RUSH = sound("morgan_rush");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MORGAN_GUARD = sound("morgan_guard");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MORGAN_PARRY = sound("morgan_parry");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MORGAN_COIL = sound("morgan_coil");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MORGAN_SPLIT = sound("morgan_split");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MORGAN_WAVE = sound("morgan_wave");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MORGAN_RIPOSTE = sound("morgan_riposte");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MORGAN_HIT = sound("morgan_hit");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MORGAN_HEAVY_HIT = sound("morgan_heavy_hit");
     public static final DeferredHolder<SoundEvent, SoundEvent> EXCALIBUR_CHARGE = sound("excalibur_charge");
     public static final DeferredHolder<SoundEvent, SoundEvent> MORGAN_CHARGE = sound("morgan_charge");
     public static final DeferredHolder<SoundEvent, SoundEvent> EXCALIBUR_HOLD = sound("excalibur_hold");
@@ -82,6 +102,36 @@ public final class CleaveTime {
     public static final DeferredHolder<SoundEvent, SoundEvent> EXCALIBUR_AFTERMATH = rangedSound("excalibur_aftermath", 448);
     public static final DeferredHolder<SoundEvent, SoundEvent> MORGAN_AFTERMATH = rangedSound("morgan_aftermath", 448);
     public static final DeferredHolder<SoundEvent, SoundEvent> EXPLOSION_ARRAY = sound("explosion_array");
+    public static final DeferredHolder<SoundEvent, SoundEvent> RHONGO_FULL = sound("rhongo_full");
+    public static final DeferredHolder<SoundEvent, SoundEvent> RHONGO_WEAVE = rangedSound("rhongo_weave", 32);
+    public static final DeferredHolder<SoundEvent, SoundEvent> RHONGO_TURN = rangedSound("rhongo_turn", 38);
+    public static final DeferredHolder<SoundEvent, SoundEvent> RHONGO_INTAKE = rangedSound("rhongo_intake", 48);
+    public static final DeferredHolder<SoundEvent, SoundEvent> RHONGO_ADVENT = rangedSound("rhongo_advent", 80);
+    public static final DeferredHolder<SoundEvent, SoundEvent> RHONGO_CALL = rangedSound("rhongo_call", 48);
+    public static final DeferredHolder<SoundEvent, SoundEvent> RHONGO_ANCHOR = rangedSound("rhongo_anchor", 54);
+    public static final DeferredHolder<SoundEvent, SoundEvent> RHONGO_SURGE = rangedSound("rhongo_surge", 59);
+    public static final DeferredHolder<SoundEvent, SoundEvent> RHONGO_RELEASE_ANCHOR = rangedSound("rhongo_release_anchor", 83);
+    public static final DeferredHolder<SoundEvent, SoundEvent> RHONGO_CRUSH = rangedSound("rhongo_crush", 38);
+    public static final DeferredHolder<SoundEvent, SoundEvent> RHONGO_DRAW = rangedSound("rhongo_draw", 36);
+    public static final DeferredHolder<SoundEvent, SoundEvent> RHONGO_SET = rangedSound("rhongo_set", 54);
+    public static final DeferredHolder<SoundEvent, SoundEvent> RHONGO_LIFT = rangedSound("rhongo_lift", 56);
+    public static final DeferredHolder<SoundEvent, SoundEvent> RHONGO_DRAWBACK = rangedSound("rhongo_drawback", 22);
+    public static final DeferredHolder<SoundEvent, SoundEvent> RHONGO_THRUST = rangedSound("rhongo_thrust", 28);
+    public static final DeferredHolder<SoundEvent, SoundEvent> RHONGO_SWEEP = rangedSound("rhongo_sweep", 32);
+    public static final DeferredHolder<SoundEvent, SoundEvent> RHONGO_METAL = rangedSound("rhongo_metal", 34);
+    public static final DeferredHolder<SoundEvent, SoundEvent> RHONGO_STRIKE = rangedSound("rhongo_strike", 32);
+    public static final DeferredHolder<SoundEvent, SoundEvent> RHONGO_LATCH = rangedSound("rhongo_latch", 28);
+    public static final DeferredHolder<SoundEvent, SoundEvent> RHONGO_COIL = rangedSound("rhongo_coil", 48);
+    public static final DeferredHolder<SoundEvent, SoundEvent> RHONGO_LOCK = rangedSound("rhongo_lock", 64);
+    public static final DeferredHolder<SoundEvent, SoundEvent> RHONGO_PIVOT = rangedSound("rhongo_pivot", 52);
+    public static final DeferredHolder<SoundEvent, SoundEvent> RHONGO_STREAM = rangedSound("rhongo_stream", 115);
+    public static final DeferredHolder<SoundEvent, SoundEvent> RHONGO_SPLINTER = rangedSound("rhongo_splinter", 128);
+    public static final DeferredHolder<SoundEvent, SoundEvent> RHONGO_CLOUD = rangedSound("rhongo_cloud", 495);
+    public static final DeferredHolder<SoundEvent, SoundEvent> RHONGO_GYRE = rangedSound("rhongo_gyre", 482);
+    public static final DeferredHolder<SoundEvent, SoundEvent> RHONGO_PLUNGE = rangedSound("rhongo_plunge", 525);
+    public static final DeferredHolder<SoundEvent, SoundEvent> RHONGO_IMPACT = rangedSound("rhongo_impact", 560);
+    public static final DeferredHolder<SoundEvent, SoundEvent> RHONGO_ECHO = rangedSound("rhongo_echo", 516);
+    public static final DeferredHolder<SoundEvent, SoundEvent> RHONGO_SHATTER = rangedSound("rhongo_shatter", 72);
     public static final DeferredHolder<SoundEvent, SoundEvent> EXPLOSION_CALL = rangedSound("explosion_call", 128);
     public static final DeferredHolder<SoundEvent, SoundEvent> EXPLOSION_IMPACT = rangedSound("explosion_impact", 160);
 
@@ -96,6 +146,7 @@ public final class CleaveTime {
     public static final DeferredItem<Item> EXCALIBUR = ITEMS.register("excalibur", () -> new ProjectedSword(9));
     public static final DeferredItem<Item> MORGAN = ITEMS.register("morgan", () -> new ProjectedSword(10));
     public static final DeferredItem<Item> EA = ITEMS.register("ea", () -> new ProjectedSword(9));
+    public static final DeferredItem<Item> RHONGOMYNIAD = ITEMS.registerSimpleItem("rhongomyniad", new Item.Properties().stacksTo(1));
     public static final DeferredItem<Item> EXPLOSION_STAFF = ITEMS.registerSimpleItem("explosion_staff", new Item.Properties().stacksTo(1));
 
     private static final List<DeferredItem<SwordItem>> TREASURES = Arrays.stream(VaultTreasure.values())
@@ -116,6 +167,7 @@ public final class CleaveTime {
                         output.accept(MORGAN.get());
                         output.accept(EA.get());
                         output.accept(EXPLOSION_STAFF.get());
+                        output.accept(RHONGOMYNIAD.get());
                     }).build());
 
     // Registry entry only, so existing saves containing the retired item still load.
@@ -148,6 +200,7 @@ public final class CleaveTime {
 
     private static void beforeTick(LevelTickEvent.Pre event) {
         if (event.getLevel() instanceof ServerLevel level) {
+            dev.cleavetime.net.MoonRiver.recover(level);
             LocalTime.tickStart(level);
             HourSpells.before(level);
         }
@@ -158,7 +211,10 @@ public final class CleaveTime {
             ExplosionSpell.tick(level);
             EaRift.tick(level);
             HourSpells.after(level);
+            dev.cleavetime.flower.FlowerSpell.tick(level);
             LocalTime.tickEnd(level);
+            dev.cleavetime.avenger.EmberStrike.expire(level);
+            dev.cleavetime.net.MoonRiver.tick(level);
             level.players().forEach(SpellNet::afterTick);
         }
     }

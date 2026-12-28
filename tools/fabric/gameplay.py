@@ -130,6 +130,8 @@ def adapt_mixin(path, text, minor):
         offset = "Lnet/minecraft/world/phys/Vec3;" if minor >= 6 else "F"
         text = text.replace("spawnAtLocation(Lnet/minecraft/world/item/ItemStack;F)",
                             f"spawnAtLocation(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/item/ItemStack;{offset})")
+    elif path == "mixin/PlayerAttackMixin.java" and minor >= 11:
+        text = replace(text, '@ModifyExpressionValue(method = "attack"', '@ModifyExpressionValue(method = "isSweepAttack"')
     elif path == "mixin/ClientWorldUnloadMixin.java" and minor >= 11:
         text = text.replace("disconnect(Lnet/minecraft/client/gui/screens/Screen;Z)V",
                             "disconnect(Lnet/minecraft/client/gui/screens/Screen;ZZ)V")
@@ -212,6 +214,25 @@ def apply(sources, resources, minor, mixins):
             text = interactions(text)
         elif path == "time/BlastRepair.java":
             text = blast_repair(text)
+        elif path == "net/FlowerGardenTests.java":
+            start = text.index("        java.util.function.Consumer<BlockEvent.EntityPlaceEvent> listener=")
+            end = text.index("        return hit[0];", start)
+            text = text[:start] + """        var position=new java.util.concurrent.atomic.AtomicReference<>(at);
+        dev.cleavetime.fabric.BlockHooks.REPAIR.register((player,pos,before,after)->{
+            if (!pos.equals(position.get())) return true;
+            hit[0]=true;
+            return false;
+        });
+        try { FlowerSpell.tick(l); }
+        finally { position.set(null); }
+""" + text[end:]
+        elif path == "flower/Wildflower.java":
+            text = text.replace("Player.PERSISTED_NBT_TAG", "dev.cleavetime.fabric.EntityData.PLAYER_DATA")
+        elif path == "flower/FlowerSpell.java":
+            text = replace(text, "        var snapshot=BlockSnapshot.create(l.dimension(),l,at);\n"
+                           "        if (!l.setBlock(at,state,Block.UPDATE_CLIENTS)) return;\n"
+                           "        if (EventHooks.onBlockPlace(caster,snapshot,Direction.UP)) { snapshot.restore(); return; }",
+                           "        if (!dev.cleavetime.fabric.BlockHooks.repair(caster,l,at,state)) return;")
         elif path == "time/HourStructures.java":
             text = body(text, "placed", "ServerPlayer p, Collection<BlockPos> positions",
                         "        if(p.mayBuild()) for(var pos:positions) record(p,pos,p.level().getBlockState(pos));")

@@ -222,7 +222,7 @@ public final class EaCastTests {
     }
 
     @GameTest(template = "arena", batch = "cleavetime_ea_ceiling")
-    public static void ascentRespectsCeilingAndSettlesAtSixteen(GameTestHelper test) {
+    public static void ascentRespectsCeilingAndWorldTop(GameTestHelper test) {
         var actor = choose(test);
         Vec3 feet = actor.position();
         BlockPos roof = actor.blockPosition().above(6);
@@ -231,28 +231,100 @@ public final class EaCastTests {
         try {
             level.setBlockAndUpdate(roof, Blocks.STONE.defaultBlockState());
             for (int age = 0; age < 65; age++) {
-                EaCast.guide(actor, feet.y, age);
+                EaCast.guide(actor, true);
                 actor.move(MoverType.SELF, actor.getDeltaMovement());
             }
             test.assertTrue(actor.getY() > feet.y + 3 && actor.getBoundingBox().maxY <= roof.getY() + .001,
                     "The cast must rise and stop under a solid ceiling");
             level.removeBlock(roof, false);
-            for (int age = 65; age < 185; age++) {
-                EaCast.guide(actor, feet.y, age);
+            double blocked = actor.getY();
+            EaCast.guide(actor, true);
+            actor.move(MoverType.SELF, actor.getDeltaMovement());
+            test.assertTrue(actor.getY() > blocked && actor.getY() - blocked < .75,
+                    "Waiting under a roof accumulated a jump in altitude");
+            int ceiling = level.getMaxBuildHeight();
+            actor.setPos(feet.x, ceiling - actor.getBbHeight() - .25, feet.z);
+            for (int i = 0; i < 10; i++) {
+                EaCast.guide(actor, true);
                 actor.move(MoverType.SELF, actor.getDeltaMovement());
             }
-            test.assertTrue(Math.abs(actor.getY() - feet.y - EaCast.LIFT) < .001
+            test.assertTrue(Math.abs(actor.getBoundingBox().maxY - ceiling) < .001
                             && Math.abs(actor.getDeltaMovement().y) < .001,
-                    "Open-air hover must maintain its height indefinitely");
-            actor.setDeltaMovement(.31, 0, -.18);
-            EaCast.guide(actor, feet.y, 185);
-            test.assertTrue(actor.getDeltaMovement().x == .31 && actor.getDeltaMovement().z == -.18,
-                    "Levitation damped horizontal controls");
+                    "Ascent continued past the dimension ceiling");
         } finally {
             level.setBlockAndUpdate(roof, old);
+            SpellNet.leave(actor);
             actor.discard();
         }
         test.succeed();
+    }
+
+    @GameTest(template = "arena", batch = "cleavetime_ea_hold")
+    public static void jumpCanPauseAndResumeWithoutEndingCharge(GameTestHelper test) {
+        var actor = choose(test);
+        double start = actor.getY(), gravity = actor.getAttributeValue(Attributes.GRAVITY);
+        try {
+            SpellNet.handle(actor, SpellNet.Action.EA_PRESS);
+            SpellNet.handle(actor, SpellNet.Action.EA_HOVER);
+            test.assertTrue(actor.getAttributeValue(Attributes.GRAVITY) == gravity, "Key-up initiated flight");
+            SpellNet.handle(actor, SpellNet.Action.EA_RISE);
+            moveDuringCharge(actor, 85);
+            double pause = actor.getY();
+            test.assertTrue(pause > start + 40, "Holding jump stopped at the old lift height");
+            SpellNet.handle(actor, SpellNet.Action.EA_HOVER);
+            moveDuringCharge(actor, 40);
+            test.assertTrue(Math.abs(actor.getY() - pause) < .001 && actor.getAttributeValue(Attributes.GRAVITY) == 0,
+                    "Releasing jump drifted or dropped the caster");
+            actor.setDeltaMovement(.31, 0, -.18);
+            SpellNet.afterTick(actor);
+            test.assertTrue(actor.getDeltaMovement().equals(new Vec3(.31, 0, -.18)), "Hover changed horizontal controls");
+            actor.setDeltaMovement(Vec3.ZERO);
+            SpellNet.handle(actor, SpellNet.Action.EA_RISE);
+            moveDuringCharge(actor, 50);
+            test.assertTrue(actor.getY() > pause + 20, "Pressing jump again failed to resume ascent");
+            SpellNet.handle(actor, SpellNet.Action.CANCEL);
+            var slow = actor.getEffect(MobEffects.SLOW_FALLING);
+            test.assertTrue(actor.getAttributeValue(Attributes.GRAVITY) == gravity && actor.getDeltaMovement().y == 0
+                            && slow != null && slow.getDuration() > 180,
+                    "Cancelling high up lost takeoff height, carried thrust or left gravity disabled");
+        } finally {
+            SpellNet.leave(actor);
+            actor.discard();
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "arena", batch = "cleavetime_ea_hold")
+    public static void descentCanFollowACraterButNeverReplacesAnotherEffect(GameTestHelper test) {
+        var actor = choose(test);
+        try {
+            actor.setOnGround(false);
+            var effect = new net.minecraft.world.effect.MobEffectInstance(MobEffects.SLOW_FALLING, 8);
+            actor.addEffect(effect);
+            long now = actor.level().getGameTime();
+            var landing = new EaCast.Descent(effect, now + 120);
+            test.assertTrue(landing.tick(actor) && effect.getDuration() > 10, "Protection expired above the crater");
+            test.assertTrue(!new EaCast.Descent(effect, now).tick(actor), "Descent outlived its deadline");
+            actor.setOnGround(true);
+            test.assertTrue(!landing.tick(actor), "Protection continued after landing");
+            actor.setOnGround(false);
+            actor.removeEffect(MobEffects.SLOW_FALLING);
+            test.assertTrue(!landing.tick(actor) && !actor.hasEffect(MobEffects.SLOW_FALLING), "Cleansed effect returned");
+            var other = new net.minecraft.world.effect.MobEffectInstance(MobEffects.SLOW_FALLING, 6);
+            actor.addEffect(other);
+            test.assertTrue(!landing.tick(actor) && other.getDuration() == 6, "Extended an unrelated effect");
+        } finally {
+            SpellNet.leave(actor);
+            actor.discard();
+        }
+        test.succeed();
+    }
+
+    private static void moveDuringCharge(ServerPlayer actor, int steps) {
+        for (int i = 0; i < steps; i++) {
+            SpellNet.afterTick(actor);
+            actor.move(MoverType.SELF, actor.getDeltaMovement());
+        }
     }
 
     @GameTest(template = "arena", batch = "cleavetime_ea_release", timeoutTicks = EaCast.READY_TICKS + EaCast.IGNITION_TICKS + 60)
@@ -261,7 +333,7 @@ public final class EaCastTests {
         var actor = choose(test);
         actor.setNoGravity(true);
         Vec3 feet = actor.position();
-        var target = targetAt(level, feet.add(8, EaCast.LIFT, 0));
+        var target = targetAt(level, feet.add(8, 0, 0));
         float health = target.getHealth();
         SpellNet.handle(actor, SpellNet.Action.EA_PRESS);
         SpellNet.handle(actor, SpellNet.Action.EA_RISE);
@@ -272,8 +344,10 @@ public final class EaCastTests {
         test.runAfterDelay(EaCast.READY_TICKS + 48, () -> {
             test.assertTrue(target.getHealth() == health && actor.getAttributeValue(Attributes.GRAVITY) == 0,
                     "A held charge released itself or stopped hovering");
-            // A real client sends the collision-resolved position during ascent and its rotation before release.
-            actor.setPos(feet.add(0, EaCast.LIFT, 0));
+            moveDuringCharge(actor, 100);
+            test.assertTrue(actor.getY() > feet.y + 50, "The projected sword could not ascend past the old ceiling");
+            SpellNet.handle(actor, SpellNet.Action.EA_HOVER);
+            target.setPos(actor.position().add(8, 0, 0));
             actor.setOnGround(false);
             actor.setYRot(-90);
             SpellNet.handle(actor, SpellNet.Action.EA_RELEASE);

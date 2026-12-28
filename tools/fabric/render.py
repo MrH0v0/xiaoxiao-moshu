@@ -26,8 +26,11 @@ def world(text):
 def hand(text):
     def convert(body):
         body = body.replace('void hand(', 'boolean hand(')
+        if "MoonEffects.hand(" in body:
+            body = re.sub(r"(MoonEffects\.hand\([^\n]+\) \{)\s*e\.setCanceled\(true\);\s*return;", r"\1\n            return true;", body)
         body = body.replace('if (pastEa) event.setCanceled(true);\n            return;', 'return pastEa;')
         body = body.replace('if(s.usesSupport())e.setCanceled(true);return;', 'return s.usesSupport();')
+        body = re.sub(r'(\{\s*)(?:e|event)\.setCanceled\(true\);\s*return;', r'\1return true;', body)
         body = re.sub(r'^ *\w+\.setCanceled\(true\);\n', '', body, flags=re.M)
         body = body.replace('return;', 'return false;').replace('mat.popPose();\n            return false;', 'mat.popPose();\n            return true;')
         return body[:-5] + '        return true;\n    }'
@@ -264,6 +267,7 @@ def input_hooks(sources, mixins, minor):
     @Inject(method = "render", at = @At("HEAD"))
     private void cleavetime$pre(CallbackInfo ci) {
         SwordAtmosphere.exposeHand();
+        dev.cleavetime.client.RhongoLight.exposeHand();
     }
 
     @Inject(method = "render", at = @At("TAIL"))

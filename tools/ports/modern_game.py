@@ -28,8 +28,23 @@ def adapt(path: str, text: str, minor: int) -> str:
     text = re.sub(r"(\.getInventory\(\)|\binv)\.items\b", r"\1.getNonEquipmentItems()", text)
     text = text.replace("world.entity.animal.Wolf;", "world.entity.animal.wolf.Wolf;")
     text = text.replace("MobEffects.DAMAGE_RESISTANCE", "MobEffects.RESISTANCE")
+    if "Vault" in path:
+        text = text.replace("MobEffects.MOVEMENT_SPEED", "MobEffects.SPEED")
+        text = text.replace("MobEffects.MOVEMENT_SLOWDOWN", "MobEffects.SLOWNESS")
+        text = text.replace("MobEffects.HEAL", "MobEffects.INSTANT_HEALTH")
     text = text.replace(".isControlledByLocalInstance()", ".isLocalInstanceAuthoritative()")
-    if path in ("time/RecallBell.java", "net/ClockSurvivalTests.java"):
+    if path == "net/AvengerGameTests.java" and minor >= 9:
+        # The PvP switch became a game rule, then a per-level rule in 1.21.11.
+        if minor >= 11:
+            rule = "net.minecraft.world.level.gamerules.GameRules.PVP"
+            read = f"t.getLevel().getGameRules().get({rule})"
+            write = rf"t.getLevel().getGameRules().set({rule},\1,server)"
+        else:
+            read = "server.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_PVP).get()"
+            write = r"server.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_PVP).set(\1,server)"
+        text = text.replace("server.isPvpAllowed()", read)
+        text = re.sub(r"server\.setPvpAllowed\((\w+)\)", write, text)
+    if path in ("time/RecallBell.java", "net/ClockSurvivalTests.java", "avenger/EmberStrike.java"):
         text = re.sub(r"(\w+)\.getOwnerUUID\(\)", r"(\1.getOwnerReference() == null ? null : \1.getOwnerReference().getUUID())", text)
 
     if path == "CleaveTime.java":
@@ -99,6 +114,16 @@ def adapt(path: str, text: str, minor: int) -> str:
         text = re.sub(r"\.get(Short|Float|Double)\(([^()]+)\)", r".get\1Or(\2, 0)", text)
         text = re.sub(r"getShortOr\((\"[^\"]+\"), 0\)", r"getShortOr(\1, (short)0)", text)
         text = text.replace('getFloatOr("FallDistance", 0)', 'getDoubleOr("fall_distance", 0)')
+    elif path == "flower/Wildflower.java":
+        text = text.replace("getCompound(Player.PERSISTED_NBT_TAG)", "getCompoundOrEmpty(Player.PERSISTED_NBT_TAG)")
+        text = text.replace("data.getInt(KEY)", "data.getIntOr(KEY, 0)")
+    elif path in ("net/MoonRiver.java", "net/MoonRiverTests.java"):
+        text = text.replace("getCompound(", "getCompoundOrEmpty(")
+        text = text.replace('getString("dimension")', 'getStringOr("dimension", "")')
+        for axis in "XYZ":
+            text = text.replace(f'data.getDouble(name+"{axis}")', f'data.getDoubleOr(name+"{axis}",0)')
+        if minor >= 9:
+            text = text.replace("spawn.getSharedSpawnPos()", "spawn.getRespawnData().pos()")
     elif path == "time/ReturnHour.java":
         text = text.replace("getCompound(KEY)", "getCompoundOrEmpty(KEY)")
         text = text.replace('getString("dimension")', 'getStringOr("dimension", "")')
@@ -133,6 +158,11 @@ def adapt(path: str, text: str, minor: int) -> str:
         text = text.replace("PacketDistributor.sendToServer(", "net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(")
     if minor >= 9:
         text = tracking(path, text)
+        if path == "net/GaeBolgGameTests.java" and minor < 11:
+            rule = "net.minecraft.world.level.GameRules.RULE_PVP"
+            text = text.replace("l.getServer().isPvpAllowed()", f"l.getGameRules().getBoolean({rule})")
+            text = text.replace("t.getLevel().getServer().setPvpAllowed(enabled)",
+                                f"t.getLevel().getGameRules().getRule({rule}).set(enabled,t.getLevel().getServer())")
     if minor >= 11:
         text = latest(path, text)
     return text
@@ -198,6 +228,16 @@ def tracking(path: str, text: str) -> str:
                     net.minecraft.network.codec.ByteBufCodecs.COMPOUND_TAG));
     private static final DeferredRegister<SoundEvent> SOUNDS""")
         text = text.replace("        ITEMS.register(modBus);", "        SERIALIZERS.register(modBus);\n        ITEMS.register(modBus);")
+    elif path == "net/FlowerGameTests.java":
+        # Since 1.21.9 PrepareSpawnTask.Ready restores disk data before placeNewPlayer.
+        # Our embedded connection starts after configuration, so reproduce that load here.
+        place = "        l.getServer().getPlayerList().placeNewPlayer(connection,p,cookie);"
+        if text.count(place) != 1:
+            raise ValueError("Missing flower relogin fixture")
+        text = text.replace(place, """        l.getServer().getPlayerList().loadPlayerData(new net.minecraft.server.players.NameAndId(profile))
+                .map(tag -> dev.cleavetime.time.SnapshotData.input(l,tag))
+                .ifPresent(p::load);
+""" + place)
     elif path == "cleave/FlyingStructure.java":
         text = text.replace("EntityDataSerializers.COMPOUND_TAG", "dev.cleavetime.CleaveTime.STRUCTURE_SHAPE.get()")
         text = text.replace("level().isClientSide)", "level().isClientSide())")
@@ -217,6 +257,11 @@ def tracking(path: str, text: str) -> str:
 
 
 def latest(path: str, text: str) -> str:
+    if path == "net/GaeBolgGameTests.java":
+        rule = "net.minecraft.world.level.gamerules.GameRules.PVP"
+        text = text.replace("l.getServer().isPvpAllowed()", f"l.getGameRules().get({rule})")
+        text = text.replace("t.getLevel().getServer().setPvpAllowed(enabled)",
+                            f"t.getLevel().getGameRules().set({rule},enabled,t.getLevel().getServer())")
     if path == "net/ClockSurvivalTests.java":
         text = text.replace("import net.minecraft.world.entity.projectile.*;",
                             "import net.minecraft.world.entity.projectile.*;\nimport net.minecraft.world.entity.projectile.Arrow;")
@@ -229,6 +274,7 @@ def latest(path: str, text: str) -> str:
         ("animal.Pig", "animal.pig.Pig"),
         ("animal.horse.AbstractHorse", "animal.equine.AbstractHorse"),
         ("npc.Villager", "npc.villager.Villager"),
+        ("npc.AbstractVillager", "npc.villager.AbstractVillager"),
         ("monster.Skeleton", "monster.skeleton.Skeleton"),
         ("monster.Zombie", "monster.zombie.Zombie"),
         ("vehicle.AbstractMinecart", "vehicle.minecart.AbstractMinecart"),

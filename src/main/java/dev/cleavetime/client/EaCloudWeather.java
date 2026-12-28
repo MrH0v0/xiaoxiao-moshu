@@ -39,7 +39,7 @@ public final class EaCloudWeather {
     private static final Matrix4f clipToWorld = new Matrix4f();
     private static ClientLevel world;
     private static double daylight, exposure;
-    private static int count, colorFramebuffer;
+    private static int count, cloudCount, colorFramebuffer;
 
     static void register(RegisterShadersEvent event) {
         try {
@@ -55,7 +55,7 @@ public final class EaCloudWeather {
     static void clear() {
         world = null;
         fields = List.of();
-        count = 0;
+        count = cloudCount = 0;
         EaCasterClouds.clear();
         if (colorFramebuffer != 0) {
             GL30.glDeleteFramebuffers(colorFramebuffer);
@@ -72,8 +72,16 @@ public final class EaCloudWeather {
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         Vec3 eye = event.getCamera().getPosition();
         fields = EaCasterClouds.sample(level, eye, level.getGameTime() + (double)partial, partial);
-        count = 0;
-        if (fields.isEmpty()) return;
+        count = cloudCount = 0;
+        // Only share the depth/colour mask. A lance must never create an EA shadow or pressure field.
+        if (fields.isEmpty()) {
+            cloudCount = RhongoLight.cloudOpenings(level, eye, partial, centers, 0);
+            if (cloudCount != 0) {
+                event.getProjectionMatrix().mul(event.getModelViewMatrix(), clipToWorld).invert();
+                if (!clipToWorld.isFinite()) cloudCount = 0;
+            }
+            return;
+        }
         // cos(dayAngle) peaks at noon. Sunrise and sunset retain their original sky color.
         daylight = EaCasterClouds.smooth((Math.cos(level.getTimeOfDay(partial) * 2 * Math.PI) + .10) / .76);
         exposure = EaCasterClouds.smooth(level.getBrightness(LightLayer.SKY, BlockPos.containing(eye)) / 13.);
@@ -92,6 +100,7 @@ public final class EaCloudWeather {
             decks[count] = (float)(p.y + f.deck() - drawnDown);
             count++;
         }
+        cloudCount = RhongoLight.cloudOpenings(level, eye, partial, centers, count);
     }
 
     static List<EaCasterClouds.Field> fields(ClientLevel level) { return level == world ? fields : List.of(); }
@@ -104,9 +113,10 @@ public final class EaCloudWeather {
     }
 
     public static ShaderInstance nativeMaterial(ShaderInstance original) {
-        if (count == 0 || cloudMaterial == null || shade == null
+        if (cloudCount == 0 || cloudMaterial == null || shade == null
                 || Minecraft.getInstance().level != world || original != GameRenderer.getRendertypeCloudsShader()) return original;
         uniforms(cloudMaterial);
+        cloudMaterial.getUniform("Count").set(cloudCount);
         return cloudMaterial;
     }
 

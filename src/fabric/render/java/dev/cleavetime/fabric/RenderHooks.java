@@ -31,6 +31,7 @@ public final class RenderHooks {
             StaffControls.tick();
             AbyssFoldEffects.walkingInput();
             EaAtmosphere.tick();
+            RhongoLight.dust();
             ExplosionCaster.listen();
             SwordChargeAudio.update();
         });
@@ -45,6 +46,7 @@ public final class RenderHooks {
             MobPieces.logout();
             RewindReflection.logout();
             SwordAtmosphere.logout();
+            RhongoLight.logout();
             WardLight.logout();
         });
     }
@@ -62,6 +64,7 @@ public final class RenderHooks {
         var game = Minecraft.getInstance();
         var frame = new Frame(stage, game.gameRenderer.getMainCamera(), game.getDeltaTracker(),
                 game.levelRenderer, view, projection, frustum, new PoseStack());
+        if (stage==Stage.AFTER_ENTITIES) RhongoLight.draw(frame);
         switch (stage) {
             case AFTER_SKY -> {
                 StaffControls.captureCamera(frame);
@@ -78,7 +81,9 @@ public final class RenderHooks {
                 EaCloudWeather.prepare(frame);
                 EaHitFeedback.draw(frame);
                 ExplosionEffects.render(frame);
+                MoonEffects.render(frame);
                 HourEffects.render(frame);
+                GaeBolgEffects.render(frame);
                 RhoAiasEffects.draw(frame);
                 StructureRenderer.WorldEffects.render(frame);
                 TemporalEffects.render(frame);
@@ -92,6 +97,7 @@ public final class RenderHooks {
                 EaRelicHands.worldProjection(frame);
                 EaImpactBurst.locate(frame);
                 SwordAtmosphere.draw(frame);
+                RhongoLight.draw(frame);
                 TemporalEffects.render(frame);
                 EaRiftEffects.draw(frame);
             }
@@ -119,6 +125,7 @@ public final class RenderHooks {
             EaImpactBurst.discharge(this);
             ExplosionCaster.recoil(this);
             RhoAiasEffects.pressure(this);
+            RhongoImpulse.shake(this);
             SwordEffects.landingTremor(this);
             SwordEffects.recoil(this);
             VaultEffects.camera(this);
@@ -141,6 +148,7 @@ public final class RenderHooks {
         public double apply() {
             ExplosionCaster.framing(this);
             RhoAiasEffects.fov(this);
+            RhongoImpulse.lens(this);
             SwordEffects.lens(this);
             return fov;
         }

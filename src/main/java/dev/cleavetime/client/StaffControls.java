@@ -4,8 +4,11 @@ import com.mojang.math.Axis;
 import dev.cleavetime.ea.EaCast;
 import dev.cleavetime.ea.EaSignal;
 import dev.cleavetime.vault.VaultSignal;
+import dev.cleavetime.vault.VaultTreasure;
+import dev.cleavetime.net.VaultDraw;
 import dev.cleavetime.explosion.ExplosionCast;
 import dev.cleavetime.fold.FoldField;
+import dev.cleavetime.gaebolg.GaeBolgSignal;
 import dev.cleavetime.net.SpellNet;
 import dev.cleavetime.net.SpellNet.Action;
 import dev.cleavetime.net.SpellNet.Mode;
@@ -37,11 +40,13 @@ import org.lwjgl.glfw.GLFW;
 
 @EventBusSubscriber(modid = "cleavetime", value = Dist.CLIENT)
 public final class StaffControls {
+    // Keep treasure details above the vanilla action bar, including the stow confirmation.
+    private static final int VAULT_DETAIL_BOTTOM = 88;
     private static final Matrix4f inverse = new Matrix4f();
     private static Vec3 cameraEye;
     private static int heldSlot = -1, spellSlot = -1;
     private static Mode mode = Mode.CLEAVE, heldMode;
-    private static boolean eaLiftRequested;
+    private static boolean eaRising;
     private static boolean projectionReady;
     private static int tabTicks = -1, modeGrace;
     private static final int RESULT_DELAY_MS = 100;
@@ -66,6 +71,7 @@ public final class StaffControls {
     private static Component cutResult = Component.empty(), pendingCutResult;
     private static Object level;
 
+    static boolean channeling() { return heldMode!=null; }
     static boolean holding(Minecraft game) {
         return game.player != null && SpellNet.canChannel(game.player)
                 && (!game.player.getMainHandItem().isEmpty() || spellSlot == game.player.getInventory().selected);
@@ -83,7 +89,7 @@ public final class StaffControls {
     }
 
     static boolean available(Minecraft game) {
-        return game.player != null && SpellNet.canCast(game.player) && game.isWindowActive() && game.getOverlay() == null;
+        return game.player != null && MoonControls.riding(game.player)==null && SpellNet.canCast(game.player) && game.isWindowActive() && game.getOverlay() == null;
     }
     static boolean holdingHour(int h) { return heldMode==Mode.TIME && MindMenu.clientHour()==h; }
 
@@ -185,6 +191,7 @@ public final class StaffControls {
     @SubscribeEvent
     public static void key(InputEvent.Key event) {
         Minecraft game = Minecraft.getInstance();
+        if (AvengerEffects.frozen(game)) { tabTicks=-1; return; }
         // Consume the binding before a right-button release in the same tick.
         switchFoldIfPressed(game);
         if (event.getKey() == GLFW.GLFW_KEY_ESCAPE && event.getAction() == GLFW.GLFW_PRESS) endHold(false);
@@ -236,6 +243,23 @@ public final class StaffControls {
 
     @SubscribeEvent
     public static void mouse(InputEvent.MouseButton.Pre event) {
+        if (event.getAction()==GLFW.GLFW_PRESS && AvengerEffects.press(Minecraft.getInstance(),event.getButton())) {
+            event.setCanceled(true);
+            return;
+        }
+        if (heldMode==Mode.GAE_BOLG && event.getButton()==GLFW.GLFW_MOUSE_BUTTON_LEFT
+                && event.getAction()==GLFW.GLFW_PRESS) {
+            var game=Minecraft.getInstance();
+            if (!canHold(game)) { endHold(false); return; }
+            var attempt=GaeBolgSignal.of(game.player);
+            if (attempt!=null && attempt.result()==GaeBolgSignal.Result.DRAW) {
+                sendCurrentRotation(game);
+                GaeBolgEffects.clench(attempt.id());
+                SpellNet.thrust(attempt.id());
+            } else SpellNet.send(Action.CANCEL);
+            event.setCanceled(true);
+            return;
+        }
         if(event.getButton()==GLFW.GLFW_MOUSE_BUTTON_LEFT && event.getAction()==GLFW.GLFW_PRESS
                 && mode==Mode.TIME && MindMenu.clientHour()==10) {
             var game=Minecraft.getInstance();
@@ -250,6 +274,13 @@ public final class StaffControls {
         }
         if (event.getButton() != GLFW.GLFW_MOUSE_BUTTON_RIGHT) return;
         Minecraft game = Minecraft.getInstance();
+        if (event.getAction()==GLFW.GLFW_PRESS && game.screen==null && game.getOverlay()==null
+                && game.isWindowActive() && game.player!=null && game.player.isShiftKeyDown()
+                && VaultTreasure.of(game.player.getMainHandItem())!=null) {
+            VaultDraw.request(game.player,VaultDraw.STOW);
+            event.setCanceled(true);
+            return;
+        }
         if (heldMode != null && heldMode.fold()) switchFoldIfPressed(game);
         if (event.getAction() == GLFW.GLFW_RELEASE && heldMode != null) {
             boolean release = canHold(game);
@@ -259,7 +290,7 @@ public final class StaffControls {
             return;
         }
         if (game.screen != null || game.getOverlay() != null || !game.isWindowActive() || !holding(game)) return;
-        if (event.getAction() != GLFW.GLFW_PRESS || openingSwordStation(game)) return;
+        if (event.getAction() != GLFW.GLFW_PRESS || openingSwordStation(game) || MoonControls.riding(game.player)!=null) return;
         event.setCanceled(true);
         tabTicks = -1;
         Mode mode = activeMode(game);
@@ -281,12 +312,15 @@ public final class StaffControls {
         }
         if (!mode.cleave()) {
             if (heldMode == null) {
-                PalmCasting.begin(game, mode);
+                if (mode!=Mode.GAE_BOLG) PalmCasting.begin(game, mode);
                 heldMode = mode;
-                eaLiftRequested = false;
+                eaRising = false;
                 heldSlot = game.player.getInventory().selected;
                 sendCurrentRotation(game);
-                SpellNet.send(mode.treasury() ? Action.VAULT_PRESS :
+                if (mode==Mode.FLOWER) FlowerControls.begin(game);
+                else SpellNet.send(mode==Mode.GAE_BOLG ? Action.GAE_BOLG_PRESS :
+                        mode==Mode.MOON ? Action.MOON_PRESS : mode.treasury() ? Action.VAULT_PRESS :
+                        mode == Mode.RHONGOMYNIAD ? Action.RHONGO_PRESS :
                         mode == Mode.EA ? Action.EA_PRESS : mode == Mode.EXPLOSION ? Action.EXPLOSION_PRESS : mode.fold() ? Action.FOLD_PRESS : mode == Mode.TIME ? Action.TIME_PRESS :
                         mode == Mode.RHO_AIAS ? Action.WARD_PRESS : Action.SWORD_PRESS);
             }
@@ -299,7 +333,7 @@ public final class StaffControls {
     }
 
     // A right press may land between movement packets just after a fast camera turn.
-    private static void sendCurrentRotation(Minecraft game) {
+    static void sendCurrentRotation(Minecraft game) {
         game.getConnection().send(new ServerboundMovePlayerPacket.Rot(
                 game.player.getYRot(), game.player.getXRot(), game.player.onGround()));
     }
@@ -315,8 +349,10 @@ public final class StaffControls {
                 EaSignal.dismissHold(game.level, game.player.getId());
         }
         if (game.getConnection() != null) {
-            if (release && (heldMode.treasury() || heldMode == Mode.EA || heldMode.sword != null || heldMode==Mode.TIME && MindMenu.clientHour()!=12)) sendCurrentRotation(game);
-            SpellNet.send(!release ? Action.CANCEL : heldMode.treasury() ? Action.VAULT_RELEASE :
+            if (release && (heldMode == Mode.FLOWER || heldMode == Mode.MOON || heldMode.treasury() || heldMode == Mode.EA || heldMode.sword != null || heldMode==Mode.TIME && MindMenu.clientHour()!=12)) sendCurrentRotation(game);
+            if (heldMode==Mode.FLOWER) FlowerControls.end(game,release);
+            else SpellNet.send(!release || heldMode==Mode.GAE_BOLG ? Action.CANCEL : heldMode==Mode.MOON ? Action.MOON_RELEASE : heldMode.treasury() ? Action.VAULT_RELEASE :
+                    heldMode == Mode.RHONGOMYNIAD ? Action.RHONGO_RELEASE :
                     heldMode == Mode.EA ? Action.EA_RELEASE : heldMode == Mode.EXPLOSION ? Action.EXPLOSION_RELEASE : heldMode.fold() ? Action.FOLD_RELEASE :
                     heldMode == Mode.TIME ? Action.TIME_RELEASE : heldMode == Mode.RHO_AIAS ? Action.WARD_RELEASE : Action.SWORD_RELEASE);
         }
@@ -327,6 +363,8 @@ public final class StaffControls {
     @SubscribeEvent
     public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
         SpellNet.clearClientState();
+        GaeBolgEffects.clear();
+        MoonControls.reset();
         mode = Mode.CLEAVE;
         spellSlot = -1;
         PalmCasting.end(false);
@@ -342,7 +380,45 @@ public final class StaffControls {
     @SubscribeEvent
     public static void interaction(InputEvent.InteractionKeyMappingTriggered event) {
         Minecraft game = Minecraft.getInstance();
-        if (event.isUseItem() && holding(game) && !openingSwordStation(game)) {
+        if (event.isAttack() && heldMode==Mode.GAE_BOLG) {
+            event.setCanceled(true);
+            event.setSwingHand(false);
+        }
+        if (event.isAttack() && holding(game) && game.hitResult!=null
+                && game.hitResult.getType()!=HitResult.Type.BLOCK
+                && (game.hitResult.getType()==HitResult.Type.MISS
+                    || game.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit
+                    && hit.getEntity() instanceof net.minecraft.world.entity.LivingEntity
+                    && !(hit.getEntity() instanceof net.minecraft.world.entity.decoration.ArmorStand))) {
+            var item=SpellNet.relic(game.player.getMainHandItem());
+            if(item!=null && item.sword!=null) {
+                // Only the server resolves melee. Keep both block mining and non-living interactions vanilla.
+                event.setCanceled(true);
+                event.setSwingHand(false);
+                if(heldMode==null && !game.player.isUsingItem() && !game.player.isSpectator()
+                        && !AvengerEffects.frozen(game) && MoonControls.riding(game.player)==null
+                        && game.player.getAttackStrengthScale(.5f)>=.9f
+                        && dev.cleavetime.sword.SwordCut.ready(game.player.getId(),game.level.getGameTime())) {
+                    sendCurrentRotation(game);
+                    SpellNet.send(game.options.keyDown.isDown()?Action.SWORD_BACK:Action.SWORD_ATTACK);
+                    game.player.resetAttackStrengthTicker();
+                }
+            }
+        }
+        if (event.isAttack() && (AvengerEffects.frozen(game) || AvengerEffects.hasPath(game))) {
+            event.setCanceled(true);
+            event.setSwingHand(false);
+        }
+        if (event.isAttack() && game.player != null && game.player.getMainHandItem().is(dev.cleavetime.CleaveTime.RHONGOMYNIAD.get())
+                && (heldMode != null || game.hitResult == null || game.hitResult.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK)) {
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            if (heldMode == null && !AvengerEffects.frozen(game) && MoonControls.riding(game.player)==null && holding(game) && !game.player.isUsingItem()) {
+                sendCurrentRotation(game);
+                SpellNet.send(RhongoEffects.attack(game));
+            }
+        }
+        if (event.isUseItem() && (AvengerEffects.frozen(game) || holding(game) && !openingSwordStation(game))) {
             event.setCanceled(true);
             event.setSwingHand(false);
         }
@@ -356,15 +432,26 @@ public final class StaffControls {
             resetGesture();
             level = game.level;
             endHold(false);
+            FlowerControls.clear();
             PalmCasting.end(false);
             SpellNet.clearClientState();
+            GaeBolgEffects.clear();
             if (game.level!=null && game.player!=null && game.getConnection()!=null) MindMenu.send(MindMenu.SYNC);
             projectionReady = false;
             modeGrace = resultTicks = 0;
             tabTicks = -1;
         }
         if (game.level == null) return;
+        MoonControls.tick(game);
         VaultSignal.expire(game.level);
+        AvengerEffects.tick(game);
+        if (AvengerEffects.frozen(game)) {
+            tabTicks=-1;
+            if (heldMode!=null) endHold(false);
+            if (game.screen instanceof StaffScreen screen) screen.onClose();
+        }
+        GaeBolgEffects.tick(game);
+        FlowerControls.tick(game);
         dev.cleavetime.time.HourField.expire(game.level);
         dev.cleavetime.time.HourTrace.expire(game.level);
         if (modeGrace > 0) modeGrace--;
@@ -378,9 +465,10 @@ public final class StaffControls {
         if (!available(game) || game.screen != null) tabTicks = -1;
         if (heldMode != null && !canHold(game)) endHold(false);
         switchFoldIfPressed(game); // Also support mouse-button bindings.
-        if (heldMode == Mode.EA && !eaLiftRequested && game.options.keyJump.isDown()) {
-            eaLiftRequested = true;
-            SpellNet.send(Action.EA_RISE);
+        boolean rising = risingWithEa();
+        if (heldMode == Mode.EA && eaRising != rising) {
+            eaRising = rising;
+            SpellNet.send(eaRising ? Action.EA_RISE : Action.EA_HOVER);
         }
         if (game.screen instanceof StaffScreen screen && !available(game)) screen.onClose();
         if (game.screen instanceof AimScreen aim && aim.endedOnServer()) aim.onClose();
@@ -389,6 +477,10 @@ public final class StaffControls {
             endHold(false);
             game.setScreen(new SpellWheelScreen());
         }
+    }
+
+    static boolean risingWithEa() {
+        return heldMode == Mode.EA && Minecraft.getInstance().options.keyJump.isDown();
     }
 
     @SubscribeEvent
@@ -475,6 +567,18 @@ public final class StaffControls {
         if (fold != null) FoldControls.timer(event.getGuiGraphics(),game,fold);
         var station=VaultSignal.station(game.player.getId());
         if (station!=null) stationMeter(event.getGuiGraphics(),game,station);
+        var blade=VaultTreasure.of(game.player.getMainHandItem());
+        if (blade!=null) {
+            var display=event.getGuiGraphics();
+            RelicText.hint(display,game.font,Component.translatable(blade.traitKey()).getVisualOrderText(),
+                    display.guiWidth()/2,display.guiHeight()-VAULT_DETAIL_BOTTOM,VaultMetal.titleColor(blade));
+        }
+        if (AvengerEffects.frozen(game) || AvengerEffects.armed(game)) {
+            AvengerEffects.hud(event.getGuiGraphics(),game);
+            return;
+        }
+        GaeBolgEffects.hud(game,event.getGuiGraphics());
+        if (MoonControls.hint(event.getGuiGraphics(),game)) return;
         if (!holding(game)) return;
         Mode mode = activeMode(game);
         if (mode.cleave() && (awaitingReveal || pendingCutResult != null || now() - revealTime < RESULT_DELAY_MS
@@ -483,7 +587,12 @@ public final class StaffControls {
         GuiGraphics gui = event.getGuiGraphics();
         int cx = gui.guiWidth()/2, y = gui.guiHeight()-55;
         Component status;
-        if ((mode==Mode.VAULT || mode==Mode.VAULT_SKY) && station!=null) {
+        if (mode==Mode.GAE_BOLG) {
+            status=GaeBolgEffects.hint(game);
+        } else if (mode==Mode.FLOWER) {
+            status=FlowerControls.hint(game);
+            if (status==null) return;
+        } else if ((mode==Mode.VAULT || mode==Mode.VAULT_SKY) && station!=null) {
             long age=game.level.getGameTime()-station.opened();
             int full=station.canopy()?dev.cleavetime.vault.VaultPattern.SKY_READY:dev.cleavetime.vault.VaultPattern.FULL;
             status=station.anchor().queued() ? Component.translatable("hud.cleavetime.vault_committed")
@@ -514,6 +623,9 @@ public final class StaffControls {
             int n = VaultEffects.ready(game.player);
             status = n == 0 ? Component.translatable("hud.cleavetime.vault")
                     : Component.translatable("hud.cleavetime.vault_ready", RelicText.value(n));
+        } else if (mode == Mode.RHONGOMYNIAD) {
+            if (game.getCameraEntity() != game.player) return;
+            status = RhongoEffects.hud(gui, game, cx, y);
         } else if (mode == Mode.EA) {
             int actor = game.player.getId();
             var hold = EaSignal.held(game.level, actor);
@@ -580,6 +692,13 @@ public final class StaffControls {
             case READY -> status = Component.translatable("hud.cleavetime.ready");
             case RELEASED, CANCELLED -> { return; }
             default -> status = Component.translatable("hud.cleavetime.time");
+        }
+        if (mode==Mode.VAULT || mode==Mode.VAULT_SKY) {
+            var bank=station!=null ? station : VaultSignal.held(game.player.getId());
+            var leader=bank==null ? VaultTreasure.of(game.player.getOffhandItem()) : bank.featured();
+            if (leader!=null) RelicText.hint(gui,game.font,Component.translatable("hud.cleavetime.vault_leader",
+                    Component.translatable("item.cleavetime."+leader.itemId())).getVisualOrderText(),
+                    cx,gui.guiHeight()-VAULT_DETAIL_BOTTOM,VaultMetal.titleColor(leader));
         }
         RelicText.hint(gui, game.font, status.getVisualOrderText(), cx, y, RelicText.color(mode));
     }

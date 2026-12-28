@@ -26,7 +26,16 @@
     "PendingTicksAccessor",
     "ItemMergeMixin",
     "OrbMergeMixin",
-    "PickupMixin"
+    "PickupMixin",
+    "VaultAttackMixin",
+    "VaultCombatMixin",
+    "VaultHealingMixin",
+    "VaultLootCountMixin",
+    "VaultLootChanceMixin",
+    "AvengerMovementMixin",
+    "AvengerPacketsMixin",
+    "GaeBolgTotemMixin",
+    "MoonSupportMixin"
   ],
   "client": [
     "PhaseMobRenderMixin",
@@ -38,8 +47,12 @@
     "ClockSoundEngineMixin",
     "ClientImpactMixin",
     "SkyMixin",
+    "RhongoSectionMixin",
+    "RhongoBedMixin",
+    "RhongoVacancyMixin",
     "EaCloudMaterialMixin",
-    "MouseHandlerMixin"
+    "MouseHandlerMixin",
+    "MoonSwimMixin"
   ],
   "injectors": {
     "defaultRequire": 1

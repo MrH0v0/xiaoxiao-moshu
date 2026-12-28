@@ -62,7 +62,7 @@ public final class MindMenu {
         finally { settingRate.remove(); }
     }
     private static boolean eligible(ServerPlayer p) {
-        return SpellNet.canCast(p);
+        return SpellNet.canCast(p) && !dev.cleavetime.time.HourField.stopped(p) && MoonRiver.riding(p)==null;
     }
     static void input(ServerPlayer p, int choice) {
         if (choice == SYNC) { SpellNet.syncSelection(p); return; }
@@ -86,6 +86,10 @@ public final class MindMenu {
     }
     private static boolean valid(ServerPlayer p,Holder holder) {
         return holder!=null && holder.level==p.serverLevel() && holder.slot==p.getInventory().selected && eligible(p);
+    }
+    static boolean ownsMenu(ServerPlayer p) {
+        Clock clock=clocks.get(p.serverLevel().getServer());
+        return clock!=null && valid(p,clock.holders.get(p.getUUID()));
     }
     static void tick(ServerPlayer p) {
         Clock clock=clocks.get(p.serverLevel().getServer());

@@ -17,7 +17,8 @@ public final class EaCast {
     public static final int DRAW_TICKS = 198, READY_TICKS = 254, IN_HAND_READY_TICKS = 64;
     public static final int IGNITION_TICKS = 12;
     public static final int RECOVERY_TICKS = IGNITION_TICKS + EaRift.BEAM_END + 12;
-    public static final double LIFT = 16;
+    private static final double RISE_SPEED = .60;
+    private static final double MAX_STEP = 26;
     private static final double FULL_ROTOR_GAIN = 1.65;
     private static final AttributeModifier WEIGHTLESS = new AttributeModifier(CleaveTime.id("ea_levitation"),
             -1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
@@ -29,6 +30,7 @@ public final class EaCast {
     private final boolean summoning;
     private Vec3 lastPosition;
     private EaSignal.Lift lift;
+    private boolean rising;
 
     public EaCast(ServerPlayer owner) {
         EaRift.releaseSupport(owner);
@@ -74,7 +76,7 @@ public final class EaCast {
     public static boolean canRise(Player p) { return !p.isPassenger() && !p.isSleeping() && !p.isFallFlying(); }
 
     public boolean displaced() {
-        return owner.position().distanceToSqr(lastPosition) > (LIFT + 10) * (LIFT + 10) || !canRise(owner);
+        return owner.position().distanceToSqr(lastPosition) > MAX_STEP * MAX_STEP || !canRise(owner);
     }
 
     private void hold() {
@@ -82,27 +84,31 @@ public final class EaCast {
                 .broadcast(level, owner.position());
     }
 
-    public void requestLift() {
-        if (lift != null || !canRise(owner)) return;
-        lift = new EaSignal.Lift(level.getGameTime(), owner.getY());
-        owner.getAttribute(Attributes.GRAVITY).addOrUpdateTransientModifier(WEIGHTLESS);
-        hold();
+    public void setRising(boolean jumpDown) {
+        if (rising == jumpDown || !canRise(owner)) return;
+        rising = jumpDown;
+        if (lift == null) {
+            // Keep the original takeoff height across pauses for the eventual descent.
+            lift = new EaSignal.Lift(level.getGameTime(), owner.getY());
+            owner.getAttribute(Attributes.GRAVITY).addOrUpdateTransientModifier(WEIGHTLESS);
+            hold();
+        }
+        if (!rising) guide(owner, false);
     }
 
     public void tick() {
         long elapsed = level.getGameTime() - started;
         lastPosition = owner.position();
-        if (lift != null) guide(owner, lift.baseY(), level.getGameTime() - lift.started());
+        if (lift != null) guide(owner, rising);
         if (elapsed % 20 == 0) hold();
     }
 
-    /** Both sides steer the normal collision-resolved player movement towards the same height. */
-    public static void guide(Player player, double startY, long age) {
-        double t = Math.clamp((age + 1.0) / 36, 0, 1);
-        double targetY = Math.min(player.level().getMaxBuildHeight() - player.getBbHeight(),
-                startY + LIFT * t * t * (3 - 2 * t));
-        double dy = Math.clamp(targetY - player.getY(), -.48, .74);
+    /** Drive velocity, not elapsed height. Hitting a roof never banks extra travel. */
+    public static void guide(Player player, boolean rising) {
         Vec3 v = player.getDeltaMovement();
+        double headroom = player.level().getMaxBuildHeight() - player.getBoundingBox().maxY;
+        double speed = Math.min(RISE_SPEED, Math.max(0, v.y) + .10);
+        double dy = rising ? Math.clamp(headroom, 0, speed) : 0;
         player.setDeltaMovement(v.x, dy, v.z);
         player.fallDistance = 0;
     }
@@ -118,7 +124,19 @@ public final class EaCast {
         return true;
     }
 
-    public void finish(boolean release) {
+    /** A rift can remove the takeoff surface. Renew only our own effect until the first landing. */
+    public record Descent(MobEffectInstance effect, long deadline) {
+        public boolean tick(ServerPlayer player) {
+            if (!player.isAlive() || player.onGround() || player.isInWater() || player.getAbilities().flying
+                    || !canRise(player) || player.level().getGameTime() >= deadline
+                    || player.getEffect(MobEffects.SLOW_FALLING) != effect) return false;
+            if (effect.getDuration() <= 10)
+                player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 40, 0, false, false, false));
+            return true;
+        }
+    }
+
+    public Descent finish(boolean release) {
         var gravity = owner.getAttribute(Attributes.GRAVITY);
         if (lift != null) gravity.removeModifier(WEIGHTLESS.id());
         boolean sameWorld = owner.serverLevel() == level && owner.isAlive();
@@ -126,10 +144,17 @@ public final class EaCast {
         boolean fire = release && sameWorld && heldTicks >= readyTicks(summoning);
         boolean raised = sameWorld && lift != null && owner.getY() > lift.baseY() + 1
                 && !owner.onGround() && !owner.getAbilities().flying;
+        Descent landing = null;
         if (raised) {
-            owner.fallDistance = 0;
-            owner.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING,
-                    120 + (fire ? IGNITION_TICKS + EaRift.FEED_TICKS : 0), 0, false, false, false));
+            guide(owner, false);
+            int support = fire ? IGNITION_TICKS + EaRift.FEED_TICKS : 0;
+            int descent = Math.max(120, 52 + (int)Math.ceil((owner.getY() - lift.baseY()) / .45));
+            var effect = new MobEffectInstance(MobEffects.SLOW_FALLING, descent + support, 0, false, false, false);
+            owner.addEffect(effect);
+            // Bound protection even if the fall is interrupted high above the floor.
+            double distance = Math.max(0, owner.getY() - level.getMinBuildHeight());
+            if (owner.getEffect(MobEffects.SLOW_FALLING) == effect)
+                landing = new Descent(effect, level.getGameTime() + support + 120 + (long)Math.ceil(distance / .45));
         }
         Vec3 dir = owner.getLookAngle().normalize();
         // The crosshair, traced target and authoritative front all use the same ray, for either hand.
@@ -143,5 +168,6 @@ public final class EaCast {
             EaRift.launch(owner, origin, dir, IGNITION_TICKS, signal.power(), reach, signal.lift());
             level.playSound(null, origin.x, origin.y, origin.z, CleaveTime.EA_RELEASE.get(), SoundSource.PLAYERS, 1.2f, 1);
         }
+        return landing;
     }
 }

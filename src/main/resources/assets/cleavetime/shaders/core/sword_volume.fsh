@@ -832,6 +832,39 @@ void main(){
     bool dark=Style.x>.5;float len=max(Params.x,.01),t=Params.y,clock=Params.z,power=Params.w;
     float depth=texture(Sampler0,uv).r;
     vec3 point=world(uv,depth), dir=normalize(world(uv,.9999));
+    if(Kind==6){
+        // Project short-lived reflected light onto the actual terrain and combatants.
+        // Across follows the cut, not the viewer. A sweep lights a fan and a split lights a strip.
+        vec3 q=point-Origin;
+        float z=dot(q,Axis),x=dot(q,Across),y=dot(q,cross(Axis,Across));
+        vec3 normal=cross(dFdx(point),dFdy(point));
+        float ground=abs(normal.y)/max(.0000001,length(normal))*smoothstep(.5,1.1,-q.y);
+        float along=clamp(z,.0,len), side=max(0.,abs(x)-Style.y*along);
+        float r2=sq(side)+sq(y)+sq(z-along);
+        if(r2>18. || depth>.999995){fragColor=vec4(0.);return;}
+        float splash=exp(-r2*.49);
+        float band=exp(-sq(length(vec2(x,z))-len)*2.8-abs(y)*.82)*fade(.2,1.35,side);
+        vec3 noise=texture(Sampler1,vec2(.19*x,.23*z-.09*t)).rgb;
+        float rise=smoothstep(-.35,1.95,z);
+        float pulse=power*(.11+.89*rise)*(.32*splash+band*(.19+.24*noise.b));
+        vec3 light=dark?vec3(.94,.006,.067):vec3(.86,.54,.083);
+        vec3 rim=dark?vec3(.37,.005,.32):vec3(.054,.41,.68);
+        // The moving crest skims upward-facing surfaces. The split leaves a narrow
+        // wake under its own plane, while the hammer kicks an arc out past the feet.
+        float skid=0.;
+        if(clock>.5 && ground>.01) {
+            float wave=length(vec2(x,z))-len;
+            float delta=clock<1.5 ? y : wave;
+            float streak=delta+.094*(noise.b-.5)+.21*(noise.r-.5);
+            float mask=clock<1.5 ? fade(-.09,.25,z-len) : fade(.17,.79,side);
+            float core=exp(-abs(streak)*26.);
+            float spill=exp(-sq(streak*2.14))*(.17+.57*noise.g);
+            skid=ground*mask*power*rise*(core+spill)*fade(1.65,3.,-q.y);
+        }
+        vec3 glow=light*(pulse+skid)+rim*(.59*skid+splash*(1.-splash)*power*rise*.41);
+        fragColor=vec4(glow,(pulse+.48*skid)*(dark?.48:.23));
+        return;
+    }
     // Residual illumination uses the actual depth surface. It has no emissive axis in the air.
     if(Kind==5){
         if(depth>.999995){fragColor=vec4(0.);return;}

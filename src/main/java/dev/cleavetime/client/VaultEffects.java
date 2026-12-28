@@ -12,6 +12,8 @@ import dev.cleavetime.vault.VaultCast;
 import dev.cleavetime.vault.VaultPattern;
 import dev.cleavetime.vault.VaultPattern.Frame;
 import dev.cleavetime.vault.VaultPattern.Shot;
+import dev.cleavetime.vault.VaultTreasure;
+import dev.cleavetime.vault.VaultGesture;
 import dev.cleavetime.vault.VaultSignal;
 import dev.cleavetime.vault.VaultSignal.Stage;
 import dev.cleavetime.vault.VaultSignal.Surface;
@@ -116,9 +118,10 @@ public final class VaultEffects {
         var mc=Minecraft.getInstance();
         if (mc.level==null) return;
         VaultSignal.bind(mc.level);
-        if (VaultSignal.waves().isEmpty() && !VaultSignal.banks().iterator().hasNext()
+        boolean hand=mc.level.players().stream().anyMatch(VaultEffects::opening);
+        if (!hand && VaultSignal.waves().isEmpty() && !VaultSignal.banks().iterator().hasNext()
                 && !VaultSignal.tethers().iterator().hasNext() && !VaultSignal.stations().iterator().hasNext()
-                && !VaultSignal.retiring().iterator().hasNext()) return;
+                && !VaultSignal.retiring().iterator().hasNext() && !VaultGesture.hasMarks()) return;
         var pass = new VaultEffects(event);
         for (var v : VaultSignal.banks()) pass.bank(v,0);
         for (var v : VaultSignal.stations()) pass.station(v,0);
@@ -138,11 +141,11 @@ public final class VaultEffects {
             }
         }
         for (var t:VaultSignal.tethers()) pass.tether(t);
-        if (!pass.items.isEmpty() || !pass.chains.isEmpty() || !pass.skies.isEmpty()) pass.draw();
+        if (hand || !pass.items.isEmpty() || !pass.chains.isEmpty() || !pass.skies.isEmpty() || VaultGesture.hasMarks()) pass.draw();
     }
 
     private record Item(Shot shot, Vec3 gate, Vec3 tip, double length, double age, double flight,
-                        double fade, VaultSignal.Hit hit, double landed) {}
+                        double fade, VaultSignal.Hit hit, double landed, VaultTreasure featured) {}
     private final RenderLevelStageEvent event;
     private final Vec3 eye, across, up;
     private final float partial;
@@ -152,6 +155,146 @@ public final class VaultEffects {
     private BufferBuilder out;
     private double nearImpactGain = 1;
     private double skyImpactGain = 1;
+    private final VaultGold gold=new VaultGold(this::enamel);
+    private final VaultGold.Budget budget=new VaultGold.Budget();
+
+    private void enamel(Vec3 a,Vec3 b,Vec3 c,Vec3 d,int rgb,double alpha,boolean glow) {
+        int color=rgb | (int)(Math.clamp(alpha,0,1)*255)<<24;
+        int u=glow?36:32;
+        vertex(a,u,0,color); vertex(b,u,0,color); vertex(c,u,0,color); vertex(d,u,0,color);
+    }
+
+    private static boolean opening(Player owner) {
+        var event=VaultGesture.active(owner.getId());
+        if (event==null) return false;
+        return switch (event.kind()) {
+            case DRAW, STOW, STOW_OFFHAND -> true;
+            default -> false;
+        };
+    }
+
+    private void hands() {
+        var mc=Minecraft.getInstance();
+        int left=8;
+        for (var player:mc.level.players()) {
+            if (!opening(player) || player.position().distanceToSqr(eye)>48*48) continue;
+            var state=VaultHands.state(player,partial);
+            if (state==null || state.action()!=VaultMotion.Action.DRAW && state.action()!=VaultMotion.Action.STOW)
+                continue;
+            boolean first=player==mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson();
+            float yaw=net.minecraft.util.Mth.rotLerp(partial,player.yBodyRotO,player.yBodyRot);
+            var foot=player.getPosition(partial).subtract(eye);
+            if (player.isCrouching()) foot=foot.add(0,-player.getScale()/8,0);
+            transfer(state.frame(),state.weapon(),state.action(),state.age(),foot,yaw,player.getScale(),first);
+            if (--left==0) break;
+        }
+    }
+
+    private Vec3 cameraPoint(Vec3 point) {
+        return across.scale(point.x).add(up.scale(point.y)).add(across.cross(up).scale(point.z));
+    }
+
+    private void transfer(VaultMotion.Frame f,VaultTreasure w,VaultMotion.Action action,double age,
+                          Vec3 feet,float yaw,float scale,boolean first) {
+        if (f.opening()<=.005) return;
+        Vec3 center, normal;
+        double r;
+        var lens=first?VaultGrip.view(w,f):null;
+        if (first) {
+            Vec3 mouth=lens.mouth(f);
+            center=cameraPoint(mouth);
+            normal=cameraPoint(lens.normal());
+            r=(.233+.031*(1-VaultMotion.ramp(f.transferTick(),5.6,9)))*Math.abs(mouth.z);
+        } else {
+            Vec3 offset=EaStance.feetOffset(f.gate().scale(1./16),yaw,scale);
+            center=feet.add(offset);
+            normal=EaStance.feetOffset(f.gate().add(f.outward()).scale(1./16),yaw,scale).subtract(offset).normalize();
+            r=.81*scale;
+        }
+        double t=f.transferTick();
+        double swell=VaultMotion.ramp(t,3.8,5.3)*(1-VaultMotion.ramp(t,5.3,8.85));
+        double a=age*1.81;
+        double size=r*f.opening()*(1+.10*swell);
+        double gain=f.opening()*(first?.78:1);
+        double phase=poolPhase(a,0);
+        Vec3 x=tangent(normal);
+        pool(center,normal,x,size,a,-10,gain,phase,.29+.31*swell,.24*swell,w,true,true);
+        flare(center,size*(1.04+.39*swell),gain*(.08+.38*swell),.59);
+        if (t>5.41 && t<11.78) {
+            var wet=VaultGrip.visibleEnd(f);
+            Vec3 edge=first?cameraPoint(lens.point(wet)):
+                    feet.add(EaStance.feetOffset(wet.scale(1./16),yaw,scale));
+            double heat=VaultMotion.ramp(t,5.41,6.69)*(1-VaultMotion.ramp(t,9.3,11.78));
+            flare(edge,r*.46,heat*gain*.95,.96);
+            // A sliding point of light on the bevel follows the last visible drop.
+            Vec3 grip=first?cameraPoint(lens.point(f.grip())):
+                    feet.add(EaStance.feetOffset(f.grip().scale(1./16),yaw,scale));
+            Vec3 glint=grip.lerp(edge,VaultMotion.ramp(t,5.41,9.47));
+            flare(glint,r*.23,heat*gain*.78,.66);
+        }
+        // The crest and its spray originate at the entering fist, then the waterline.
+        for (int j=0;j<14;j++) {
+            double dt=t-4.54-2.96*noise(183+j);
+            if (dt<0 || dt>5.2) continue;
+            double q=noise(320+j), az=2.40*j+.054*dt;
+            Vec3 direction=x.scale(Math.cos(az)).add(normal.cross(x).scale(Math.sin(az)));
+            Vec3 bead=center.add(direction.scale(r*(.19+dt*(.125+.043*q))))
+                    .add(normal.scale(r*(.15+.18*q)*dt)).add(0,-.035*r*dt*dt,0);
+            double hot=gain*VaultMotion.ramp(dt,0,.65)*(1-VaultMotion.ramp(dt,1.35,5.2));
+            flare(bead,r*(.044+.086*q),hot,.57);
+        }
+    }
+
+    private void pool(Vec3 center,Vec3 normal,Vec3 x,double size,double age,double flight,double alpha,
+                      double phase,double wash,double flash,VaultTreasure w,boolean carved,boolean fine) {
+        quad(center,across.scale(size*1.52),up.scale(size*1.35),24,phase,flash,.42,wash*.44*alpha);
+        VaultGold.liquid(out,center,x.scale(size),normal.cross(x).scale(size),age,flight,phase,alpha);
+        if (carved) gold.gate(center,normal,x,size,age,flight,alpha,w,fine);
+    }
+
+    private void contactLight(VaultTreasure weapon,Vec3 p,Vec3 vector,double age) {
+        double gain=ease((p.length()-.22)/1.16);
+        gold.strike(weapon,p,vector,age,gain);
+        double t=age-VaultGold.contactTick(weapon);
+        if (t<-.55 || t>5 || gain<=.01) return;
+        double spark=VaultMotion.ramp(t,-.55,.08)*(1-VaultMotion.ramp(t,.12,2.17));
+        Vec3 origin=p.subtract(vector.scale(.079));
+        flare(origin,.64,spark*gain*.82,.75);
+        boolean pole=VaultMotion.family(weapon)==VaultMotion.Family.SHAFT;
+        boolean heavy=VaultMotion.family(weapon)==VaultMotion.Family.HEAD;
+        Vec3 x=tangent(vector), y=x.cross(vector);
+        for (int j=0;j<9;j++) {
+            double dt=t-.42*noise(234+j);
+            if (dt<=0) continue;
+            double q=noise(j+7);
+            Vec3 fan=x.scale(Math.cos(j*2.4)).add(y.scale(Math.sin(j*2.4)));
+            Vec3 v=pole?fan.scale(.13).subtract(vector.scale(.31+.14*q)):
+                    heavy?fan.scale(.25).add(0,-.16,0).subtract(vector.scale(.139)):
+                    x.subtract(y.scale(.38)).scale((j%2==0?-1:1)*(.21+.26*q))
+                            .add(fan.scale(.09)).subtract(vector.scale(.17*q+.13));
+            Vec3 tip=origin.add(v.scale(dt/(1+.091*dt))).add(0,-.023*dt*dt,0);
+            Vec3 tail=tip.subtract(v.add(0,-.046*dt,0).scale(.83));
+            double hot=gain*(1-VaultMotion.ramp(dt,.41,4.55));
+            ribbon(tip,tail,v.cross(tip).normalize(),.053,hot);
+            flare(tip,.092+.065*q,hot,.43);
+        }
+    }
+
+    private void marks() {
+        for (var mark:VaultGesture.marks()) {
+            Vec3 delta=mark.center().subtract(eye);
+            double age=now-mark.stamp();
+            if (mark.kind()==VaultGesture.Kind.CONTACT) {
+                if (delta.lengthSqr()<48*48)
+                    contactLight(mark.weapon(),delta,mark.vector(),age);
+                continue;
+            }
+            if (mark.kind()==VaultGesture.Kind.HAND) age-=VaultGold.contactTick(mark.weapon());
+            if (delta.lengthSqr()<48*48)
+                gold.mark(mark.weapon(),delta,mark.vector(),age,mark.kind()==VaultGesture.Kind.BREAK,
+                        ease((delta.length()-.2)/1.32));
+        }
+    }
 
     double tanX() { return 1.08/Math.abs(event.getProjectionMatrix().m00()); }
     double tanY() { return 1.08/Math.abs(event.getProjectionMatrix().m11()); }
@@ -352,7 +495,7 @@ public final class VaultEffects {
             if (sky!=null) sky.admit(shot.slot());
             if (!visible(shot.gate(),3)) continue;
             double lead=VaultCast.clearLength(Minecraft.getInstance().level,shot,emerge(shot,a)*(1-closing));
-            items.add(new Item(shot,shot.gate().subtract(eye),shot.point(lead).subtract(eye),lead,a,-100,1-closing,null,-1));
+            items.add(new Item(shot,shot.gate().subtract(eye),shot.point(lead).subtract(eye),lead,a,-100,1-closing,null,-1,v.feature(shot.slot())));
         }
     }
 
@@ -390,7 +533,9 @@ public final class VaultEffects {
             Shot s=new Shot(i,origin,frame.destination(i,aim).subtract(origin).normalize(),0);
             double a=gateAge(s,age);
             double lead=VaultCast.clearLength(p.level(),s,lead(s,a)*fade);
-            items.add(new Item(s,origin.subtract(eye),s.point(lead).subtract(eye),lead,a,-100,fade,null,-1));
+            var featured=v.feature(i);
+            if (featured!=null && !origin.equals(frame.origin(i,aim))) featured=null;
+            items.add(new Item(s,origin.subtract(eye),s.point(lead).subtract(eye),lead,a,-100,fade,null,-1,featured));
         }
     }
 
@@ -404,7 +549,7 @@ public final class VaultEffects {
 
     private static double emerge(Shot s,double age) {
         // Normal taps and flanks can leave after five ticks. Keep their tip on time.
-        return s.ready()*(s.sky() ? ease((age-2.35)/8) : ease((age-1)/4));
+        return VaultGold.emerge(s,age);
     }
 
     private static double lead(Shot s, double age) {
@@ -435,7 +580,7 @@ public final class VaultEffects {
         }
         if (!(flight<9 && visible(s.gate(),3)) && !visible(tip,s.sky()?22:12)) return;
         double show=hit==null ? 1-ease((flight-(s.sky()?50:32))/4) : block ? 1-ease((landed-19)/8) : 1-ease(landed/3);
-        items.add(new Item(s,s.gate().subtract(eye),tip.subtract(eye),Math.min(dist,s.length())*show,a,flight,1,hit,landed));
+        items.add(new Item(s,s.gate().subtract(eye),tip.subtract(eye),Math.min(dist,s.length())*show,a,flight,1,hit,landed,v.feature(s.slot())));
     }
 
     // The liquid shader emits two crests per turn. Use the same clock for
@@ -453,7 +598,7 @@ public final class VaultEffects {
         if (visible<.009) return;
         double spin=.045*Math.max(0,item.flight-Math.max(0,item.landed));
         double waterline=item.tip.distanceTo(item.gate);
-        new VaultMetal(out,item.shot,item.tip,visible,spin,waterline,phase(item),item.flight,reveal).draw();
+        new VaultMetal(out,item.shot,item.tip,visible,spin,waterline,phase(item),item.flight,reveal,item.featured).draw();
     }
 
     // The back of a nearby luminous pool lies between the viewer and its projection.
@@ -528,6 +673,8 @@ public final class VaultEffects {
                 if (item.flight>=0) fly(item);
                 if (item.hit!=null) contact(item);
             }
+            hands();
+            marks();
             flush();
         } finally {
             RenderSystem.depthMask(write);
@@ -555,12 +702,9 @@ public final class VaultEffects {
         int i=s.slot();
         double a=item.age, t=item.flight, flash=Math.exp(-Math.abs(t-.27)*1.65);
         double span=s.sky()?10:s.flank()?5:7.4;
-        double rise=(a+.2)/span, open=ease(rise), end=1-ease((t-1.4)/6.6);
-        double pulse=open*(1+.14*Math.exp(-Math.pow((rise-1.02)/.4,2))+.18*flash);
+        double rise=(a+.2)/span, end=1-ease((t-1.4)/6.6);
         boolean lead=s.sky() && i<VaultPattern.SKY_FIRST+8;
-        double scale=lead ? .82+.37*noise(i+39) : i<4 ? .72+.15*noise(i+39) : 1.13+.59*noise(i+84);
-        double size=scale*pulse*Math.sqrt(end*item.fade)
-                *ease((item.gate.length()-.48)/1.16);
+        double size=VaultGold.gateRadius(s,a,t,item.fade,item.gate.length());
         if (size<.01) return;
         Vec3 x=tangent(s.axis()), y=s.axis().cross(x);
         double alpha=end*item.fade;
@@ -573,16 +717,15 @@ public final class VaultEffects {
             size*=1-.105*far;
             alpha*=1-far*(.27+.16*noise(i+312))*(1-.65*flash);
         }
-        double wash=alpha*(.5+.19*Math.sin(phase(item)*Math.PI*2)+.25*flash);
-        quad(item.gate,across.scale(size*1.52),up.scale(size*1.35),24,phase(item),flash,noise(i),wash*.44);
-        // The first swell follows emergence. A second front rolls out on launch.
-        double front=t<0 ? .49*ease((a-1.5)/13) : .51+.49*ease(t/7.5);
-        quad(item.gate,x.scale(size),y.scale(size),0,phase(item),flash,front,alpha);
-        if (item.gate.lengthSqr()<12*12 && (t>=0 || rise<1.55))
+        double wash=.5+.19*Math.sin(phase(item)*Math.PI*2)+.25*flash;
+        boolean focus=item.featured!=null;
+        boolean carved=budget.rim(focus,item.gate.lengthSqr());
+        pool(item.gate,s.axis(),x,size,a,t,alpha,phase(item),wash,flash,item.featured,carved,focus || i<3);
+        if (!carved && item.gate.lengthSqr()<12*12 && (t>=0 || rise<1.55))
             spray(item,x,y,size,t<0 ? a-.54*span : t,alpha,t>=0);
         double ignite=Math.exp(-Math.abs(rise-.67)*6.2);
         flare(item.gate,size*(.92+.5*flash),.12*alpha,.24);
-        if (flash>.014 || ignite>.02) flare(item.gate,size*(1.48+.83*flash),(.69*flash+.55*ignite)*item.fade,1);
+        if (flash>.014 || ignite>.02) flare(item.gate,size*(1.48+.83*flash),(.69*flash+.55*ignite)*item.fade*(carved?.40:1),1);
         // A few lights leave the liquid at different depths. Their positions follow the gate,
         // never the camera, and die off before the loop restarts.
         if (a>3 && t<1 && item.gate.lengthSqr()<256) {
@@ -643,10 +786,16 @@ public final class VaultEffects {
             Vec3 neck=item.tip.add(behind.scale(Math.min(.45*len,.64*s.length())));
             streak(neck,tail,side,width*(.84+.32*noise(s.slot()+126)),fade,noise(s.slot()),t);
             flare(neck,.31+width,.56*fade,.31);
+        } else if (item.featured!=null) {
+            Vec3 base=item.tip.add(behind.scale(Math.min(len,.86*s.length())));
+            ribbon(base,tail,side,width*.71,fade*.57);
+            flare(item.tip,.24+width,.38*fade,.24);
         } else {
             ribbon(item.tip,tail,side,width,fade);
             flare(item.tip,.55+width,.84*fade,.27);
         }
+        if (item.featured!=null && item.hit==null && budget.wake())
+            gold.wake(item.tip,s.axis(),s.length(),dist,t,fade,item.featured);
         Vec3 lift=side.cross(behind);
         for (int j=0;j<(s.sky()?(item.tip.lengthSqr()>256?2:6):20);j++) {
             int seed=23*j+s.slot();
@@ -671,12 +820,14 @@ public final class VaultEffects {
         double scale=Math.min(1,distance/3.8);
         double gain=(.22+.78*ease((distance-.28)/2.55))*(distance<5 ? nearImpactGain : 1);
         if (item.shot.sky()) gain*=.47*skyImpactGain;
-        double fade=(1-ease((age-.5)/7))*gain;
+        boolean relief=age<11 && budget.impact(item.featured!=null,p.lengthSqr());
+        if (relief) gold.collision(p,item.shot.axis(),normal,age,scale,gain,item.hit.surface()==Surface.BLOCK,item.featured);
+        double fade=(1-ease((age-.5)/7))*gain*(relief?.23:1);
         if (age<9 && fade>.001) {
             double size=(.38+1.56*ease(age/7))*scale;
             quad(p,x.scale(size),y.scale(size),12,0,noise(item.shot.slot()),0,fade*.83);
             flare(p,2.63*scale*Math.sqrt(fade),fade*.83,1);
-            for (int j=0;j<(item.shot.sky()?3:11);j++) {
+            for (int j=0;j<(relief?0:item.shot.sky()?3:11);j++) {
                 int seed=19*item.shot.slot()+j;
                 double a=noise(seed)*Math.PI*2;
                 Vec3 dir=x.scale(Math.cos(a)).add(y.scale(Math.sin(a))).add(normal.scale(.24+noise(seed+36)));

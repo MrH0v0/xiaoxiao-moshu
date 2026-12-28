@@ -1,0 +1,8 @@
+{
+  "parent": "cleavetime:item/vault_base",
+  "display": {
+    "firstperson_righthand": { "rotation": [14.2839743, -54.2180703, 26.2279627], "translation": [0.7403473, 4.2982231, -1.88277], "scale": [1.2600806, 1.2600806, 1.2600806] }
+  },
+  "loader": "cleavetime:vault",
+  "treasure": "vajra"
+}

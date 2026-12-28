@@ -3,6 +3,7 @@ package dev.cleavetime.net;
 import dev.cleavetime.CleaveTime;
 import dev.cleavetime.net.SpellNet.Action;
 import dev.cleavetime.sword.SwordBeam;
+import dev.cleavetime.sword.SwordCut;
 import dev.cleavetime.sword.SwordForm;
 import dev.cleavetime.sword.SwordTremor;
 import io.netty.buffer.Unpooled;
@@ -298,6 +299,178 @@ public final class SwordGameTests {
         test.succeed();
     }
 
+    @GameTest(template="arena", batch="cleavetime_swords")
+    public static void swordplayLinksOnlyOnContact(GameTestHelper test) {
+        for(var form:SwordForm.values())try(var a=new Arena(test,72)) {
+            a.arm(form);
+            boolean dark=form==SwordForm.MORGAN;
+            var first=a.pig(2,0);
+            var side=a.pig(2,.96);
+            a.player.setOnGround(true);
+            a.act(Action.SWORD_ATTACK);
+            a.meleeTicks(1);
+            a.act(Action.SWORD_ATTACK);
+            test.assertTrue(first.getHealth()==100,"Early or duplicate hit "+form);
+            a.meleeTicks(1);
+            test.assertTrue(first.getHealth()==(dark?89:90) && side.getHealth()==(dark?97:100),
+                    form+" opening "+first.getHealth()+" / "+side.getHealth());
+            first.discard();
+            side.discard();
+            a.meleeTicks(13);
+            var second=a.pig(2,0);
+            var flank=a.pig(2,1.5);
+            a.act(Action.SWORD_ATTACK);
+            a.meleeTicks(2);
+            test.assertTrue(second.getHealth()==(dark?87:89) && flank.getHealth()==(dark?92:94),
+                    form+" return "+second.getHealth()+" / "+flank.getHealth());
+            second.discard();
+            flank.discard();
+            a.meleeTicks(13);
+            var far=a.pig(5.3,0);
+            a.act(Action.SWORD_ATTACK);
+            a.meleeTicks(4);
+            test.assertTrue(far.getHealth()==(dark?83:85),form+" finish "+far.getHealth());
+            far.discard();
+            a.meleeTicks(15);
+            a.act(Action.SWORD_ATTACK);
+            a.meleeTicks(15);
+            var afterMiss=a.pig(2,0);
+            a.act(Action.SWORD_ATTACK);
+            a.meleeTicks(2);
+            test.assertTrue(afterMiss.getHealth()==(dark?89:90),"Whiff advanced chain "+form);
+        }
+        test.succeed();
+    }
+
+    @GameTest(template="arena", batch="cleavetime_swords")
+    public static void swordplaySustainedChainAndExpiry(GameTestHelper test) {
+        for(var form:SwordForm.values())try(var a=new Arena(test,73)) {
+            a.arm(form);
+            var foe=a.pig(2,0);
+            Vec3 spawn=foe.position();
+            boolean dark=form==SwordForm.MORGAN;
+            // Keep real hurt frames and attack recharge. The test target only resists displacement.
+            int[] intervals={13,13,17,30,14};
+            int[] damage=dark?new int[]{11,13,17,11,11}:new int[]{10,11,15,10,10};
+            for(int n=0;n<intervals.length;n++) {
+                float before=foe.getHealth();
+                a.act(Action.SWORD_ATTACK);
+                for(int i=0;i<intervals[n];i++) {
+                    a.meleeTicks(1);
+                    foe.tick();
+                    foe.setDeltaMovement(Vec3.ZERO);
+                    foe.setPos(spawn);
+                }
+                test.assertTrue(before-foe.getHealth()==damage[n],form+" chain step "+n+" damage "+(before-foe.getHealth()));
+            }
+        }
+        test.succeed();
+    }
+
+    @GameTest(template="arena", batch="cleavetime_swords")
+    public static void swordplayBackStepsOrGuards(GameTestHelper test) {
+        try(var a=new Arena(test,75)) {
+            a.arm(SwordForm.EXCALIBUR);
+            a.player.setOnGround(true);
+            var foe=a.pig(2,0);
+            a.act(Action.SWORD_BACK);
+            test.assertTrue(a.player.getDeltaMovement().x<-.6,"No retreat");
+            a.meleeTicks(2);
+            test.assertTrue(foe.getHealth()<100 && foe.getDeltaMovement().x>.5,"Retreat did not separate");
+        }
+        var l=test.getLevel();
+        for(int mode=0;mode<3;mode++)try(var a=new Arena(test,new BlockPos(2,75,2),true)) {
+            a.arm(SwordForm.MORGAN);
+            var p=a.player;
+            var foe=a.pig(mode==1?-2:2,0);
+            a.act(Action.SWORD_BACK);
+            a.meleeTicks(mode==2?7:2);
+            float health=p.getHealth();
+            p.hurt(l.damageSources().mobAttack(foe),10);
+            float loss=health-p.getHealth();
+            test.assertTrue(loss==(mode==0?2:10),"Guard direction/time "+mode+" loss "+loss);
+            test.assertTrue(foe.getHealth()==100,"Instant counter");
+            a.meleeTicks(2);
+            test.assertTrue(foe.getHealth()==(mode==0?84:100),"Counter "+mode+" hp "+foe.getHealth());
+        }
+        test.succeed();
+    }
+
+    @GameTest(template="arena", batch="cleavetime_swords")
+    public static void swordplayBranchesRespectWallsAndSwaps(GameTestHelper test) {
+        for(var form:SwordForm.values()) {
+            boolean dark=form==SwordForm.MORGAN;
+            try(var a=new Arena(test,76)) {
+                a.arm(form);
+                a.player.setSprinting(true);
+                a.player.setOnGround(true);
+                var foe=a.pig(3.95,0);
+                a.act(Action.SWORD_ATTACK);
+                double dash=a.player.getDeltaMovement().x;
+                test.assertTrue(dash>.5 && (dash>.8)!=dark,form+" dash "+dash);
+                a.meleeTicks(3);
+                test.assertTrue(foe.getHealth()<100,form+" rush missed");
+            }
+            try(var a=new Arena(test,76)) {
+                a.arm(form);
+                a.player.setShiftKeyDown(true);
+                var front=a.pig(2,0);
+                var side=a.pig(3,2.8);
+                var behind=a.pig(5,0);
+                var wall=BlockPos.containing(a.player.getEyePosition()).east(4);
+                test.getLevel().setBlockAndUpdate(wall,Blocks.STONE.defaultBlockState());
+                try {
+                    a.act(Action.SWORD_ATTACK);
+                    a.meleeTicks(5);
+                    test.assertTrue(front.getHealth()==(dark?82:87) && side.getHealth()==(dark?86:100),
+                            form+" heavy "+front.getHealth()+" / "+side.getHealth());
+                    test.assertTrue(behind.getHealth()==100 && test.getLevel().getBlockState(wall).is(Blocks.STONE),
+                            form+" heavy passed through or broke stone");
+                } finally { test.getLevel().removeBlock(wall,false); }
+            }
+            try(var a=new Arena(test,76)) {
+                a.arm(form);
+                var foe=a.pig(2,0);
+                a.act(Action.SWORD_ATTACK);
+                a.player.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(CleaveTime.EA.get()));
+                a.meleeTicks(15);
+                a.act(Action.SWORD_ATTACK);
+                a.meleeTicks(5);
+                test.assertTrue(foe.getHealth()==100,"Weapon swap retained a pending hit");
+            }
+        }
+        test.succeed();
+    }
+
+    @GameTest(template="arena", batch="cleavetime_swords")
+    public static void swordplayStrokeCodecAndChargePriority(GameTestHelper test) {
+        for(var form:SwordForm.values())try(var a=new Arena(test,78)) {
+            for(var move:SwordCut.Move.values()) {
+                var buf=new FriendlyByteBuf(Unpooled.buffer());
+                try {
+                    var stroke=new SwordCut(a.player.getId(),form,move);
+                    SwordCut.CODEC.encode(buf,stroke);
+                    test.assertTrue(stroke.equals(SwordCut.CODEC.decode(buf)) && !buf.isReadable(),"Lost stroke data");
+                    var impact=new SwordCut.Impact(a.player.getId(),form,move,a.player.getLookAngle(),
+                            java.util.List.of(a.player.position(),a.player.getEyePosition()));
+                    SwordCut.Impact.CODEC.encode(buf,impact);
+                    test.assertTrue(impact.equals(SwordCut.Impact.CODEC.decode(buf)) && !buf.isReadable(),
+                            "Lost sword contact positions");
+                } finally { buf.release(); }
+            }
+            a.arm(form);
+            var foe=a.pig(2,0);
+            a.act(Action.SWORD_ATTACK);
+            a.act(Action.SWORD_PRESS);
+            a.act(Action.SWORD_ATTACK);
+            a.meleeTicks(form.gripTicks());
+            test.assertTrue(foe.getHealth()==100 && SpellNet.state(a.player).swordTicks()==0,
+                    "Left click interfered with grip "+form);
+            a.act(Action.CANCEL);
+        }
+        test.succeed();
+    }
+
     private static final class Arena implements AutoCloseable {
         final ServerPlayer player;
         final Vec3 feet;
@@ -308,12 +481,29 @@ public final class SwordGameTests {
         }
 
         Arena(GameTestHelper test, BlockPos start) {
-            player = test.makeMockServerPlayerInLevel();
-            player.setGameMode(GameType.CREATIVE);
+            this(test,start,false);
+        }
+
+        Arena(GameTestHelper test, BlockPos start, boolean survival) {
+            player = survival ? guardPlayer(test) : test.makeMockServerPlayerInLevel();
+            player.setGameMode(survival ? GameType.SURVIVAL : GameType.CREATIVE);
             player.getInventory().setItem(0, ItemStack.EMPTY);
             player.getInventory().selected = 0;
             feet = Vec3.atBottomCenterOf(test.absolutePos(start));
             player.moveTo(feet.x, feet.y, feet.z, -90, 0);
+        }
+
+        // The stock mock always reports creative, even after a game mode change.
+        private static ServerPlayer guardPlayer(GameTestHelper test) {
+            var l=test.getLevel();
+            var cookie=net.minecraft.server.network.CommonListenerCookie.createInitial(
+                    new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(),"guard"),false);
+            var p=new ServerPlayer(l.getServer(),l,cookie.gameProfile(),cookie.clientInformation());
+            var connection=new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+            new io.netty.channel.embedded.EmbeddedChannel(connection);
+            l.getServer().getPlayerList().placeNewPlayer(connection,p,cookie);
+            for(int i=0;i<61;i++)p.tick(); // Wait out spawn protection, independent of the melee clock.
+            return p;
         }
 
         Mob pig(double x, double z) { return pig(x,0,z); }
@@ -333,6 +523,21 @@ public final class SwordGameTests {
 
         void ticks(int count) {
             for (int i=0; i<count; i++) SpellNet.afterTick(player);
+        }
+
+        void arm(SwordForm form) {
+            player.setGameMode(GameType.SURVIVAL);
+            player.setNoGravity(true);
+            player.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(
+                    form==SwordForm.MORGAN ? CleaveTime.MORGAN.get() : CleaveTime.EXCALIBUR.get()));
+            meleeTicks(24);
+        }
+
+        void meleeTicks(int count) {
+            for(int i=0;i<count;i++) {
+                player.doTick();
+                SpellNet.afterTick(player);
+            }
         }
 
         void startCharge() {

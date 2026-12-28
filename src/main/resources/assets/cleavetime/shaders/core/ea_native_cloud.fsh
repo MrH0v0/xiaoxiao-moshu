@@ -20,7 +20,9 @@ void main() {
     float close = 0.;
     for (int i=0;i<Count;i++) {
         float r = length(xz - Centers[i].xz);
-        close = max(close, (1.-smoothstep(138.,198.,r))*Centers[i].w);
+        vec4 mask = Centers[i];
+        float edge = mask.w < 0. ? smoothstep(.86,1.22,r / mask.y) : smoothstep(138.,198.,r);
+        close = max(close, (1.-edge)*abs(mask.w));
     }
     // The same cutoff is used during the vanilla depth prepass.
     cloud.a *= 1.-smoothstep(.06,.83,close);

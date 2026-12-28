@@ -64,7 +64,24 @@ public final class SwordExcavation {
     /** Flush a set of surveyed columns without capturing collision for a later splash. */
     public void apply(ServerPlayer caster) { apply(caster,null); }
 
-    void apply(ServerPlayer caster,@Nullable SwordBeam.Cover cover) {
+    /** A single travelling breach can remove cover before its last damage check.
+     * Retain collision only, using the same compact snapshot as the sword. */
+    public static final class BreachCover {
+        private final SwordBeam.Cover removed=new SwordBeam.Cover();
+
+        @Nullable public net.minecraft.world.phys.shapes.VoxelShape shape(BlockPos pos) {
+            return removed.get(pos);
+        }
+    }
+
+    /** Send confirmed block changes immediately. Lighting follows on its own. */
+    public void applyBreach(ServerPlayer caster) { apply(caster,null,true); }
+
+    public void applyBreach(ServerPlayer caster,BreachCover cover) { apply(caster,cover.removed,true); }
+
+    void apply(ServerPlayer caster,@Nullable SwordBeam.Cover cover) { apply(caster,cover,false); }
+
+    private void apply(ServerPlayer caster,@Nullable SwordBeam.Cover cover,boolean stream) {
         if (columns==0) return;
         var level = caster.serverLevel();
         if (!TerrainDestruction.allowed(level)) return;
@@ -164,9 +181,18 @@ public final class SwordExcavation {
             for (var cap : supports) AIR.updateNeighbourShapes(level,cap,Block.UPDATE_CLIENTS);
         });
         if (edited) {
-            // The threaded engine has only queued the sky changes at this point. Sending
-            // immediately would bake stale underground darkness into the client mesh.
             var posKey = chunk.getPos();
+            // A full packet with empty light masks keeps the current arrays. It
+            // cannot install a stale sky snapshot while the threaded engine works.
+            // The light-only follow-up dirties the real section meshes on receipt.
+            if (stream) {
+                var viewers=level.getChunkSource().chunkMap.getPlayers(posKey,false);
+                if (!viewers.isEmpty()) {
+                    var empty=new java.util.BitSet();
+                    var terrain=new ClientboundLevelChunkWithLightPacket(chunk,light,empty,empty);
+                    for (var player:viewers) player.connection.send(terrain);
+                }
+            }
             var ready = light.waitForPendingTasks(posKey.x, posKey.z);
             pending.put(chunk, ready);
             ready.thenRunAsync(() -> {
@@ -176,7 +202,9 @@ public final class SwordExcavation {
                 chunk.setUnsaved(true);
                 var viewers = level.getChunkSource().chunkMap.getPlayers(posKey,false);
                 if (viewers.isEmpty()) return;
-                var packet = new ClientboundLevelChunkWithLightPacket(chunk,light,null,null);
+                var packet = stream
+                        ? new net.minecraft.network.protocol.game.ClientboundLightUpdatePacket(posKey,light,null,null)
+                        : new ClientboundLevelChunkWithLightPacket(chunk,light,null,null);
                 for (var player : viewers) player.connection.send(packet);
             }, level.getServer());
         }

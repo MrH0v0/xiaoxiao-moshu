@@ -4,9 +4,17 @@ import re
 
 
 def resource(path: str, data: bytes, minor: int) -> dict[str, bytes]:
+    if minor >= 2 and path.startswith("data/cleavetime/recipe/vault_"):
+        recipe = json.loads(data)
+        recipe["key"] = {k: v["item"] for k, v in recipe["key"].items()}
+        data = (json.dumps(recipe, indent=2) + "\n").encode()
     if minor == 2 and path == "cleavetime.mixins.json":
         config = json.loads(data)
         config["mixins"].extend(["ExplosionBlocksMixin", "SwordCooldownMixin"])
+        data = (json.dumps(config, indent=2) + "\n").encode()
+    if minor >= 9 and path == "cleavetime.mixins.json":
+        config = json.loads(data)
+        config["mixins"].append("MoonFlightTestMixin")
         data = (json.dumps(config, indent=2) + "\n").encode()
     return {path: data}
 
@@ -31,7 +39,17 @@ def adapt(path: str, text: str, minor: int) -> str:
                       r"\1.create(\2, net.minecraft.world.entity.EntitySpawnReason.COMMAND)", text)
         text = text.replace(".hurt(l.damageSources()", ".hurtServer(l, l.damageSources()")
 
-    if path == "net/ClockSurvivalTests.java" and minor >= 4:
+    if path == "net/MoonRiver.java":
+        text = text.replace("target.getZ()+.5,p.getYRot(),p.getXRot());",
+                            "target.getZ()+.5,Set.of(),p.getYRot(),p.getXRot(),false);")
+    elif path == "net/MoonRiverTests.java":
+        if minor >= 4:
+            text = text.replace("p.setGameMode(GameType.SURVIVAL);", "p.setGameMode(GameType.SURVIVAL);\n            p.setClientLoaded(true);")
+        text = text.replace("p.getY(),p.getZ(),false));", "p.getY(),p.getZ(),false,false));")
+    if path == "net/AvengerGameTests.java":
+        text = text.replace("witness.x+.9,witness.y,witness.z,true)", "witness.x+.9,witness.y,witness.z,true,false)")
+    if path in ("net/ClockSurvivalTests.java", "net/AvengerGameTests.java", "net/VaultTreasureTests.java",
+                "net/GaeBolgGameTests.java", "net/FlowerGameTests.java", "net/SwordGameTests.java") and minor >= 4:
         # Minecraft ignores damage until the connected client reports its first loaded frame.
         text = text.replace("placeNewPlayer(connection,p,cookie);",
                             "placeNewPlayer(connection,p,cookie);\n        p.setClientLoaded(true);")
@@ -85,9 +103,13 @@ def adapt(path: str, text: str, minor: int) -> str:
         text = text.replace("level.getPartEntities()", "level.dragonParts()")
     elif path == "sword/SwordExcavation.java":
         text = text.replace(".setUnsaved(true)", ".markUnsaved()")
-    elif path in ("sword/SwordBeam.java", "vault/VaultCast.java", "ea/EaRift.java", "explosion/ExplosionSpell.java"):
+    elif path in ("sword/SwordBeam.java", "sword/Swordplay.java", "vault/VaultCast.java", "ea/EaRift.java", "explosion/ExplosionSpell.java",
+                  "avenger/EmberStrike.java", "rhongo/LanceGround.java"):
         text = text.replace(".hurt(new SwordMagic(caster)", ".hurtServer(caster.serverLevel(), new SwordMagic(caster)")
         text = text.replace(".hurt(level.damageSources()", ".hurtServer(level, level.damageSources()")
+        text = text.replace(".hurt(new ProjectedHit(owner)", ".hurtServer(level, new ProjectedHit(owner)")
+    elif path == "gaebolg/GaeBolg.java":
+        text = text.replace("target.hurt(source,", "target.hurtServer(level, source,")
     elif path == "ward/RhoAias.java":
         text = text.replace("arrow.spawnAtLocation(", "arrow.spawnAtLocation(level, ")
     elif path == "time/HourSpells.java":
@@ -116,6 +138,11 @@ def adapt(path: str, text: str, minor: int) -> str:
     elif path == "time/BlastRepair.java":
         text = text.replace("!e.getExplosion().interactsWithBlocks()",
                             "e.getExplosion().getBlockInteraction() == net.minecraft.world.level.Explosion.BlockInteraction.KEEP")
+    elif path in ("mixin/VaultLootCountMixin.java", "mixin/VaultLootChanceMixin.java"):
+        text = text.replace("context.getParamOrNull(", "context.getOptionalParameter(")
+    elif path == "mixin/VaultCombatMixin.java":
+        text = text.replace('method="hurt"', 'method="hurtServer"')
+        text = text.replace("DamageSource source,float", "ServerLevel level,DamageSource source,float")
     elif path == "mixin/FoldArrowMixin.java":
         text = text.replace("@Shadow protected boolean inGround;", "@Shadow protected abstract boolean isInGround();")
         text = text.replace("return inGround", "return isInGround()")

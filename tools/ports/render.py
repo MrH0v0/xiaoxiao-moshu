@@ -74,6 +74,18 @@ def adapt(path, text, minor):
                          'method="renderSun",index=0,at=@At(value="INVOKE",')
                 .replace('method="renderSky",index=0,at=@At(value="INVOKE",ordinal=2,',
                          'method="renderMoon",index=0,at=@At(value="INVOKE",'))
+    if path == "mixin/RhongoVacancyMixin.java":
+        if minor >= 2:
+            mesh = "getSectionMesh" if minor >= 6 else "getCompiled"
+            text = text.replace("!section.getCompiled().hasNoRenderableLayers()",
+                                f"section.{mesh}().hasRenderableLayers()")
+            text = text.replace("boolean cancelTasks();", "void cancelTasks();")
+        if minor >= 5:
+            text = text.replace("section.getOrigin()", "section.getRenderOrigin()")
+        if minor >= 6:
+            text = text.replace("SectionRenderDispatcher dispatcher,RenderRegionCache cache", "RenderRegionCache cache")
+            text = text.replace("dispatcher.rebuildSectionSync(", "net.minecraft.client.Minecraft.getInstance().levelRenderer.getSectionRenderDispatcher().rebuildSectionSync(")
+        return text
     if not path.startswith("client/"):
         return text
     if path == "client/SplitSky.java" and minor >= 4:
@@ -84,6 +96,13 @@ def adapt(path, text, minor):
         text = re.sub(pattern, '''        String name = ink == HOLY ? "holy" : ink == MORGAN ? "morgan" :
                 ink == EA ? "ea" : ink == BLAST ? "blast" : "vault";
         event.setTexture(CleaveTime.id(name));''', text, flags=re.S)
+    if path == "client/RhongoLight.java" and minor >= 4:
+        # TextureManager.preload disappeared in 1.21.4. Bind the sheet during
+        # resource application, before a render frame can request it.
+        start = text.index("        if (!skyRequested")
+        end = text.index("    }\n\n    @SubscribeEvent public static void draw(", start)
+        text = text[:start] + text[end:]
+        text = text.replace("p->field=p);", "p->{ field=p; Minecraft.getInstance().getTextureManager().getTexture(SKY); });")
     if path == "client/HomeView.java" and minor >= 4:
         text = re.sub(r"    @Override public void load\(ResourceManager resources\) \{.*?\n    }\n", "", text, flags=re.S)
     if path == "client/EaCloudWeather.java":

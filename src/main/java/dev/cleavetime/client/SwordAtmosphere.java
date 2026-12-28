@@ -37,7 +37,7 @@ import org.lwjgl.opengl.GL30;
  * The full-resolution terrain/depth snapshot is shared by all swords in a frame. */
 @EventBusSubscriber(modid=CleaveTime.ID, value=Dist.CLIENT)
 public final class SwordAtmosphere {
-    static final int BLADE=0, PATH=1, LANDING=2, GATHER=3, CUT=4, WAKE_LIGHT=5;
+    static final int BLADE=0, PATH=1, LANDING=2, GATHER=3, CUT=4, WAKE_LIGHT=5, MELEE=6;
     private static final ResourceLocation FLOW=CleaveTime.id("textures/effect/sword_currents.png");
     private record Volume(int kind, boolean dark, Vec3 root, Vec3 axis, Vec3 across,
                           double length, double age, double clock, double power, double distance, double scale) {}

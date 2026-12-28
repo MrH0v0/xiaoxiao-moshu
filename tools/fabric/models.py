@@ -196,7 +196,7 @@ def _shaders(sources, minor):
     classes = (
         "AbyssFoldEffects.Programs", "EaRefraction", "EaRiftEffects.Programs", "EaVaultGate",
         "ExplosionEffects.Program", "PalmEclipse", "RewindReflection.Programs", "RhoAiasEffects.Programs",
-        "SwordAtmosphere.Programs", "SwordWake", "VaultEffects.Shaders", "WardLight.Programs",
+        "RhongoLight.Programs", "SwordAtmosphere.Programs", "SwordWake", "VaultEffects.Shaders", "WardLight.Programs",
     )
     for name in classes + ("EaCloudWeather",):
         path = "client/" + name.split(".")[0] + ".java"
@@ -341,7 +341,7 @@ def _blocks(sources, minor):
 
 def _targets(sources, minor):
     # Vanilla's depth attachments have no separate stencil flag or validation wrapper.
-    for name in ("AbyssFoldEffects", "EaRefraction", "ExplosionEffects", "SwordAtmosphere", "WardLight"):
+    for name in ("AbyssFoldEffects", "EaRefraction", "ExplosionEffects", "RhongoLight", "SwordAtmosphere", "WardLight"):
         path = "client/" + name + ".java"
         text = sources[path]
         text = re.sub(r"\s*\|\|\s*\w+\.(?:isStencilEnabled\(\)|useStencil)\s*!=\s*main\.(?:isStencilEnabled\(\)|useStencil)", "", text)

@@ -1,6 +1,7 @@
 {
   "parent": "cleavetime:item/vault_base",
   "display": {
-    "thirdperson_righthand": { "rotation": [0, -62, -34], "right_rotation": [0, 50, 0], "translation": [1.45, 4.75, 3.2], "scale": [1.52, 1.52, 1.52] }
+    "thirdperson_righthand": { "rotation": [0, -62, -34], "right_rotation": [0, 50, 0], "translation": [1.45, 4.75, 3.2], "scale": [1.52, 1.52, 1.52] },
+    "firstperson_righthand": { "rotation": [-26.5691375, -37.8901313, 4.7357762], "translation": [3.2587385, 6.3465723, -5.9613083], "scale": [1.9153226, 1.9153226, 1.9153226] }
   }
 }

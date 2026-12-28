@@ -116,6 +116,10 @@ public final class HeavenChain {
         return false;
     }
 
+    public boolean restrains(ServerPlayer victim) {
+        return target==victim && fixed!=null && victim.level()==level && level.getGameTime()<tether.end();
+    }
+
     public void end() {
         tether.until(level.getGameTime()).broadcast(level);
     }

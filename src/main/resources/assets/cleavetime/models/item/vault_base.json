@@ -9,6 +9,7 @@
     "ground": { "rotation": [0, 0, -38], "translation": [0, 2.5, 0], "scale": [0.54, 0.54, 0.54] },
     "fixed": { "rotation": [0, 180, 45], "scale": [1, 1, 1] },
     "thirdperson_righthand": { "rotation": [0, -62, -34], "right_rotation": [0, 50, 0], "translation": [2.1, 6.95, 4.65], "scale": [1.22, 1.22, 1.22] },
-    "firstperson_righthand": { "rotation": [-16, -47, 8], "translation": [-0.75, 6.55, -2.15], "scale": [0.86, 0.86, 0.86] }
+    "firstperson_righthand": { "rotation": [90, -84.1202315, 111.7695596], "translation": [0.5644936, 6.6290154, -4.1056772], "scale": [1.5120968, 1.5120968, 1.5120968] },
+    "firstperson_lefthand": { "rotation": [-90, 84.1202315, 68.2304404], "translation": [0.5644936, 6.6290154, -4.1056772], "scale": [1.5120968, 1.5120968, 1.5120968] }
   }
 }

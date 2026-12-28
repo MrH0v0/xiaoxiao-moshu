@@ -62,8 +62,9 @@ public final class HourEffects {
         if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
         var mc=Minecraft.getInstance(); var l=mc.level;
         if(l==null) return;
+        FlowerEffects.render(event);
         var fields=HourField.in(l); var traces=HourTrace.on(l);
-        if(fields.isEmpty() && traces.isEmpty()) return;
+        if(fields.isEmpty() && traces.isEmpty() && !AvengerEffects.visible()) return;
         var batch=mc.renderBuffers().bufferSource(); var type=RenderType.lightning();
         double now=l.getGameTime()+event.getPartialTick().getGameTimeDeltaPartialTick(false);
         for (var trace : traces) {
@@ -75,6 +76,7 @@ public final class HourEffects {
                 HomecomingEffect.render(event, trace, age);
         }
         if(mc.player!=null) ClockEffects.render(event,fields,traces,now);
+        AvengerEffects.render(mc,event.getPoseStack().last().pose(),event.getCamera().getPosition(),now);
         var ink=new Ink(batch.getBuffer(type),event.getPoseStack().last().pose(),event.getCamera().getPosition());
         for(var f:fields) {
             if(now>=f.end() || ClockEffects.custom(f)) continue;

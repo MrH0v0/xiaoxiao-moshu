@@ -6,8 +6,6 @@ import dev.cleavetime.net.MindDial.Seal;
 import dev.cleavetime.net.SpellNet;
 import dev.cleavetime.net.SpellNet.Mode;
 import dev.cleavetime.vault.VaultTreasure;
-import java.util.HashMap;
-import java.util.Map;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.component.DataComponents;
@@ -30,13 +28,10 @@ public final class RelicText {
     private record Ink(int title, int accent, int shadow) {}
     private static final Ink HOLY = new Ink(Seal.HOLY.color, 0x9adfff, 0x274b93);
     private static final Ink MORGAN = new Ink(0xff92ac, 0xd5acff, 0x781d51);
+    private static final Ink LANCE = new Ink(0x91fff3, 0xffdb82, 0x30758b);
     private static final Ink EA = new Ink(0xffd574, 0xff8469, 0x962827);
     private static final Ink BLAST = new Ink(0xff9363, 0xffda6c, 0x992e1a);
     private static final Ink VAULT = new Ink(Seal.VAULT.color, 0xf5c26a, 0x714125);
-    private static final Map<ResourceLocation, VaultTreasure> TREASURES = new HashMap<>();
-    static {
-        for (var treasure : VaultTreasure.values()) TREASURES.put(CleaveTime.id(treasure.itemId()), treasure);
-    }
 
     private RelicText() {}
 
@@ -44,6 +39,7 @@ public final class RelicText {
         return switch (mode) {
             case EXCALIBUR -> HOLY;
             case MORGAN -> MORGAN;
+            case RHONGOMYNIAD -> LANCE;
             case EA -> EA;
             case EXPLOSION -> BLAST;
             case VAULT, VAULT_SKY, CHAIN -> VAULT;
@@ -55,10 +51,14 @@ public final class RelicText {
         return switch (mode) {
             case CLEAVE, UNBOUND -> Seal.CLEAVE.color;
             case SKY -> 0xffce76;
+            case MOON -> Seal.MOON.color;
             case FOLD -> Seal.FOLD.color;
             case FOLD_AUTO -> Seal.AUTO.color;
             case RHO_AIAS -> Seal.WARD.color;
+            case GAE_BOLG -> Seal.GAE_BOLG.color;
             case TIME -> Seal.TIME.color;
+            case AVENGER -> Seal.AVENGER.color;
+            case FLOWER -> Seal.FLOWER.color;
             default -> ink(mode).title;
         };
     }
@@ -83,7 +83,7 @@ public final class RelicText {
     }
 
     private static VaultTreasure treasure(ItemStack stack) {
-        return TREASURES.get(BuiltInRegistries.ITEM.getKey(stack.getItem()));
+        return VaultTreasure.of(stack);
     }
 
     @SubscribeEvent
@@ -107,14 +107,23 @@ public final class RelicText {
                 : inscription("vault", String.format(java.util.Locale.ROOT, "%02d", treasure.ordinal() + 1));
         lines.add(1, line.withColor(ink.accent));
         lines.add(2, Component.translatable("tooltip.cleavetime." + id).withColor(0xe4dee9));
-        if (treasure != null) return;
+        if (treasure != null) {
+            lines.add(3, Component.translatable(treasure.traitKey()).withColor(0xffd88d));
+            lines.add(4, Component.translatable("tooltip.cleavetime.vault_use").withColor(0xb9bfd4));
+            return;
+        }
 
         var use = switch (mode) {
+            case RHONGOMYNIAD -> Component.translatable("tooltip.cleavetime.rhongomyniad_use");
             case EA -> Component.translatable("tooltip.cleavetime.ea_use");
             case EXPLOSION -> Component.translatable("tooltip.cleavetime.staff_use", value(ExplosionCast.CHARGE / 20));
             default -> Component.translatable("tooltip.cleavetime.sword_use", value(mode.sword.chargeTicks / 20));
         };
         lines.add(3, use.withColor(0xb9bfd4));
+        if(mode.sword!=null) {
+            lines.add(4,Component.translatable("tooltip.cleavetime.sword_combo").withColor(0xe4dee9));
+            lines.add(5,Component.translatable("tooltip.cleavetime."+id+"_moves").withColor(ink.accent));
+        }
     }
 
     @SubscribeEvent

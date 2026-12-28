@@ -1,5 +1,9 @@
 {
   "parent": "cleavetime:item/vault_base",
+  "display": {
+    "firstperson_righthand": { "rotation": [90, -74.9011482, 97.2452427], "translation": [0.7403473, 4.2982231, -1.88277], "scale": [1.2600806, 1.2600806, 1.2600806] },
+    "firstperson_lefthand": { "rotation": [-90, 74.9011482, 82.7547573], "translation": [0.7403473, 4.2982231, -1.88277], "scale": [1.2600806, 1.2600806, 1.2600806] }
+  },
   "loader": "cleavetime:vault",
   "treasure": "moon_ring"
 }

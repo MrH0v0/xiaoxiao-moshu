@@ -40,7 +40,55 @@ vec4 bankFire(float u,float v,float t,bool dark){
     cover*=1.-.79*grazing*smoothstep(.22,.65,v);
     return vec4(color,cover);
 }
+// Melee. A hard advancing bevel peels off into long, broken streamers.
+// The outer lip stays continuous while the tail shreds along its flow.
+vec4 edgeFlow(vec2 p,float t,bool dark) {
+    float x=p.x, y=p.y;
+    vec3 warp=texture(Sampler0,vec2(x*.71-t*.24,y*.19-t*.41)).rgb-.5;
+    float sweep=x+(.026*sin(x*16.+t*4.)+.13*warp.g)*(1.-y);
+    vec3 fiber=texture(Sampler0,vec2(sweep*2.16,y*.37-t*.89)).rgb;
+    vec3 grit=texture(Sampler0,vec2(sweep*5.89,y*1.58-t*1.89)+warp.rg*.24).rgb;
+    float rough=warp.r*.26+(fiber.g-.5)*.59+(grit.r-.5)*.21;
+    float front=.878+.006*warp.b+.005*(fiber.b-.5);
+    float d=front-y;
+    float aa=clamp(fwidth(d),.006,.062);
+    float strand=sin(sweep*107.+fiber.b*5.+y*1.8-t*3.);
+    float tail=y-.245-rough-(.43+.12*strand)*smoothstep(.42,1.,t);
+    float body=smoothstep(-aa,aa,d)*smoothstep(-.024,.018,tail);
+    float torn=smoothstep(.54,.72,fiber.b+.17*grit.g+.15*strand)
+                 *smoothstep(.024,.115,y)*smoothstep(.03,.11,d);
+    float border=smoothstep(-.125,-.055,d)*smoothstep(-.19,.006,tail);
+    float core=1.-smoothstep(.008,.022+aa,abs(d-.014));
+    float band=exp(-12.*abs(d-.025));
+    float inkCut=smoothstep(.24,.38,d)*smoothstep(.58,.79,.68*fiber.r+.33*grit.g+.16*strand);
+    float fine=1.-smoothstep(.003,.012+aa,abs(d-.15-.11*warp.r-.044*grit.b));
+    vec3 tint;
+    if(dark){
+        vec3 shell=mix(vec3(.036,.002,.078),vec3(.25,.004,.15),.24+fiber.b*.58);
+        vec3 face=mix(vec3(.62,.002,.078),vec3(1.,.015,.082),clamp(.77+.36*warp.b-d*.82+band,0.,1.));
+        tint=mix(shell,face,body*(1.-inkCut));
+        tint+=vec3(.30,.005,.09)*band+vec3(.41,.16,.44)*fine*body;
+        tint=mix(tint,vec3(1.,.78,.70),.93*core);
+    }else{
+        vec3 surf=mix(vec3(.025,.32,.57),vec3(.31,.86,1.),fiber.b);
+        tint=mix(surf,vec3(1.,.66,.095),body*(.32+.68*smoothstep(.05,.43,y+rough)));
+        tint=mix(tint,vec3(1.,1.,.89),clamp(core+band*.72+fine*.69,0.,1.));
+    }
+    float cover=max(body,max(border*(dark?.91:.42),torn*.92))*smoothstep(.0,.065,y);
+    // Gaps race up the fibres as the wave sheds its trailing edge.
+    float broken=.55*fiber.r+.22*grit.b+.17*strand+.14*warp.g;
+    float curl=smoothstep(.08,.59,d)*smoothstep(.10,.53,t);
+    cover*=1.-smoothstep(.41,.59,broken)*curl;
+    cover*=1.-smoothstep(.51,.96,t)*smoothstep(.22,.47,broken+.36*d);
+    cover*=1.-smoothstep(.89,.97,y);
+    return vec4(tint,cover);
+}
 void main() {
+    if(ink.b>.36 && ink.b<.39){
+        vec4 edge=edgeFlow(st,ink.g,ink.r>.5);
+        fragColor=vec4(edge.rgb,edge.a*ink.a);
+        return;
+    }
     if(ink.b<.05){
         vec4 fire=bankFire(st.x,ink.g,st.y,ink.r>.5);
         fragColor=vec4(fire.rgb,fire.a*ink.a);

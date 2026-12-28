@@ -18,6 +18,51 @@ TARGETS = json.loads((ROOT / "gradle/minecraft-targets.json").read_bytes())
 OUT = ROOT / "build/compatibility"
 
 
+# Independent save/display order. Do not infer the old prefix from the enum under test.
+LEGACY_TREASURES = """silverwing tidefork eclipse shellcrescent sunspire blue_lotus
+firewing star_ring ivory_fork sun_lotus nightfin skyneedle
+jade_ring crimson_fork ripple dawnwing duskspire golden_crescent
+jade_lotus frostspire moon_ring azurewing sunfork bloodfin""".split()
+NEW_TREASURES = "merodach dainsleif durandal harpe vajra caladbolg".split()
+
+
+def verify_treasures(z, minor):
+    expected = LEGACY_TREASURES + NEW_TREASURES
+    enum = (ROOT / "src/main/java/dev/cleavetime/vault/VaultTreasure.java").read_text("utf8")
+    order = [s.strip().lower() for s in enum.split("enum VaultTreasure {")[1].split(";")[0].split(",")]
+    if order != expected:
+        raise ValueError("Vault catalogue IDs or numbering changed")
+    base = "assets/cleavetime/"
+    models = {Path(k).stem: model["treasure"] for k in z.namelist()
+              if k.startswith(base + "models/item/vault_") and k.endswith(".json")
+              and "treasure" in (model := json.loads(z.read(k)))}
+    if models != {"vault_" + t: t for t in expected}:
+        raise ValueError("Vault models must match each registered treasure by ID")
+    ids = ["cleavetime:vault_" + t for t in expected]
+    swords = json.loads(z.read("data/minecraft/tags/item/swords.json"))["values"]
+    unlock = json.loads(z.read("data/cleavetime/advancement/recipes/vault.json"))["rewards"]["recipes"]
+    if [i for i in swords if i.startswith("cleavetime:vault_")] != ids or unlock != ids:
+        raise ValueError("Vault sword tag or diamond recipe unlocks out of sync")
+    languages = [json.loads(z.read(base + "lang/" + lang + ".json")) for lang in ("zh_cn", "en_us")]
+    pairs = set()
+    for item in models:
+        if minor >= 4:
+            definition = json.loads(z.read(base + "items/" + item + ".json"))
+            if definition["model"].get("model") != f"cleavetime:item/{item}":
+                raise ValueError(f"Incorrect item model for {item}")
+        for table in languages:
+            if not all(table.get(prefix + ".cleavetime." + item) for prefix in ("item", "tooltip")):
+                raise ValueError(f"Untranslated treasure {item}")
+        recipe = json.loads(z.read("data/cleavetime/recipe/" + item + ".json"))
+        if recipe["result"] != {"id": "cleavetime:" + item, "count": 1} or recipe["pattern"] != ["ADC", "GD ", " S "]:
+            raise ValueError(f"Invalid treasure craft {item}")
+        key = recipe["key"] if minor >= 2 else {k: v["item"] for k, v in recipe["key"].items()}
+        pair = key["A"], key["C"]
+        if pair in pairs or key != dict(A=pair[0], C=pair[1], D="minecraft:diamond", G="minecraft:gold_ingot", S="minecraft:stick"):
+            raise ValueError(f"Duplicate or invalid treasure ingredients for {item}")
+        pairs.add(pair)
+
+
 def verify_jar(mc, loader, log, *, commit=None):
     base = tomllib.loads((ROOT / "src/main/resources" / DESCRIPTOR).read_text(encoding="utf-8"))
     version = base["mods"][0]["version"]
@@ -50,19 +95,7 @@ def verify_jar(mc, loader, log, *, commit=None):
             raise ValueError(f"Incorrect mixins for {mc}: {configs}")
         if (legacy in z.namelist()) != (mc == "1.21"):
             raise ValueError("1.21 cooldown mixin resources do not match target")
-        if int(minor) >= 4:
-            models = {}
-            for name in z.namelist():
-                if name.startswith("assets/cleavetime/models/item/vault_") and name.endswith(".json"):
-                    model = json.loads(z.read(name))
-                    if "treasure" in model:
-                        models[Path(name).stem] = model["treasure"]
-            if len(models) != 24 or len(set(models.values())) != 24:
-                raise ValueError("Expected 24 distinct treasure models")
-            for item in models:
-                definition = json.loads(z.read(f"assets/cleavetime/items/{item}.json"))
-                if definition["model"].get("model") != f"cleavetime:item/{item}":
-                    raise ValueError(f"Incorrect item model for {item}")
+        verify_treasures(z, int(minor))
         if int(minor) >= 5:
             z.getinfo("dev/cleavetime/check/RegisteredGameTests.class")
         for name in configs:

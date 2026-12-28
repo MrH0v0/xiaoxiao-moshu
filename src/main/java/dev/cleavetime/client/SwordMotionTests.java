@@ -1,5 +1,6 @@
 package dev.cleavetime.client;
 
+import dev.cleavetime.sword.SwordCut;
 import dev.cleavetime.sword.SwordForm;
 import java.util.List;
 import net.minecraft.world.entity.HumanoidArm;
@@ -13,6 +14,161 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder("cleavetime")
 @PrefixGameTestTemplate(false)
 public final class SwordMotionTests {
+    @GameTest(template="arena", batch="cleavetime_swords")
+    public static void surgeFollowsStrikeAndDetaches(GameTestHelper test) {
+        Vec3 aim=new Vec3(0,0,1),side=new Vec3(-1,0,0);
+        var split=SwordSurge.wave(true,SwordCut.Move.FINISH);
+        var sweep=SwordSurge.wave(true,SwordCut.Move.HEAVY);
+        test.assertTrue(split.span(side,aim).y>.99 && sweep.span(side,aim).dot(side)>.96,"Cut planes swapped");
+        test.assertTrue(SwordSurge.wave(true,SwordCut.Move.BACK)==null,"Guard fired a wave");
+        for(boolean dark:new boolean[]{true,false})for(var move:SwordCut.Move.values()) {
+            var wave=SwordSurge.wave(dark,move);
+            if(wave==null)continue;
+            Vec3 span=wave.span(side,aim);
+            test.assertTrue(wave.power(-.01)==0 && wave.power(0)==1 && wave.power(wave.life())==0,"Bad release window");
+            test.assertTrue(wave.ray(aim,span,0).distanceTo(aim)<1e-6 &&
+                    wave.ray(aim,span,1).dot(span)>0 && wave.ray(aim,span,-1).dot(span)<0,"Wave crossed itself");
+            for(double age=0;age<wave.life();age+=.125)
+                test.assertTrue(wave.radius(age)<=wave.radius(age+.125) && wave.radius(age)<=wave.reach(),"Wave reversed");
+            test.assertTrue(wave.radius(1)>wave.radius(0)+1 && wave.radius(wave.life())==wave.reach(),"Release stuck");
+        }
+        test.succeed();
+    }
+
+    @GameTest(template="arena", batch="cleavetime_swords")
+    public static void plantBeforeImpactAndFollowThrough(GameTestHelper test) {
+        var heavy=new SwordCut.Stroke(SwordCut.Move.FINISH,4);
+        var raised=SwordFootwork.sample(true,heavy.at(1.8));
+        var strike=SwordFootwork.sample(true,heavy);
+        var down=SwordFootwork.sample(true,heavy.at(6));
+        test.assertTrue(raised.lift()>1.6 && raised.hip()<0 && raised.lean()<0,"Missing rear load");
+        test.assertTrue(strike.lift()==0 && strike.lead()>7 && strike.hip()>1.5,"Missing driving step");
+        test.assertTrue(down.lead()==strike.lead() && down.rear()==strike.rear()
+                && down.lean()>strike.lean() && down.drop()>strike.drop(),"Feet slid during follow-through");
+        test.assertTrue(SwordFootwork.sample(false,heavy).hip()>strike.hip(),"Thrust lost its reach");
+        var sweep=new SwordCut.Stroke(SwordCut.Move.HEAVY,5);
+        test.assertTrue(SwordFootwork.sample(true,sweep.at(2)).twist()>.5
+                && SwordFootwork.sample(true,sweep.at(7)).twist()<-.5,"No counter-rotation in crouch");
+        var basis=new SwordplayMotion.Basis(Vec3.ZERO,new Vec3(1,0,0),new Vec3(0,1,0),new Vec3(0,0,1),1,false);
+        var contact=basis.pose(true,heavy);
+        test.assertTrue(contact.tip().distanceTo(basis.pose(true,heavy.at(4.5)).tip())<.001
+                && basis.pose(true,heavy.at(6.5)).tip().y<.28,"Sword did not check then drive down");
+        test.succeed();
+    }
+
+    @GameTest(template="arena", batch="cleavetime_swords")
+    public static void returnGuardKeepsTheReticleClear(GameTestHelper test) {
+        Vec3 up=new Vec3(0,1,0),forward=new Vec3(0,0,1);
+        for(int sign:new int[]{-1,1}) {
+            var side=new Vec3(sign,0,0);
+            var eyes=new SwordplayMotion.Basis(Vec3.ZERO,side,up,forward,1,true);
+            for(double t=5;t<=17;t+=.25) {
+                var pose=eyes.pose(true,new SwordCut.Stroke(SwordCut.Move.OPEN,t));
+                for(boolean upper:List.of(false,true)) {
+                    var center=pose.hand(upper,side).add(side.scale((upper?1:-1)*SwordArms.INNER_FACE));
+                    test.assertTrue(Math.hypot(center.x,center.y)>.25,"Forearm obscures reticle at "+t);
+                }
+            }
+        }
+        test.succeed();
+    }
+
+    @GameTest(template="arena", batch="cleavetime_swords")
+    public static void chainInheritsLastGuard(GameTestHelper test) {
+        for(boolean eyes:List.of(false,true))for(boolean dark:List.of(false,true)) {
+            var basis=new SwordplayMotion.Basis(Vec3.ZERO,new Vec3(1,0,0),new Vec3(0,1,0),new Vec3(0,0,1),1,eyes);
+            for(var prior:List.of(SwordCut.Move.OPEN,SwordCut.Move.RETURN)) {
+                var next=prior==SwordCut.Move.OPEN?SwordCut.Move.RETURN:SwordCut.Move.FINISH;
+                for(int tick:new int[]{prior.recovery,16,20}) {
+                    var prev=new SwordCut.Stroke(prior,tick);
+                    var start=new SwordCut.Stroke(next,0,prev);
+                    if(tick<=16)test.assertTrue(SwordplayMotion.weight(prev)==1,"Dropped to idle before link");
+                    test.assertTrue(SwordplayMotion.weight(start)==SwordplayMotion.weight(prev)
+                            && basis.pose(dark,start).tip().distanceTo(basis.pose(dark,prev).tip())<1e-5
+                            && SwordFootwork.sample(dark,start).equals(SwordFootwork.sample(dark,prev)),
+                            "Discontinuity at "+next+" tick "+tick);
+                    test.assertTrue(SwordplayMotion.weight(start.at(next.impact))==1,"Link lost contact");
+                }
+            }
+        }
+        test.succeed();
+    }
+
+    @GameTest(template="arena", batch="cleavetime_swords")
+    public static void edgeLeadsTheCutAndReturnsUpright(GameTestHelper test) {
+        Vec3 up=new Vec3(0,1,0),forward=new Vec3(0,0,1);
+        for(boolean eyes:List.of(false,true))for(int sign:new int[]{-1,1}) {
+            var side=new Vec3(sign,0,0);
+            var basis=new SwordplayMotion.Basis(Vec3.ZERO,side,up,forward,1,eyes);
+            // Mirrored handheld.json rotations after applying the item's arm transform.
+            var matrix=new Matrix4f();
+            if(!eyes)matrix.rotateX((float)-Math.PI/2).rotateY((float)Math.PI);
+            matrix.rotateY((float)-Math.PI/2).rotateZ((float)Math.toRadians(eyes?25:55));
+            var carry=SwordStance.fromItemMatrix(matrix,eyes,16./9);
+            test.assertTrue(Math.abs(carry.cross().cross(carry.axis()).dot(side))>.9999,
+                    "The resting sword shows its edge to the side");
+            for(boolean dark:List.of(false,true))for(var move:SwordCut.Move.values()) {
+                if(!dark && move==SwordCut.Move.RIPOSTE)continue;
+                var end=new SwordCut.Stroke(move,move.length);
+                var recovered=basis.pose(dark,end).fromCarry(carry,SwordplayMotion.weight(end));
+                test.assertTrue(Math.abs(recovered.cross().dot(carry.cross()))>.9999,"Flat recovery "+move);
+                for(double dt:new double[]{-.55,-.27,.72,1.15}) {
+                    double t=move.impact+dt;
+                    var p=basis.pose(dark,new SwordCut.Stroke(move,t));
+                    if(move==SwordCut.Move.FINISH || !dark && move==SwordCut.Move.RUSH) {
+                        test.assertTrue(Math.abs(p.cross().dot(side))<1e-6,"Lateral bevel on thrust or split "+move);
+                    } else if(dark && move==SwordCut.Move.BACK) {
+                        test.assertTrue(Math.abs(p.cross().cross(p.axis()).dot(forward))<1e-6,"Flat guard");
+                    } else {
+                        Vec3 a=basis.pose(dark,new SwordCut.Stroke(move,t-.01)).tip();
+                        Vec3 b=basis.pose(dark,new SwordCut.Stroke(move,t+.01)).tip();
+                        Vec3 v=b.subtract(a);
+                        Vec3 tangent=v.subtract(p.axis().scale(v.dot(p.axis()))).normalize();
+                        test.assertTrue(Math.abs(p.cross().dot(tangent))>.995,
+                                "Flat slap "+move+" dark="+dark+" eyes="+eyes+" dt="+dt);
+                    }
+                }
+            }
+        }
+        test.succeed();
+    }
+
+    @GameTest(template="arena", batch="cleavetime_swords")
+    public static void meleeBladeAndBothHandsStayTogether(GameTestHelper test) {
+        Vec3 right=new Vec3(1,0,0),up=new Vec3(0,1,0),ahead=new Vec3(0,0,1);
+        for(boolean eyes:List.of(false,true))for(boolean dark:List.of(false,true)) {
+            var basis=new SwordplayMotion.Basis(Vec3.ZERO,right,up,ahead,1,eyes);
+            var mirrored=new SwordplayMotion.Basis(Vec3.ZERO,right.reverse(),up,ahead,1,eyes);
+            for(var move:SwordCut.Move.values()) {
+                if(!dark && move==SwordCut.Move.RIPOSTE)continue;
+                Vec3 last=null;
+                for(int i=0;i<=move.length*16;i++) {
+                    var s=new SwordCut.Stroke(move,i/16.);
+                    var p=basis.pose(dark,s);
+                    Vec3 tip=p.tip();
+                    test.assertTrue(Math.abs(p.axis().dot(p.cross()))<1e-6 && Math.abs(p.cross().length()-1)<1e-6
+                            && Math.abs(tip.distanceTo(p.grip())-SwordRelic.Pose.bladeLengthAt(12))<1e-6,
+                            "Deformed sword "+move);
+                    test.assertTrue(mirrored.pose(dark,s).tip().distanceTo(tip.multiply(-1,1,1))<1e-6,"Wrong hand "+move);
+                    test.assertTrue(last==null || last.distanceTo(tip)<.32,"Discontinuous motion "+move);
+                    if(eyes)test.assertTrue(p.lowerGrip().z>.10 && p.upperGrip().z>.10 && tip.z>.10,"Camera clip "+move);
+                    if(i==move.impact*16) {
+                        test.assertTrue(SwordplayMotion.weight(s)==1 && SwordplayMotion.glow(dark,s)>.25,
+                                "Missing contact "+move);
+                        if(!dark || move!=SwordCut.Move.BACK)
+                            test.assertTrue(p.axis().dot(ahead)>.93,"Off-axis contact "+move);
+                    }
+                    last=tip;
+                }
+            }
+            var start=new SwordCut.Stroke(SwordCut.Move.OPEN,0);
+            var exit=new SwordCut.Stroke(SwordCut.Move.OPEN,5);
+            double rise=basis.pose(dark,exit).tip().y-basis.pose(dark,start).tip().y;
+            test.assertTrue(dark?rise>1:rise< -1,"Wrong opening direction");
+        }
+        test.succeed();
+    }
+
     @GameTest(template="arena", batch="cleavetime_swords")
     public static void gripFlowsIntoLiftBetweenPackets(GameTestHelper test) {
         for (var form : SwordForm.values()) {

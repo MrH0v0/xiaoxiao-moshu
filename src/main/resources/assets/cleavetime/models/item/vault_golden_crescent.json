@@ -1,5 +1,9 @@
 {
   "parent": "cleavetime:item/vault_pole",
+  "display": {
+    "firstperson_righthand": { "rotation": [90, -85.7104242, 119.4129335], "translation": [3.2587385, 6.3465723, -5.9613083], "scale": [1.9153226, 1.9153226, 1.9153226] },
+    "firstperson_lefthand": { "rotation": [-90, 85.7104242, 60.5870665], "translation": [3.2587385, 6.3465723, -5.9613083], "scale": [1.9153226, 1.9153226, 1.9153226] }
+  },
   "loader": "cleavetime:vault",
   "treasure": "golden_crescent"
 }

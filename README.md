@@ -1,16 +1,22 @@
 # 小小魔术
 
-Minecraft Java **1.21 至 1.21.11** · NeoForge / Fabric · 生存与创造 · [主线 0.9.8-dev](src/main/resources/META-INF/neoforge.mods.toml)
+Minecraft Java **1.21 至 1.21.11** · NeoForge / Fabric · 生存与创造 · [主线 1.0.0](src/main/resources/META-INF/neoforge.mods.toml)
 
 **[按版本下载 0.9.8 开发试玩包](#下载)** · [Fabric 预发布](https://github.com/MrH0v0/xiaoxiao-moshu/releases/tag/v0.9.8-dev.ge483fa696363) · [NeoForge 预发布](https://github.com/MrH0v0/xiaoxiao-moshu/releases/tag/v0.9.8-dev.g31ab0ca5b818) · [全部版本](https://github.com/MrH0v0/xiaoxiao-moshu/releases)
 
-[更新日志](CHANGELOG.md) · [安装](#安装) · [创造物品栏](#创造物品栏) · [选法术](#选法术) · [刻刻帝](#刻刻帝) · [法术图鉴](docs/showcase/README.md)
+[更新日志](CHANGELOG.md) · [安装](#安装) · [创造物品栏](#创造物品栏) · [选法术](#选法术) · [刻刻帝](#刻刻帝) · [法术图鉴](docs/showcase/README.md) · [1.0 操作说明与后续兼容计划](concepts/1.0/README.md)
 
 [![小小魔术 0.9.8 更新宣传片封面 · 王之财宝、乖离剑 EA 与刻刻帝](docs/showcase/cover.jpg)](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.gec110f939b6e/skysunder-0.9.8-1080p60.mp4)
 
 **[下载 0.9.8 宣传片《断天篇》 · 65 秒 · 1080p60](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.gec110f939b6e/skysunder-0.9.8-1080p60.mp4)** · [0.6.0 初版《炽天覆七重圆环与双圣剑》 · 56 秒](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/ward-twin-swords-1080p60.mp4)
 
 新版试玩包已包含片中的双圣剑横向投影。按 `F5` 切到第三人称，还能看到乖离剑 EA 更新后的取剑、前刺和收剑动作，以及光柱照亮沿途建筑、尘浪沿地形扩散的效果。
+
+## 1.0.0 主线
+
+空手按住 Tab 打开轮盘。新增闪耀于终焉之枪、刺穿死棘之枪、断链·岩窟王、花田与水中捞月，王之财宝扩充至 30 件。双圣剑支持近战连击和后撤，EA 蓄力时可以升空和悬停。[查看各招操作](concepts/1.0/README.md)。
+
+本页下载表仍对应 0.9.8 开发试玩包。1.0.0 已合入源码，尚未发布。联机双方需使用匹配的版本和加载器，试玩前请备份世界。
 
 ## 0.9.8-dev 更新亮点
 
@@ -96,7 +102,7 @@ Minecraft Java **1.21 至 1.21.11** · NeoForge / Fabric · 生存与创造 · [
 | 王之财宝 | 选左下内圈的金色钥匙。右键点射，长按连射，松手最多 72 门齐射。 |
 | 王之财宝 · 天之锁 | 指向钥匙，向下滚一格再松开 `Tab`。按住右键瞄准 40 格内的生物，看到目标名后松手束缚。 |
 | 王之财宝 · 完全解放 | 指向钥匙，向上滚一格再松开 `Tab`。按住右键 2.4 秒，松手分三轮齐射，开阔地最多发射 1000 件宝具。 |
-| 乖离剑EA | 选左下外圈的剑。按住右键蓄力，空手起手需 12.7 秒，已持剑需 3.2 秒。蓄力时按跳跃键可升高最多 16 格。看到「ENUMA ELISH」后松手解放，或再蓄 9.35 秒达到满蓄。[演出与分镜](concepts/ea/motion.md) |
+| 乖离剑EA | 选左下外圈的剑。按住右键蓄力，空手起手需 12.7 秒，已持剑需 3.2 秒。蓄力时按住跳跃键持续上升，松开跳跃键悬停，再按可继续上升。看到「ENUMA ELISH」后松开右键解放，或再蓄 9.35 秒达到满蓄。[演出与分镜](concepts/ea/motion.md) |
 | 炽天覆七重圆环 | 面朝来弹，按住右键展开七层盾，松手收盾。 |
 | 禁式·天渊折界 | 单体模式下按住右键瞄准 16 格内的生物，全向模式自动选取目标。松手展开 10 秒。默认按 `R` 切换模式，右键收界，潜行右键发动「星返」。 |
 | 爆裂魔法 | 轮盘选「爆裂魔法」或手持惠惠的法杖。瞄准 100 格内的方块，按住右键吟唱 8 秒，看到「EXPLOSION!」后松手引爆。 |

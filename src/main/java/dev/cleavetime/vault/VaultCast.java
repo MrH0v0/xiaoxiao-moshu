@@ -14,9 +14,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -33,9 +36,12 @@ public final class VaultCast {
     private final Stage opening;
     private Vec3 last;
     private int fired;
+    private final ItemStack offered;
+    private boolean released;
 
     /** A second tap already released in this tick reserves the next launch timestamp. */
-    public VaultCast(ServerPlayer player, long opened, Stage opening) {
+    public VaultCast(ServerPlayer player, long opened, Stage opening, ItemStack offered) {
+        this.offered=opening==Stage.AIM_CHAIN ? ItemStack.EMPTY : offered;
         this.opening=opening;
         this.player = player;
         level = player.serverLevel();
@@ -46,7 +52,9 @@ public final class VaultCast {
     }
 
     private void signal(Stage stage) {
-        new VaultSignal(player.getId(), opened, level.getGameTime(), stage, List.of()).broadcast(level, last);
+        var preview=offered==player.getOffhandItem() ? VaultTreasure.of(offered) : null;
+        new VaultSignal(player.getId(), opened, level.getGameTime(), stage, List.of(),null,null,preview)
+                .broadcast(level, last);
     }
 
     public boolean displaced() { return player.position().distanceToSqr(last) > 16*16; }
@@ -80,6 +88,8 @@ public final class VaultCast {
     }
 
     public Volley release() {
+        if (released) return null;
+        released=true;
         if (opening==Stage.AIM_SKY) {
             if (level.getGameTime()-opened<VaultPattern.SKY_READY) {
                 signal(Stage.WITHDRAW);
@@ -118,7 +128,8 @@ public final class VaultCast {
         var shots=project(player,f,aim,first,count,flank,tick-opened);
         Stage stage=opening==Stage.AIM_SKY ? Stage.RELEASE_SKY : flank ? Stage.FLANK : Stage.SALVO;
         var horizon=stage==Stage.RELEASE_SKY ? new VaultSignal.Horizon(f,aim) : null;
-        var wave = new VaultSignal(player.getId(),opened,tick,stage,shots,horizon);
+        var featured=flank ? null : commit(player,offered,shots,first,f,aim);
+        var wave = new VaultSignal(player.getId(),opened,tick,stage,shots,horizon,null,featured);
         wave.broadcast(level, f.eye());
         return shots.isEmpty() ? null : new Volley(level, wave, f.eye());
     }
@@ -141,13 +152,22 @@ public final class VaultCast {
         return List.copyOf(shots);
     }
 
+    private static VaultTreasure commit(ServerPlayer owner,ItemStack offered,List<Shot> shots,int first,Frame f,Vec3 aim) {
+        if (shots.isEmpty() || shots.getFirst().slot()!=first || offered!=owner.getOffhandItem()) return null;
+        var weapon=VaultTreasure.of(offered);
+        // A clipped tap retains its old near-eye fallback, without spending the blocked selection.
+        if (weapon==null || !shots.getFirst().gate().equals(f.origin(first,aim))) return null;
+        offered.hurtAndBreak(1,owner,EquipmentSlot.OFFHAND);
+        return weapon;
+    }
+
     /** A stationary bank owns the placement, not the player's hand or current spell. */
     public static final class Station {
         private final ServerLevel level;
         private final Vec3 feet,eye;
         private final VaultSignal bank;
         private final java.util.Set<Integer> viewers=new java.util.HashSet<>();
-        private boolean requested, notified;
+        private boolean requested, notified, closed;
 
         public static Station place(ServerPlayer owner,boolean sky) {
             Frame f=Frame.of(owner,1);
@@ -157,7 +177,8 @@ public final class VaultCast {
             if (shots.isEmpty()) return null;
             long now=owner.serverLevel().getGameTime();
             var bank=new VaultSignal(owner.getId(),now,now,sky?Stage.PARK_SKY:Stage.PARK,shots,
-                    sky?new VaultSignal.Horizon(f,aim):null,new VaultSignal.Anchor(owner.position(),false));
+                    sky?new VaultSignal.Horizon(f,aim):null,new VaultSignal.Anchor(owner.position(),false),
+                    commit(owner,owner.getOffhandItem(),shots,sky?VaultPattern.SKY_FIRST:0,f,aim));
             return new Station(owner,f.eye(),bank);
         }
 
@@ -170,22 +191,33 @@ public final class VaultCast {
             sound(level,eye,CleaveTime.VAULT_OPEN.get(),.62f,1);
         }
 
+        // Only a fresh distance crossing can qualify for the Avenger advancement.
+        public boolean crossing(Vec3 origin, Vec3 before, Vec3 after) {
+            int radius=VaultPattern.STATION_RANGE;
+            return !requested && origin.distanceToSqr(feet)<=4 && before.distanceToSqr(feet)<=radius*radius
+                    && after.distanceToSqr(feet)>radius*radius;
+        }
+
         public void trigger() { requested=true; }
 
         public void close() {
+            if (closed) return;
+            closed=true;
             new VaultSignal(bank.actor(),bank.opened(),level.getGameTime(),Stage.UNPARK,List.of())
                     .broadcast(level,eye);
         }
 
         // Remember an early command, but never bypass the normal opening time.
         public Volley tick(ServerPlayer owner) {
+            if (closed) return null;
             long now=level.getGameTime(), age=now-bank.opened();
             if (owner.position().distanceToSqr(feet)>VaultPattern.STATION_RANGE*VaultPattern.STATION_RANGE) trigger();
             boolean sky=bank.canopy();
             int full=sky?VaultPattern.SKY_READY:VaultPattern.FULL;
             if (requested && age>=full) {
+                closed=true;
                 var wave=new VaultSignal(bank.actor(),bank.opened(),now,sky?Stage.FIRE_SKY:Stage.FIRE,
-                        bank.shots(),bank.horizon());
+                        bank.shots(),bank.horizon(),null,bank.featured());
                 wave.broadcast(level,eye);
                 return new Volley(level,wave,eye);
             }
@@ -193,7 +225,7 @@ public final class VaultCast {
                 // Refresh even a reloaded client with the same entity id every ten seconds.
                 if (age%200==0) viewers.clear();
                 new VaultSignal(bank.actor(),bank.opened(),now,bank.stage(),bank.shots(),bank.horizon(),
-                        new VaultSignal.Anchor(feet,requested)).syncStation(level,eye,viewers);
+                        new VaultSignal.Anchor(feet,requested),bank.featured()).syncStation(level,eye,viewers);
                 notified=requested;
             }
             if (age==full || (sky ? age==10 || age==26 : age==17))
@@ -232,6 +264,14 @@ public final class VaultCast {
             }
         }
         return new Trace(point, body, wall);
+    }
+
+    /** Keep kill credit and the original indirect magic type, never the caster's later weapon. */
+    public static final class ProjectedHit extends DamageSource {
+        public ProjectedHit(ServerPlayer owner) {
+            super(owner.damageSources().indirectMagic(owner,owner).typeHolder(),owner,owner);
+        }
+        @Override public ItemStack getWeaponItem() { return null; }
     }
 
     public static final class Volley {
@@ -316,8 +356,11 @@ public final class VaultCast {
             Vec3 shield = RhoAias.interceptProjection(level, start, hit.point, damage);
             if (shield != null) return new Hit(shot.slot(), shield, shot.axis().reverse(), Surface.SHIELD);
             if (hit.body != null) {
-                if (hit.body.hurt(level.damageSources().indirectMagic(owner, owner), damage))
+                if (hit.body.hurt(new ProjectedHit(owner), damage)) {
                     hit.body.push(shot.axis().x*.30, .082, shot.axis().z*.30);
+                    var weapon=wave.feature(shot.slot());
+                    if (weapon!=null) VaultTraits.gate(weapon,owner,hit.body,shot.axis());
+                }
                 return new Hit(shot.slot(), hit.point, shot.axis().reverse(), Surface.BODY);
             }
             if (hit.block.getType() == HitResult.Type.BLOCK)

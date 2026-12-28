@@ -61,6 +61,11 @@ public final class SwordWake {
                         double phase,int opacity) {
         return ribbon(pose,backA,backB,lipB,lipA,uA,uB,phase,false,128,opacity,opacity);
     }
+    static boolean edge(Matrix4f pose,Vec3 backA,Vec3 backB,Vec3 lipB,Vec3 lipA,double uA,double uB,
+                        double phase,boolean dark,double a,double b) {
+        return ribbon(pose,backA,backB,lipB,lipA,uA,uB,phase,dark,96,
+                SwordLight.alpha(255*a),SwordLight.alpha(255*b));
+    }
     static boolean waterFace(Matrix4f pose,Vec3 a,Vec3 b,Vec3 crestB,Vec3 crestA,double uA,double uB,
                              double phase,boolean dark,int opacity) {
         return ribbon(pose,a,b,crestB,crestA,uA,uB,phase,dark,180,opacity,opacity);

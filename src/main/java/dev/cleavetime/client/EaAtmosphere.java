@@ -49,7 +49,7 @@ public final class EaAtmosphere {
         var hold = EaSignal.held(player.level(), player.getId());
         if (hold != null && hold.lift() != null && EaCast.canRise(player)
                 && (player.getMainHandItem().isEmpty() || player.getMainHandItem().is(CleaveTime.EA.get())))
-            EaCast.guide(player, hold.lift().baseY(), player.level().getGameTime() - hold.lift().started());
+            EaCast.guide(player, StaffControls.risingWithEa());
         else {
             var wave = EaSignal.latestRelease(player.level(), player.getId());
             if (wave == null || wave.lift() == null) { leftHover = null; return; }

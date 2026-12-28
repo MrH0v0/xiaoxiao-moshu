@@ -1,0 +1,49 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_diamond": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "minecraft:diamond"
+          }
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "recipes": [
+      "cleavetime:vault_silverwing",
+      "cleavetime:vault_tidefork",
+      "cleavetime:vault_eclipse",
+      "cleavetime:vault_shellcrescent",
+      "cleavetime:vault_sunspire",
+      "cleavetime:vault_blue_lotus",
+      "cleavetime:vault_firewing",
+      "cleavetime:vault_star_ring",
+      "cleavetime:vault_ivory_fork",
+      "cleavetime:vault_sun_lotus",
+      "cleavetime:vault_nightfin",
+      "cleavetime:vault_skyneedle",
+      "cleavetime:vault_jade_ring",
+      "cleavetime:vault_crimson_fork",
+      "cleavetime:vault_ripple",
+      "cleavetime:vault_dawnwing",
+      "cleavetime:vault_duskspire",
+      "cleavetime:vault_golden_crescent",
+      "cleavetime:vault_jade_lotus",
+      "cleavetime:vault_frostspire",
+      "cleavetime:vault_moon_ring",
+      "cleavetime:vault_azurewing",
+      "cleavetime:vault_sunfork",
+      "cleavetime:vault_bloodfin",
+      "cleavetime:vault_merodach",
+      "cleavetime:vault_dainsleif",
+      "cleavetime:vault_durandal",
+      "cleavetime:vault_harpe",
+      "cleavetime:vault_vajra",
+      "cleavetime:vault_caladbolg"
+    ]
+  }
+}

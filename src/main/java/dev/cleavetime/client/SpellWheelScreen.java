@@ -6,6 +6,8 @@ import dev.cleavetime.CleaveTime;
 import dev.cleavetime.net.MindDial;
 import dev.cleavetime.net.MindDial.Seal;
 import dev.cleavetime.net.MindMenu;
+import dev.cleavetime.net.VaultDraw;
+import dev.cleavetime.vault.VaultTreasure;
 import dev.cleavetime.net.SpellNet.Mode;
 import java.util.EnumMap;
 import net.minecraft.Util;
@@ -56,7 +58,13 @@ final class SpellWheelScreen extends StaffControls.StaffScreen {
     private long focused=opened, entered, handChanged, warped;
     private Seal seal;
     private static final Mode[] VAULTS={Mode.VAULT,Mode.CHAIN,Mode.VAULT_SKY};
-    private int vault;
+    private int vault,treasure;
+    private boolean drawing() { return !clock && seal==Seal.VAULT && hasShiftDown(); }
+    private int chosen() {
+        var owned=VaultDraw.owned(minecraft.player);
+        return owned.isEmpty() ? -1 : owned.get(Math.floorMod(treasure,owned.size()));
+    }
+    private boolean plant;
     private int hour,slot;
     private double from,to;
     private Object level;
@@ -129,8 +137,15 @@ final class SpellWheelScreen extends StaffControls.StaffScreen {
     private boolean unbound() { return seal==Seal.CLEAVE && hasShiftDown(); }
     private void commit() {
         if (usable()) {
+            if (drawing()) {
+                int source=chosen();
+                if (source>=0) VaultDraw.request(minecraft.player,source);
+                onClose();
+                return;
+            }
             if (clock && hour!=0) StaffControls.loadHour(hour);
             if (!clock && seal==Seal.TIME) { enterClock(); return; }
+            if (!clock && seal==Seal.FLOWER) FlowerControls.select(plant);
             if (!clock && seal!=null) StaffControls.select(sky() ? dev.cleavetime.net.SpellNet.Mode.SKY : unbound() ? dev.cleavetime.net.SpellNet.Mode.UNBOUND : seal==Seal.VAULT ? VAULTS[vault] : seal.mode);
         }
         onClose();
@@ -145,13 +160,19 @@ final class SpellWheelScreen extends StaffControls.StaffScreen {
     @Override public boolean mouseReleased(double x,double y,int button) { return true; }
     @Override public boolean mouseScrolled(double x,double y,double a,double b) {
         point(x,y,false);
+        if (!clock && seal==Seal.FLOWER && b!=0) {
+            plant=b>0;
+            focused=Util.getMillis();
+        }
         if (!clock && seal==Seal.VAULT && b!=0) {
-            vault=Math.floorMod(vault+(b<0?1:-1),VAULTS.length);
+            if (drawing()) treasure+=b<0?1:-1;
+            else vault=Math.floorMod(vault+(b<0?1:-1),VAULTS.length);
             focused=Util.getMillis();
         }
         return true;
     }
     private String sealKey() {
+        if (seal==Seal.FLOWER && plant) return "flower_keep";
         if (seal==Seal.VAULT) return switch(VAULTS[vault]) {
             case CHAIN -> "vault_chain";
             case VAULT_SKY -> "vault_sky";
@@ -213,8 +234,38 @@ final class SpellWheelScreen extends StaffControls.StaffScreen {
         int cy=Math.round(top()+219*scale());
         int tint = clock ? RelicText.color(Mode.TIME) : seal == null ? 0xc1f9fa
                 : RelicText.color(sky() ? Mode.SKY : seal.mode);
+        if (drawing()) {
+            int i=chosen();
+            if (i<0) {
+                caption(g,Component.translatable("mind.cleavetime.vault_empty"),cy,tint);
+                caption(g,Component.translatable("mind.cleavetime.vault_recipe"),cy+12,0xe4dee9);
+                return;
+            }
+            var stack=minecraft.player.getInventory().getItem(i);
+            var blade=VaultTreasure.of(stack);
+            int cx=width/2,mid=Math.round(top()+Y*scale());
+            // The actual baked blade sits in a split, pulsing gold diamond on the key page.
+            int r=14+(int)(2*Math.sin(t*5));
+            for (int dy=-r;dy<=r;dy++) {
+                int dx=r-Math.abs(dy);
+                g.fill(cx-dx-2,mid+dy,cx+dx+2,mid+dy+1,0xda211623);
+                if (Math.abs(dy)>2) {
+                    g.fill(cx-dx-2,mid+dy,cx-dx,mid+dy+1,0xffffcb68);
+                    g.fill(cx+dx,mid+dy,cx+dx+2,mid+dy+1,0xffffcb68);
+                }
+            }
+            g.renderItem(stack,cx-8,mid-8);
+            caption(g,stack.getHoverName(),cy,VaultMetal.titleColor(blade));
+            caption(g,Component.translatable(blade.traitKey()),cy+12,0xf4e1cb);
+            var source=i==VaultDraw.OFFHAND ? Component.translatable("mind.cleavetime.vault_offhand")
+                    : Component.translatable("mind.cleavetime.vault_slot",i+1);
+            caption(g,Component.translatable("mind.cleavetime.vault_draw",source),cy+24,0xffda93);
+            return;
+        }
         caption(g,label,cy,tint);
         caption(g,hint,cy+12,0xd9d4db);
+        if (!clock && seal==Seal.FLOWER)
+            caption(g,Component.translatable(plant?"mind.cleavetime.flower_down":"mind.cleavetime.flower_up"),cy+24,0xb2efcd);
         if (!clock && seal==Seal.VAULT)
             caption(g,Component.translatable("mind.cleavetime.vault_scroll",vault+1),cy+24,0xffda93);
         if (!clock && seal==Seal.CLEAVE && !sky())

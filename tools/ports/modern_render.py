@@ -73,7 +73,7 @@ def cloud_uniforms(text):
         int active = GL20.glGetUniformLocation(program, "cleavetimeCount");
         if (active < 0) return;
         var game = Minecraft.getInstance();
-        int n = game.level == world && shade != null ? count : 0;
+        int n = game.level == world && shade != null ? cloudCount : 0;
         GL20.glUniform1i(active, n);
         if (n == 0) return;
         var size = game.getMainRenderTarget();

@@ -376,14 +376,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;"""
 def adapt(path: str, text: str, minor: int) -> str:
     if minor < 5 or not path.startswith(("client/", "mixin/")):
         return text
-    if path in ("client/StaffControls.java","client/SpellWheelScreen.java","client/PalmCasting.java","client/HomecomingEffect.java"):
+    if path in ("client/StaffControls.java","client/SpellWheelScreen.java","client/PalmCasting.java","client/HomecomingEffect.java",
+                "client/AvengerEffects.java","client/FlowerControls.java"):
         text = text.replace("getInventory().selected = slot;", "getInventory().setSelectedSlot(slot);")
         text = text.replace("getInventory().selected", "getInventory().getSelectedSlot()")
         text = text.replace("getInventory().items", "getInventory().getNonEquipmentItems()")
         text = text.replace("inventory.selected = net.minecraft.client.ScrollWheelHandler.getNextScrollWheelSelection(",
                             "inventory.setSelectedSlot(net.minecraft.client.ScrollWheelHandler.getNextScrollWheelSelection(")
         text = text.replace("vertical, inventory.selected, 9);", "vertical, inventory.getSelectedSlot(), 9));")
-    if path == "client/VaultItemModel.java":
+    if path == "client/MoonEffects.java":
+        source = "mc.getItemRenderer().renderStatic(p,tool,display,sign<0,mat,out,p.level(),light,OverlayTexture.NO_OVERLAY,p.getId());"
+        text = _replace(text, source, """var item = new net.minecraft.client.renderer.item.ItemStackRenderState();
+            mc.getItemModelResolver().updateForLiving(item,tool,display,p);
+            SubmissionBuffers.drawItem(item,mat,out,light,OverlayTexture.NO_OVERLAY);""" if minor >= 9
+                        else source.replace("display,sign<0,", "display,"))
+    elif path == "client/VaultItemModel.java":
         text = _vault(text, minor)
     elif path == "client/SwordCarry.java":
         text = _carry(text)

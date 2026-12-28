@@ -45,6 +45,13 @@ final class SwordRelic {
                             .setColumn(2,vector(cross.cross(axis)))).scale((float)units);
         }
         private static Vector4f vector(Vec3 v) { return new Vector4f((float)v.x,(float)v.y,(float)v.z,0); }
+        // The two identical bevels can be exchanged to avoid twisting the wrist on pickup.
+        Pose fromCarry(Pose carry,double weight) {
+            if(weight>=1)return this;
+            if(carry.cross.cross(carry.axis).dot(cross.cross(axis))<0)
+                carry=new Pose(carry.grip,carry.axis,carry.cross.reverse(),carry.units);
+            return carry.blend(this,weight);
+        }
         Pose blend(Pose end, double t) {
             if (t <= 0) return this;
             if (t >= 1) return end;
@@ -61,6 +68,11 @@ final class SwordRelic {
         static final double UPPER=alongBlade(839);
         Vec3 upperGrip() { return grip.add(axis.scale(UPPER * units)); }
         Vec3 lowerGrip() { return grip.add(axis.scale(alongBlade(940) * units)); }
+        Vec3 hand(boolean upper,Vec3 dominantSide) {
+            Vec3 side=cross.cross(axis).normalize();
+            if(side.dot(dominantSide)<0)side=side.scale(-1);
+            return (upper?upperGrip():lowerGrip()).add(side.scale((upper?.055:-.055)*units));
+        }
         Vec3 tip() { return grip.add(axis.scale(bladeLengthAt(12) * units)); }
         Vec3 pommel() { return grip.add(axis.scale(alongBlade(994) * units)); }
     }
@@ -198,12 +210,16 @@ final class SwordRelic {
     }
 
     static void draw(PoseStack poses,MultiBufferSource buffers,int light,SwordForm form,Pose pose,double charge,double time) {
-        var ink=buffers.getBuffer(RenderType.entityCutoutNoCull(form==SwordForm.MORGAN?BLACK:GOLD));
+        draw(poses,buffers,light,form,pose,charge,time,0);
+    }
+    static void draw(PoseStack poses,MultiBufferSource buffers,int light,SwordForm form,Pose pose,double charge,double time,double wind) {
+        var ink=buffers.getBuffer(wind>0?RenderType.entityTranslucent(GOLD):RenderType.entityCutoutNoCull(form==SwordForm.MORGAN?BLACK:GOLD));
         var basis=pose.basis(poses.last().pose());
         double gild=form==SwordForm.EXCALIBUR?RitualFrame.smooth((charge-.35)/.58):0;
         int gold=0xff0000 | ((255-(int)(40*gild))<<8) | (255-(int)(181*gild));
         for(Facet face:Mesh.SURFACE){
             int tint=0xff000000 | (gild>0 && face.blade?Mesh.multiply(face.tint,gold):face.tint);
+            if(wind>0 && face.blade)tint=((255-(int)(202*wind))<<24) | 0xc7edff;
             emit(ink,basis,face.a,light,tint);emit(ink,basis,face.b,light,tint);
             emit(ink,basis,face.c,light,tint);emit(ink,basis,face.d,light,tint);
         }
