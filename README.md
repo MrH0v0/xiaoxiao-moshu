@@ -6,11 +6,11 @@ Minecraft Java **1.21 至 1.21.11** · NeoForge / Fabric · 生存与创造 · [
 
 [更新日志](CHANGELOG.md) · [安装](#安装) · [创造物品栏](#创造物品栏) · [选法术](#选法术) · [刻刻帝](#刻刻帝) · [法术图鉴](docs/showcase/README.md) · [1.0 操作说明与后续兼容计划](concepts/1.0/README.md)
 
-[![小小魔术 0.9.8 更新宣传片封面 · 王之财宝、乖离剑 EA 与刻刻帝](docs/showcase/cover.jpg)](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.gec110f939b6e/skysunder-0.9.8-1080p60.mp4)
+[![小小魔术 1.0 宣传片《拔锚篇》 · 史蒂夫与闪耀于终焉之枪](docs/showcase/cover.jpg)](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/rhongomyniad-1.0-1080p60.mp4)
 
-**[下载 0.9.8 宣传片《断天篇》 · 65 秒 · 1080p60](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.gec110f939b6e/skysunder-0.9.8-1080p60.mp4)** · [0.6.0 初版《炽天覆七重圆环与双圣剑》 · 56 秒](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/ward-twin-swords-1080p60.mp4)
+**[下载 1.0 宣传片《拔锚篇》 · 1080p60 · 685 MB](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/rhongomyniad-1.0-1080p60.mp4)** · [轻量版 · 720p60 · 75 MB](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/rhongomyniad-1.0-720p60.mp4)
 
-1.0.0 保留了片中的双圣剑横向投影。按 `F5` 切到第三人称，还能看到乖离剑 EA 更新后的取剑、前刺和收剑动作，以及光柱照亮沿途建筑、尘浪沿地形扩散的效果。
+片长 97.5 秒 · 音乐 Rentz — Alone
 
 ## 1.0.0 正式版
 
@@ -19,6 +19,8 @@ Minecraft Java **1.21 至 1.21.11** · NeoForge / Fabric · 生存与创造 · [
 客户端和服务端请使用相同的 Minecraft 版本、加载器和模组版本。升级前请备份世界，移走旧包。
 
 ## 历史版本 · 0.9.8-dev
+
+往期宣传片　[0.9.8《断天篇》](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.gec110f939b6e/skysunder-0.9.8-1080p60.mp4) · [0.6.0《炽天覆七重圆环与双圣剑》](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/ward-twin-swords-1080p60.mp4)
 
 - **王之财宝与乖离剑EA**　轮盘左下内圈的金色钥匙可切换齐射、天之锁和完全解放。外圈可拔出乖离剑EA，升空蓄力后解放「天地乖离开辟之星」。
 - **刻刻帝十二刻**　现在可以用第六刻留影归家、第七刻召回遗物、第九刻修补炸坑。每一刻的用法见[钟盘说明](#刻刻帝)。

@@ -2,7 +2,7 @@
 
 **[按游戏版本下载 1.0.0 正式版（Fabric / NeoForge）](../../README.md#下载)** · [更新日志](../../CHANGELOG.md) · [安装与操作](../../README.md#安装) · [物品名与出处](../ITEM_NAMES.md)
 
-**[下载 0.9.8 宣传片《断天篇》 · 65 秒 · 1080p60](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.gec110f939b6e/skysunder-0.9.8-1080p60.mp4)** · [0.6.0 初版《炽天覆七重圆环与双圣剑》 · 56 秒](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/ward-twin-swords-1080p60.mp4)
+**[下载 1.0 宣传片《拔锚篇》 · 1080p60 · 685 MB](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/rhongomyniad-1.0-1080p60.mp4)** · [轻量版 · 720p60 · 75 MB](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/rhongomyniad-1.0-720p60.mp4)
 
 ## 创造物品栏
 
@@ -45,3 +45,5 @@
 | 天地双钟 | 钟盘解体 |
 |:---:|:---:|
 | [![天地双钟](frames/4.jpg)](frames/4.jpg) | [![钟盘解体](frames/5.jpg)](frames/5.jpg) |
+
+往期宣传片　[0.9.8《断天篇》](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.9.8-dev.gec110f939b6e/skysunder-0.9.8-1080p60.mp4) · [0.6.0《炽天覆七重圆环与双圣剑》](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v0.6.0-dev.g3c0fea3aa564/ward-twin-swords-1080p60.mp4)
