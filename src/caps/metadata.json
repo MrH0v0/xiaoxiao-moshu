@@ -1,0 +1,10 @@
+{
+  "jars": [
+    {
+      "identifier": { "group": "dev.cleavetime", "artifact": "cleavetime-caps" },
+      "version": { "range": "[1.0,2.0)", "artifactVersion": "1.0" },
+      "path": "META-INF/jarjar/cleavetime-caps-1.0.jar",
+      "isObfuscated": false
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 package dev.cleavetime.rhongo;
 
+import dev.cleavetime.combat.SpellDamage;
 import dev.cleavetime.sword.SwordExcavation;
 import dev.cleavetime.ward.RhoAias;
 import dev.cleavetime.world.LoadedBlockView;
@@ -136,7 +137,7 @@ final class LanceGround {
         // A target already struck still occludes bodies behind it. Never zero vanilla hurt timers.
         if (!touched.add(first.getId())) return new Strike(Result.MISS, point);
         float before = first.getHealth() + first.getAbsorptionAmount();
-        boolean dealt = first.hurt(level.damageSources().playerAttack(owner), damage);
+        boolean dealt = SpellDamage.hit(level, first, level.damageSources().playerAttack(owner), damage);
         boolean hit = dealt && first.getHealth() + first.getAbsorptionAmount() < before;
         return new Strike(hit ? Result.HIT : Result.STOP, point);
     }
@@ -173,7 +174,7 @@ final class LanceGround {
             double fringe=Math.clamp((offset-core)/Math.max(.01,bank-core),0,1);
             float amount=offset<=core ? damage : (float)(damage*(.08+.42*(1-fringe)*(1-fringe)));
             pierced.add(e.getId());
-            e.hurt(level.damageSources().indirectMagic(owner,owner),amount);
+            SpellDamage.magic(level, e, owner, amount);
         }
         return true;
     }
@@ -207,7 +208,7 @@ final class LanceGround {
             if (clip(axis, body) != null || clip(body.add(0, cap-y, 0), body) != null) continue;
             float strength=spent==13 ? damage : (float)(damage*Math.max(0,1-distance/(radius*radius)
                     -Math.pow(Math.max(0,center.y)/ceiling,2)));
-            if (strength>0) e.hurt(level.damageSources().indirectMagic(owner, owner),strength);
+            if (strength>0) SpellDamage.magic(level, e, owner, strength);
         }
         return true;
     }

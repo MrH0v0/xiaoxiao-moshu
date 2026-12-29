@@ -1,6 +1,7 @@
 package dev.cleavetime.avenger;
 
 import dev.cleavetime.CleaveTime;
+import dev.cleavetime.combat.SpellDamage;
 import dev.cleavetime.avenger.EmberSignal.Line;
 import dev.cleavetime.ward.RhoAias;
 import java.util.*;
@@ -98,7 +99,7 @@ public record EmberStrike(List<Line> lines, UUID victim, long impact) {
     }
     static void hit(ServerPlayer p,LivingEntity e,float damage,List<Vec3> contacts,int shown) {
         ServerLevel level=p.serverLevel();
-        boolean landed=e.hurt(level.damageSources().indirectMagic(p,p),damage);
+        boolean landed=SpellDamage.magic(level, e, p, damage);
         if (landed && contacts.size()<shown) contacts.add(e.getBoundingBox().getCenter());
         if (landed && e.isAlive()) {
             var armor=e.getAttribute(Attributes.ARMOR);

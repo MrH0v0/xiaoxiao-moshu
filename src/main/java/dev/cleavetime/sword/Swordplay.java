@@ -1,6 +1,7 @@
 package dev.cleavetime.sword;
 
 import dev.cleavetime.CleaveTime;
+import dev.cleavetime.combat.SpellDamage;
 import dev.cleavetime.net.SpellNet;
 import dev.cleavetime.sword.SwordCut.Move;
 import java.util.ArrayList;
@@ -208,7 +209,7 @@ public final class Swordplay {
                 if(a.splash<=0)break;
                 float sweep=(float)(p.getAttributeValue(Attributes.SWEEPING_DAMAGE_RATIO)
                         *p.getAttributeValue(Attributes.ATTACK_DAMAGE));
-                landed=target.hurt(level.damageSources().playerAttack(p),a.splash+sweep);
+                landed=SpellDamage.hit(level,target,level.damageSources().playerAttack(p),a.splash+sweep);
             }
             if(!landed)continue;
             if(a.push>0)target.knockback(a.push,-forward.x,-forward.z);

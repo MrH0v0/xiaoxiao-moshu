@@ -445,6 +445,47 @@ public final class EaRiftTests {
         test.succeed();
     }
 
+    @GameTest(template = "arena", batch = "cleavetime_ea_retry")
+    public static void rejectedContactCanLandOnceWhileTheBeamStillOverlaps(GameTestHelper test) {
+        var level = test.getLevel();
+        var rule = level.getGameRules().getRule(TerrainDestruction.RULE);
+        boolean previous = rule.get();
+        var caster = test.makeMockServerPlayerInLevel();
+        var origin = Vec3.atCenterOf(fixtureBase(test));
+        caster.setGameMode(GameType.SURVIVAL);
+        caster.setPos(origin.add(-.08, -1.62, 0));
+        var waking = target(test, EntityType.SKELETON, origin.add(.6, -.5, 0));
+        var escaped = target(test, EntityType.SKELETON, origin.add(2, -.5, 0));
+        var immune = target(test, EntityType.SKELETON, origin.add(3, -.5, 0));
+        try {
+            rule.set(false, level.getServer());
+            waking.setInvulnerable(true);
+            escaped.setInvulnerable(true);
+            immune.setInvulnerable(true);
+            EaRift.launch(caster, origin, new Vec3(1, 0, 0));
+            EaRift.tick(level);
+            test.assertTrue(waking.getHealth() == 100 && escaped.getHealth() == 100 && immune.getHealth() == 100,
+                    "A rejected contact hurt an invulnerable target");
+            waking.setInvulnerable(false);
+            escaped.setInvulnerable(false);
+            escaped.setPos(origin.add(2, -.5, 6));
+            EaRift.tick(level);
+            test.assertTrue(waking.getHealth() == 100, "A rejected hit was spammed on the next tick");
+            for (int i = 2; i < EaRift.BEAM_END; i++) {
+                waking.invulnerableTime = 0; // Repeated hits must not be hidden by vanilla cooldown.
+                EaRift.tick(level);
+                if (i == 15) test.assertTrue(waking.getHealth() == 52, "The live beam lost a newly vulnerable target");
+            }
+            test.assertTrue(waking.getHealth() == 52 && escaped.getHealth() == 100 && immune.getHealth() == 100,
+                    "Repeated hit, stale contact, or immunity bypass");
+        } finally {
+            EaRift.unload(level);
+            rule.set(previous, level.getServer());
+            waking.discard(); escaped.discard(); immune.discard(); caster.discard();
+        }
+        test.succeed();
+    }
+
     @GameTest(template = "arena", batch = "cleavetime_ea_plate_volume")
     public static void fullPlateHasMorgansExcavatedVolumeOnFlatSolidGround(GameTestHelper test) {
         // Compare flat, homogeneous, fully loaded ground, landfall at a block

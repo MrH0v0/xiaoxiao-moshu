@@ -1,5 +1,6 @@
 package dev.cleavetime.time;
 
+import dev.cleavetime.combat.SpellDamage;
 import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -271,7 +272,7 @@ public final class HourSpells {
             hit.forEach(e->hits.merge(e,1,Integer::sum));
         }
         hits.forEach((e,n)->{
-            e.hurt(p.damageSources().magic(),n*damage);
+            SpellDamage.hit(p.serverLevel(),e,p.damageSources().magic(),n*damage);
             Vec3 d=e.position().subtract(strokes.getFirst().eye).normalize();
             e.push(d.x*.65,.25,d.z*.65); e.hurtMarked=true;
         });

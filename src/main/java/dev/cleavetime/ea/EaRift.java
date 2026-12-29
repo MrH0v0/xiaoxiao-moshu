@@ -1,14 +1,12 @@
 package dev.cleavetime.ea;
 
+import dev.cleavetime.combat.BeamHits;
 import dev.cleavetime.world.TerrainDestruction;
 import dev.cleavetime.sword.SwordForm;
 import dev.cleavetime.world.LoadedBlockView;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
@@ -46,7 +44,9 @@ public final class EaRift {
     private boolean groundPressureSpent;
     private EaSignal.Lift support;
     private final EaScar scar;
-    private final Set<UUID> hit = new HashSet<>();
+    // Both the advancing front and sustained beam can overlap a mob on the same tick.
+    // An accepted hit owns the rest of this cast, including the ground shock.
+    private final BeamHits hits = new BeamHits();
     private int age;
 
     private EaRift(ServerPlayer caster, Vec3 origin, Vec3 direction, int windup, float power, float reach) {
@@ -227,9 +227,8 @@ public final class EaRift {
             double first = Math.max(from, axial - halfLength);
             double last = Math.min(to, axial + halfLength);
             if (first > last || !intersects(box, origin, direction, first, last)) continue;
-            hit.add(entity.getUUID());
             Vec3 velocity = entity.getDeltaMovement();
-            if (entity.hurt(level.damageSources().indirectMagic(caster, caster), damage(power))) {
+            if (damageTarget(level, entity, damage(power), false)) {
                 Vec3 onAxis = origin.add(direction.scale(axial));
                 Vec3 flank = center.subtract(onAxis);
                 var entry = box.clip(origin, origin.add(direction.scale(range(power))));
@@ -264,8 +263,7 @@ public final class EaRift {
             double force=1-(dx*dx+dz*dz)/(radius*radius)-y*y;
             if (force<=0 || view.clip(new ClipContext(source,box.getCenter(),ClipContext.Block.COLLIDER,
                     ClipContext.Fluid.NONE,caster)).getType()!=net.minecraft.world.phys.HitResult.Type.MISS) continue;
-            hit.add(entity.getUUID());
-            if (entity.hurt(level.damageSources().explosion(null,caster),(float)(damage(power)*force))) {
+            if (damageTarget(level, entity, (float)(damage(power)*force), true)) {
                 Vec3 kick=box.getCenter().subtract(center).normalize().scale(force*Math.sqrt(power)*SwordForm.MORGAN.blastRadius/7.);
                 entity.push(kick.x,Math.max(.45*force*Math.sqrt(power),kick.y),kick.z);
                 entity.hurtMarked=true;
@@ -273,10 +271,16 @@ public final class EaRift {
         }
     }
 
+    private boolean damageTarget(ServerLevel level, LivingEntity entity, float amount, boolean explosion) {
+        var source = explosion ? level.damageSources().explosion(null, caster)
+                : level.damageSources().indirectMagic(caster, caster);
+        return hits.strike(level, entity, source, amount, age);
+    }
+
     private boolean enemy(LivingEntity entity) {
         return entity != caster && entity.isAlive() && !entity.isSpectator() && !entity.isAlliedTo(caster)
                 && !(entity instanceof Player player && (player.isCreative() || !caster.canHarmPlayer(player)))
-                && !(entity instanceof ArmorStand) && !hit.contains(entity.getUUID());
+                && !(entity instanceof ArmorStand) && hits.ready(entity, age);
     }
 
     private boolean intersects(AABB box, Vec3 origin, Vec3 direction, double first, double last) {

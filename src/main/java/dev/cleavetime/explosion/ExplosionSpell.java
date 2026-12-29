@@ -1,6 +1,7 @@
 package dev.cleavetime.explosion;
 
 import dev.cleavetime.CleaveTime;
+import dev.cleavetime.combat.SpellDamage;
 import dev.cleavetime.cleave.TerrainCut;
 import dev.cleavetime.explosion.ExplosionCast.Stage;
 import dev.cleavetime.world.LoadedBlockView;
@@ -160,7 +161,7 @@ public final class ExplosionSpell {
             double power = 1 - distance/REACH;
             if (power <= 0) continue;
             hit.add(entity.getUUID());
-            entity.hurt(level.damageSources().explosion(null,caster), (float)(5 + 35*power));
+            SpellDamage.hit(level,entity,level.damageSources().explosion(null,caster), (float)(5 + 35*power));
             Vec3 kick = d.normalize().scale(1.4*power);
             entity.push(kick.x, Math.max(.15, kick.y) + .5*power, kick.z);
         }

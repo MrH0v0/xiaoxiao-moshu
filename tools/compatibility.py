@@ -1,5 +1,6 @@
 """Run local version checks on one or both loaders. Never tag or publish."""
 import argparse
+from io import BytesIO
 import json
 import os
 from pathlib import Path
@@ -95,6 +96,21 @@ def verify_jar(mc, loader, log, *, commit=None):
             raise ValueError(f"Incorrect mixins for {mc}: {configs}")
         if (legacy in z.namelist()) != (mc == "1.21"):
             raise ValueError("1.21 cooldown mixin resources do not match target")
+        shield = "cleavetime.twilightforest.mixins.json"
+        if (shield in configs) != (mc == "1.21.1") or (shield in z.namelist()) != (mc == "1.21.1"):
+            raise ValueError("Twilight Forest mixin registration does not match target")
+        if any("cataclysm" in name for name in [*configs, *z.namelist()]):
+            raise ValueError("Unexpected boss-specific damage adapter")
+        z.getinfo("dev/cleavetime/combat/CapGuard.class")
+        z.getinfo("dev/cleavetime/combat/NeoEventGuard.class")
+        entries = json.loads(z.read("META-INF/jarjar/metadata.json"))["jars"]
+        [caps] = [entry for entry in entries if entry["identifier"]["artifact"] == "cleavetime-caps"]
+        with ZipFile(BytesIO(z.read(caps["path"]))) as service:
+            api = "transformation.ClassProcessorProvider" if int(minor) >= 9 else "coremod.ICoreMod"
+            provider = service.read("META-INF/services/net.neoforged.neoforgespi." + api).decode().strip()
+            service.getinfo(provider.replace(".", "/") + ".class")
+            for name in ("EventCaps", "WindowCaps", "CapTargets"):
+                service.getinfo("dev/cleavetime/caps/" + name + ".class")
         verify_treasures(z, int(minor))
         if int(minor) >= 5:
             z.getinfo("dev/cleavetime/check/RegisteredGameTests.class")

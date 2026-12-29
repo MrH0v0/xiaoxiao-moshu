@@ -35,6 +35,31 @@ def targetSources = file("src/mc${minecraft}")
 sourceSets.main.java.srcDir(new File(targetSources, 'java'))
 sourceSets.main.resources.srcDir(new File(targetSources, 'resources'))
 
+// The loader service runs before the game layer. Only the guard belongs on the game classpath.
+sourceSets.main.java.srcDir('src/caps/runtime/java')
+def capsLoader = component >= 9 ? 'modern' : 'legacy'
+def capSources = sourceSets.create('caps') {
+    java.setSrcDirs(['src/caps/shared/java', 'src/caps/neo/java', "src/caps/${capsLoader}/java"])
+    resources.setSrcDirs(["src/caps/${capsLoader}/resources"])
+    compileClasspath = sourceSets.main.compileClasspath
+}
+def capsJar = tasks.register('capsJar', Jar) {
+    from capSources.output
+    archiveFileName = 'cleavetime-caps-1.0.jar'
+    destinationDirectory = layout.buildDirectory.dir('caps')
+    manifest.attributes('FMLModType': 'LIBRARY', 'Automatic-Module-Name': 'dev.cleavetime.caps')
+}
+tasks.named('jar') {
+    into('META-INF/jarjar') {
+        from capsJar
+        from file('src/caps/metadata.json')
+    }
+}
+if (minecraft == '1.21.1') {
+    sourceSets.main.java.exclude('dev/cleavetime/compat/cataclysm/**')
+    sourceSets.main.resources.exclude('cleavetime.cataclysm.mixins.json')
+}
+
 // Keep the descriptor usable by IDE launches and standalone resource tests.
 def descriptor = file('src/main/resources/META-INF/neoforge.mods.toml')
 def versions = (descriptor.getText('UTF-8') =~ /(?m)^version="([0-9]+\.[0-9]+\.[0-9]+(?:-dev)?)"\s*$/)
@@ -53,6 +78,10 @@ def replacements = [
 ]
 if (minecraft == '1.21') {
     replacements['config="cleavetime.mixins.json"'] = 'config="cleavetime.mixins.json"\n\n[[mixins]]\nconfig="cleavetime.1.21.mixins.json"'
+} else if (minecraft == '1.21.1') {
+    replacements['config="cleavetime.mixins.json"'] = ['cleavetime', 'cleavetime.twilightforest'].collect {
+        'config="' + it + '.mixins.json"'
+    }.join('\n\n[[mixins]]\n')
 }
 def lines = descriptor.readLines('UTF-8')*.trim()
 replacements.keySet().each { key ->

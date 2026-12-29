@@ -1,6 +1,7 @@
 package dev.cleavetime.vault;
 
 import dev.cleavetime.CleaveTime;
+import dev.cleavetime.combat.SpellDamage;
 import dev.cleavetime.vault.VaultPattern.Frame;
 import dev.cleavetime.vault.VaultPattern.Shot;
 import dev.cleavetime.vault.VaultSignal.Contacts;
@@ -14,7 +15,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -267,9 +267,9 @@ public final class VaultCast {
     }
 
     /** Keep kill credit and the original indirect magic type, never the caster's later weapon. */
-    public static final class ProjectedHit extends DamageSource {
+    public static final class ProjectedHit extends SpellDamage {
         public ProjectedHit(ServerPlayer owner) {
-            super(owner.damageSources().indirectMagic(owner,owner).typeHolder(),owner,owner);
+            super(owner.damageSources().indirectMagic(owner,owner));
         }
         @Override public ItemStack getWeaponItem() { return null; }
     }
@@ -356,7 +356,7 @@ public final class VaultCast {
             Vec3 shield = RhoAias.interceptProjection(level, start, hit.point, damage);
             if (shield != null) return new Hit(shot.slot(), shield, shot.axis().reverse(), Surface.SHIELD);
             if (hit.body != null) {
-                if (hit.body.hurt(new ProjectedHit(owner), damage)) {
+                if (SpellDamage.hit(level, hit.body, new ProjectedHit(owner), damage)) {
                     hit.body.push(shot.axis().x*.30, .082, shot.axis().z*.30);
                     var weapon=wave.feature(shot.slot());
                     if (weapon!=null) VaultTraits.gate(weapon,owner,hit.body,shot.axis());

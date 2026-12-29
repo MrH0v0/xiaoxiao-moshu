@@ -22,11 +22,14 @@ def prepare(mc):
     target = TARGETS["targets"][mc]
     minor = 0 if mc == "1.21" else int(mc.split(".")[-1])
     sources, resources = port.prepare(minor)
+    for key, data in port.tree(port.ROOT / "src/caps/shared/java" / port.PACKAGE).items():
+        sources[key] = data.decode("utf8").replace("\r\n", "\n")
     handlers = audit.bindings(sources)
     meta = tomllib.loads(resources.pop("META-INF/neoforge.mods.toml").decode())["mods"][0]
     # Fabric supplies the appropriate resource and data pack versions per side.
     resources.pop("pack.mcmeta", None)
     mixins = json.loads(resources.pop("cleavetime.mixins.json"))
+    mixins["plugin"] = "dev.cleavetime.caps.CapPlugin"
     for part in PARTS:
         folder = port.ROOT / "src/fabric" / ("main" if part == "common" else part)
         for key, body in port.tree(folder / "java" / port.PACKAGE).items():

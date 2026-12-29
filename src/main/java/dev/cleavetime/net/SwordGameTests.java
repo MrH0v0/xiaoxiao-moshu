@@ -112,6 +112,58 @@ public final class SwordGameTests {
     }
 
     @GameTest(template="arena",batch="cleavetime_swords")
+    public static void rejectedSwordHitsNeedAnotherLiveContact(GameTestHelper test) {
+        for (var form : SwordForm.values()) try (var a = new Arena(test,new BlockPos(2,125,2),true)) {
+            var direct=a.pig(5.5,0);
+            var stayed=a.pig(5.5,1.5);
+            var escaped=a.pig(5.5,-1.5);
+            var immune=a.pig(5.5,14,0);
+            var normal=a.pig(1,0);
+            for (var e:a.targets) {
+                e.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+                e.setHealth(1000);
+                e.setInvulnerable(e!=normal);
+            }
+            var flight=new SwordBeam.Flight(SwordBeam.prepare(a.player,form));
+            for(int i=0;i<30 && flight.travelling();i++) flight.advance(a.player);
+            test.assertTrue(!flight.travelling() && direct.getHealth()==1000 && stayed.getHealth()==1000
+                    && escaped.getHealth()==1000 && normal.getHealth()==1000-form.damage,"Wrong first contact "+form);
+            direct.setInvulnerable(false);
+            stayed.setInvulnerable(false);
+            escaped.setInvulnerable(false);
+            escaped.setPos(a.feet.add(5.5,0,32));
+            int hits=0;
+            for(int tick=0;tick<180;tick++) {
+                float before=direct.getHealth();
+                for (var e:a.targets) e.invulnerableTime=0;
+                boolean done=flight.advance(a.player);
+                if (direct.getHealth()<before) hits++;
+                if(done)break;
+            }
+            test.assertTrue(hits==1 && stayed.getHealth()<1000 && stayed.getHealth()>=1000-form.damage
+                    && escaped.getHealth()==1000 && immune.getHealth()==1000 && normal.getHealth()==1000-form.damage,
+                    "Lost live contact, repeated damage or hit outside beam "+form+" hits="+hits+" stayed="+stayed.getHealth());
+        }
+        test.succeed();
+    }
+
+    @GameTest(template="arena",batch="cleavetime_swords")
+    public static void swordDamageIgnoresOnlyThePreviousHurtCooldown(GameTestHelper test) {
+        for (var form: SwordForm.values()) try(var a=new Arena(test,116)) {
+            var l=test.getLevel();
+            var mob=a.pig(5,0);
+            mob.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+            mob.setHealth(1000);
+            test.assertTrue(mob.hurt(l.damageSources().magic(),300)
+                    && !mob.hurt(l.damageSources().magic(),5),"Vanilla control did not establish cooldown");
+            SwordBeam.cast(a.player,form);
+            test.assertTrue(mob.getHealth()==700-form.damage && !mob.hurt(l.damageSources().magic(),5),
+                    "Sword lost damage or changed unrelated cooldown "+form+" hp="+mob.getHealth());
+        }
+        test.succeed();
+    }
+
+    @GameTest(template="arena",batch="cleavetime_swords")
     public static void verticalJetReachesElevatedAndLateTargetsOnce(GameTestHelper test) {
         for(var form:SwordForm.values())try(var a=new Arena(test,235)){
             a.pig(10,0);
@@ -734,7 +786,9 @@ public final class SwordGameTests {
             for (int extra : new int[]{20, 220}) {
                 try (var a = new Arena(test, 180)) {
                     var level = a.player.serverLevel();
-                    var victim = a.pig(5, dark ? 4 : 2.6);
+                    // Keep this power measurement above the independent charge waves. Their
+                    // damage can no longer be subtracted from the discharge by vanilla cooldown.
+                    var victim = a.pig(5, .65, dark ? 4 : 2.6);
                     victim.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
                     victim.setHealth(1000);
                     BlockPos impact = BlockPos.containing(a.player.getEyePosition()).east(10);
@@ -754,6 +808,7 @@ public final class SwordGameTests {
                         test.assertTrue(held == form.chargeTicks + Math.min(187,extra),
                                 "Long charge wrapped or failed to cap: " + held);
                         var beam = SwordBeam.prepare(a.player,form,held);
+                        test.assertTrue(victim.getHealth()==1000,"Charge reached the elevated discharge fixture");
                         SwordBeam.CODEC.encode(wire,beam);
                         test.assertTrue(beam.equals(SwordBeam.CODEC.decode(wire)), "Release lost its power on the wire");
                         a.act(Action.SWORD_RELEASE);

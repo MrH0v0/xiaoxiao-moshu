@@ -1,6 +1,8 @@
 package dev.cleavetime.sword;
 
 import dev.cleavetime.CleaveTime;
+import dev.cleavetime.combat.BeamHits;
+import dev.cleavetime.combat.SpellDamage;
 import dev.cleavetime.world.LoadedBlockView;
 import dev.cleavetime.world.TerrainDestruction;
 import java.util.HashSet;
@@ -18,7 +20,6 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
@@ -32,9 +33,9 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
         implements CustomPacketPayload {
     public static final Type<SwordBeam> TYPE = new Type<>(CleaveTime.id("sword_beam"));
     /** Preserve vanilla indirect magic and attribution, identifying only our hits for the 21.0 fix. */
-    public static final class SwordMagic extends DamageSource {
+    public static final class SwordMagic extends SpellDamage {
         private SwordMagic(ServerPlayer caster) {
-            super(caster.damageSources().indirectMagic(caster,caster).typeHolder(),caster,caster);
+            super(caster.damageSources().indirectMagic(caster,caster));
         }
     }
     public static final StreamCodec<FriendlyByteBuf, SwordBeam> CODEC = StreamCodec.of((buf, beam) -> {
@@ -98,12 +99,11 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
         SwordBeam beam = prepare(caster, form);
         var target = beam.firstTarget(caster,0,beam.end,null);
         var impact = target == null ? beam : beam.atTarget(caster,target,null);
-        var direct = new HashSet<Integer>();
+        var direct = new BeamHits();
         if (target != null) {
-            direct.add(target.entity.getId());
-            target.entity.hurt(new SwordMagic(caster),beam.damage());
+            direct.strike(caster.serverLevel(),target.entity,new SwordMagic(caster),beam.damage(),0);
         }
-        beam.sweep(caster,0,beam.origin.distanceTo(impact.end),new HashSet<>(),direct,null);
+        beam.sweep(caster,0,beam.origin.distanceTo(impact.end),new HashSet<>(),direct,0,null);
         return impact;
     }
 
@@ -176,7 +176,7 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
                     float amount=(float)((form==SwordForm.MORGAN?3.4:2.2)*gain*
                             (1+.18*(Math.sqrt(form.power(form.pulseBirth(wave.n)))-1)));
                     Vec3 velocity=e.getDeltaMovement();
-                    if(e.hurt(new SwordMagic(caster),amount)){
+                    if(SpellDamage.hit(level,e,new SwordMagic(caster),amount)){
                         // Replace vanilla's full melee recoil with a single, small outward impulse.
                         double push=gain*(1+.28*form.overdrive(form.pulseBirth(wave.n)))*(1-e.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE));
                         Vec3 away=new Vec3(delta.x,0,delta.z).normalize();
@@ -191,7 +191,7 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
     /** Separate the passing fringe from the single direct or terminal hit. */
     public static final class Flight {
         private final SwordBeam beam;
-        private final Set<Integer> touched = new HashSet<>();
+        private final BeamHits touched = new BeamHits();
         // A preceding slice of this very cast may already have torn away a sheltering wall.
         private Cover tornCover = new Cover();
         private int age;
@@ -240,8 +240,7 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
             var target = beam.firstTarget(caster,previous,stop.point,tornCover);
             if (target != null) {
                 landing = beam.atTarget(caster,target,tornCover);
-                touched.add(target.entity.getId());
-                target.entity.hurt(new SwordMagic(caster),beam.damage());
+                touched.strike(caster.serverLevel(),target.entity,new SwordMagic(caster),beam.damage(),age);
             } else if (shortened || front >= distance - 1e-6) {
                 landing = beam;
                 if (shortened) {
@@ -252,7 +251,7 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
                 SwordSignal.broadcast(caster,predict(caster,front),true);
             }
             double until = landing == null ? front : beam.origin.distanceTo(landing.end);
-            beam.sweep(caster,previous,until,grazed,touched,tornCover);
+            beam.sweep(caster,previous,until,grazed,touched,age,tornCover);
             SwordTerrain.open(caster,beam,previous,until,tornCover);
             if (landing == null) return false;
             if (!landing.equals(prediction == null ? beam : prediction)) SwordSignal.broadcast(caster,landing,true);
@@ -269,21 +268,21 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
             if (landing.landfall == null) return pressure==null || !caster.isAlive();
             if (age < burstTick) return false;
             if (age == burstTick) {
-                landing.strikeBlast(caster,touched,tornCover);
-                landing.column(caster,touched,0,tornCover);
+                landing.strikeBlast(caster,touched,age,tornCover);
+                landing.column(caster,touched,age,0,tornCover);
                 tornCover = null;
                 if (TerrainDestruction.allowed(caster.serverLevel())) crater = new SwordTerrain.Crater(caster,landing);
             }
             int elapsed=age-burstTick;
             int life=beam.form==SwordForm.MORGAN ? 65 : 80;
-            if(elapsed>0 && elapsed<=life && elapsed%3==0)landing.column(caster,touched,elapsed,null);
+            if(elapsed>0 && elapsed<=life && elapsed%3==0)landing.column(caster,touched,age,elapsed,null);
             if(crater!=null && crater.advance(caster))crater=null;
             return elapsed>=life && crater==null;
         }
     }
 
     /** The widened beam can hit at full power without pulling the endpoint off aim. */
-    private void sweep(ServerPlayer caster,double from,double to,Set<Integer> grazed,Set<Integer> direct,@Nullable Cover cover) {
+    private void sweep(ServerPlayer caster,double from,double to,Set<Integer> grazed,BeamHits direct,int age,@Nullable Cover cover) {
         if(to<=from)return;
         var level=caster.serverLevel();
         var view=new LoadedBlockView(level);
@@ -292,7 +291,7 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
         double core=form.radius*power();
         double envelope=width*(.58+.42*Math.min(1,to/12));
         for(var e:level.getEntitiesOfClass(LivingEntity.class,sliceBounds(a,b,axis,envelope),
-                v->enemy(caster,v) && !direct.contains(v.getId()) && !grazed.contains(v.getId()))) {
+                v->enemy(caster,v) && direct.ready(v,age) && !grazed.contains(v.getId()))) {
             Vec3 edge=contact(a,axis,to-from,width,e.getBoundingBox());
             if(edge==null)continue;
             double d=edge.subtract(origin).dot(axis);
@@ -303,11 +302,10 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
             if(fringe>=1 || clip(view,CollisionContext.of(caster),point,edge,cover).point.distanceToSqr(edge)>1e-8
                     || clip(view,CollisionContext.of(caster),origin,edge,cover).point.distanceToSqr(edge)>1e-8)continue;
             if(offset<=core) {
-                direct.add(e.getId());
-                e.hurt(new SwordMagic(caster),damage());
+                direct.strike(level,e,new SwordMagic(caster),damage(),age);
             } else {
                 grazed.add(e.getId());
-                e.hurt(new SwordMagic(caster),(float)(damage()*(.08+.42*(1-fringe)*(1-fringe))));
+                SpellDamage.hit(level,e,new SwordMagic(caster),(float)(damage()*(.08+.42*(1-fringe)*(1-fringe))));
             }
         }
     }
@@ -319,7 +317,7 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
     }
 
     /** Snapshot cover before excavation, then catch airborne targets and late entrants as the jet rises. */
-    private void column(ServerPlayer caster,Set<Integer> touched,int elapsed,@Nullable Cover cover) {
+    private void column(ServerPlayer caster,BeamHits touched,int age,int elapsed,@Nullable Cover cover) {
         boolean dark=form==SwordForm.MORGAN;
         double scale=heightScale(), t=SwordForm.energyBeat(elapsed+form.burstDelay());
         double head=Math.clamp(dark?(t-10.18)/.046 : (t-.25)*8.4,0.,110.);
@@ -328,7 +326,8 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
         var view=new LoadedBlockView(level);
         var box=new AABB(landfall.add(-8*scale,-form.blastDepth*scale,-8*scale),
                 landfall.add(8*scale,(cover==null?head:110)*scale,8*scale));
-        for (var e:level.getEntitiesOfClass(LivingEntity.class,box,v->enemy(caster,v) && !touched.contains(v.getId()))) {
+        // Check shelter even during a retry delay, before the crater can remove it.
+        for (var e:level.getEntitiesOfClass(LivingEntity.class,box,v->enemy(caster,v) && (cover!=null || touched.ready(v,age)))) {
             Vec3 p=nearest(e.getBoundingBox(),landfall).subtract(landfall).scale(1/scale);
             double h=Math.max(0,p.y), local=t-h*(dark?.046:.105);
             double width=dark?4.95+.026*h:2.55+.019*h+.68*Math.min(1,h/57);
@@ -337,19 +336,18 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
             Vec3 dest=e.getBoundingBox().getCenter();
             if(clip(view,CollisionContext.of(caster),source,dest,cover).point.distanceToSqr(dest)>1e-8){
                 // Do not retroactively expose an enemy when the crater removes its shelter.
-                if(cover!=null)touched.add(e.getId());
+                if(cover!=null)touched.shelter(e);
                 continue;
             }
             if(h>head || local<(dark?10.18:.04))continue;
             double live=Math.clamp(((dark?38:32)-local)/12,0.,1.);
             float amount=(float)(damage()*(1-.84*r*r)*(1-.34*h/110)*live);
             if(amount<=0)continue;
-            touched.add(e.getId());
-            e.hurt(new SwordMagic(caster),amount);
+            touched.strike(level,e,new SwordMagic(caster),amount,age);
         }
     }
 
-    private void strikeBlast(ServerPlayer caster, Set<Integer> touched, @Nullable Cover tornCover) {
+    private void strikeBlast(ServerPlayer caster, BeamHits touched,int age,@Nullable Cover tornCover) {
         var level = caster.serverLevel();
         var view = new LoadedBlockView(level);
         var context = CollisionContext.of(caster);
@@ -358,7 +356,7 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
         double radius = blastRadius();
         var search = new AABB(landfall,landfall).inflate(radius);
         for (var entity : level.getEntitiesOfClass(LivingEntity.class,search,
-                e -> enemy(caster,e) && !touched.contains(e.getId()))) {
+                e -> enemy(caster,e) && touched.ready(e,age))) {
             var box = entity.getBoundingBox();
             Vec3 delta = nearest(box,landfall).subtract(landfall);
             double y = delta.y / blastHeight(delta.y);
@@ -366,8 +364,7 @@ public record SwordBeam(int casterId, SwordForm form, Vec3 origin, Vec3 end, @Nu
             if (falloff <= 0) continue;
             Vec3 centre = box.getCenter();
             if (clip(view,context,source,centre,tornCover).point.distanceToSqr(centre) > 1e-8) continue;
-            touched.add(entity.getId());
-            if (entity.hurt(level.damageSources().explosion(null,caster), (float)(damage() * falloff))) {
+            if (touched.strike(level,entity,level.damageSources().explosion(null,caster),(float)(damage() * falloff),age)) {
                 Vec3 kick = centre.subtract(landfall).normalize().scale(falloff * form.blastRadius * heightScale() / 7.);
                 entity.push(kick.x,Math.max(.45*falloff*heightScale(),kick.y),kick.z);
             }

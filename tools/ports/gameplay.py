@@ -103,17 +103,27 @@ def adapt(path: str, text: str, minor: int) -> str:
         text = text.replace("level.getPartEntities()", "level.dragonParts()")
     elif path == "sword/SwordExcavation.java":
         text = text.replace(".setUnsaved(true)", ".markUnsaved()")
-    elif path in ("sword/SwordBeam.java", "sword/Swordplay.java", "vault/VaultCast.java", "ea/EaRift.java", "explosion/ExplosionSpell.java",
-                  "avenger/EmberStrike.java", "rhongo/LanceGround.java"):
-        text = text.replace(".hurt(new SwordMagic(caster)", ".hurtServer(caster.serverLevel(), new SwordMagic(caster)")
-        text = text.replace(".hurt(level.damageSources()", ".hurtServer(level, level.damageSources()")
-        text = text.replace(".hurt(new ProjectedHit(owner)", ".hurtServer(level, new ProjectedHit(owner)")
-    elif path == "gaebolg/GaeBolg.java":
-        text = text.replace("target.hurt(source,", "target.hurtServer(level, source,")
+    elif path == "combat/SpellDamage.java":
+        text = text.replace("target.hurt(spell,", "target.hurtServer(level, spell,")
+    elif path == "combat/DamageCapTests.java":
+        text = text.replace("boolean hurt(DamageSource", "boolean hurtServer(ServerLevel level, DamageSource")
+        text = text.replace("super.hurt(source,", "super.hurtServer(level, source,")
+        text = text.replace(".hurt(magic,", ".hurtServer(level, magic,")
+        text = text.replace(".hurt(spell,", ".hurtServer(level, spell,")
+    elif path == "mixin/SpellPriorityMixin.java":
+        text = text.replace('method="hurt"', 'method="hurtServer"')
+        if minor >= 5:
+            text = text.replace('method="hurtServer",at=@At(value="INVOKE",\n            target="Lnet/neoforged/neoforge/common/CommonHooks;onDamageBlock',
+                                'method="applyItemBlocking",at=@At(value="INVOKE",\n            target="Lnet/neoforged/neoforge/common/CommonHooks;onDamageBlock')
+            text = text.replace("DamageContainer;Z)Lnet/neoforged", "DamageContainer;FZ)Lnet/neoforged")
+    elif path == "mixin/SpellMeleeMixin.java":
+        text = text.replace("world/entity/Entity;hurt(", "world/entity/Entity;hurtOrSimulate(")
+        if minor >= 11:
+            text = text.replace("damagesource/DamageSources;playerAttack(Lnet/minecraft/world/entity/player/Player;",
+                                "entity/player/Player;createAttackSource(Lnet/minecraft/world/item/ItemStack;")
     elif path == "ward/RhoAias.java":
         text = text.replace("arrow.spawnAtLocation(", "arrow.spawnAtLocation(level, ")
     elif path == "time/HourSpells.java":
-        text = text.replace(".hurt(p.damageSources()", ".hurtServer(p.serverLevel(), p.damageSources()")
         text = text.replace("if(v.horizontalDistanceSqr()<.00005) return pts;",
                             "if(v.horizontalDistanceSqr()<.00005) return pts;\n"
                             "            var rails = new net.minecraft.world.entity.vehicle.OldMinecartBehavior(cart);")
@@ -140,7 +150,7 @@ def adapt(path: str, text: str, minor: int) -> str:
                             "e.getExplosion().getBlockInteraction() == net.minecraft.world.level.Explosion.BlockInteraction.KEEP")
     elif path in ("mixin/VaultLootCountMixin.java", "mixin/VaultLootChanceMixin.java"):
         text = text.replace("context.getParamOrNull(", "context.getOptionalParameter(")
-    elif path == "mixin/VaultCombatMixin.java":
+    elif path in ("mixin/VaultCombatMixin.java", "mixin/SpellHitMixin.java"):
         text = text.replace('method="hurt"', 'method="hurtServer"')
         text = text.replace("DamageSource source,float", "ServerLevel level,DamageSource source,float")
     elif path == "mixin/FoldArrowMixin.java":

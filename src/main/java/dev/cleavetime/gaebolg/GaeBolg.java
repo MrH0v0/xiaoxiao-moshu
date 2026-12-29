@@ -1,6 +1,7 @@
 package dev.cleavetime.gaebolg;
 
 import dev.cleavetime.CleaveTime;
+import dev.cleavetime.combat.SpellDamage;
 import dev.cleavetime.ward.RhoAias;
 import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.core.registries.Registries;
@@ -157,11 +158,11 @@ public final class GaeBolg {
 
     // Lifetime is exactly one damage call. A neighbouring blast, reflected hit or
     // simultaneous ordinary death never inherits a pending "next totem" flag.
-    private static final class Pierce extends DamageSource {
+    private static final class Pierce extends SpellDamage {
         final int victim;
         boolean saved;
         Pierce(DamageSource source,LivingEntity target) {
-            super(source.typeHolder(),source.getDirectEntity(),source.getEntity());
+            super(source);
             victim=target.getId();
         }
     }
@@ -185,12 +186,12 @@ public final class GaeBolg {
     private static boolean strike(ServerLevel level,LivingEntity target,DamageSource source,float amount) {
         var shield=target.getUseItem();
         if (!shield.is(Items.SHIELD) || !target.isBlocking() || !shield.isDamageableItem()
-                || target.hasInfiniteMaterials()) return target.hurt(source,amount);
+                || target.hasInfiniteMaterials()) return SpellDamage.hit(level,target,source,amount);
         var hand=target.getUsedItemHand();
         int wear=shield.getDamageValue();
         var player=target instanceof ServerPlayer p?p:null;
         int uses=player==null?0:player.getStats().getValue(Stats.ITEM_USED,Items.SHIELD);
-        boolean hit=target.hurt(source,amount);
+        boolean hit=SpellDamage.hit(level,target,source,amount);
         if (hit || shield.isEmpty() || target.getItemInHand(hand)!=shield) return hit;
 
         if (shield.getDamageValue()==wear) {

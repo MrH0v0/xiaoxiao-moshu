@@ -1,5 +1,7 @@
 # 小小魔术的版本管理
 
+新增魔法或宝具时，请参阅[法术伤害系统与跨加载器接入示例](DAMAGE_CAPS.md)。
+
 ## 识别试玩包
 
 **空手施法是唯一开发主线 `main`。** `legacy/staff` 固定在 `c0f6468`，仅用于旧法杖版回退。两版的模组 ID 相同，客户端与服务端应安装同一快照。模组版本只在 [NeoForge 描述文件](../src/main/resources/META-INF/neoforge.mods.toml) 中维护。Minecraft、NeoForge、网络协议和符文母谱各自保留独立版本。

@@ -35,6 +35,11 @@ def verify_jar(jar, mc):
                 mod.getinfo(name.replace(".", "/") + ".class")
         for path in meta["mixins"]:
             config = json.loads(mod.read(path))
+            if path == "cleavetime.mixins.json":
+                if config.get("plugin") != "dev.cleavetime.caps.CapPlugin":
+                    raise ValueError("Missing Fabric damage cap integration")
+                for entry in ("combat/CapGuard", "caps/CapPlugin", "caps/WindowCaps", "caps/AmountCaps"):
+                    mod.getinfo("dev/cleavetime/" + entry + ".class")
             if not config["required"] or config["injectors"]["defaultRequire"] != 1:
                 raise ValueError("Required injections disabled")
             for side in ("mixins", "server", "client"):

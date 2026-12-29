@@ -1,0 +1,7 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "compatibilityLevel": "JAVA_21",
+  "package": "dev.cleavetime.compat.twilightforest.mixin",
+  "mixins": ["LichShieldMixin"]
+}
