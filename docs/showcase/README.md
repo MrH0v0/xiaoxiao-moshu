@@ -1,6 +1,6 @@
 # 小小魔术 · 法术图鉴
 
-**[按游戏版本下载 1.0.0 正式版（Fabric / NeoForge）](../../README.md#下载)** · [更新日志](../../CHANGELOG.md) · [安装与操作](../../README.md#安装) · [物品名与出处](../ITEM_NAMES.md)
+**[按游戏版本下载 1.0.2 正式版（Fabric / NeoForge）](../../README.md#下载)** · [更新日志](../../CHANGELOG.md) · [安装与操作](../../README.md#安装) · [物品名与出处](../ITEM_NAMES.md)
 
 **[下载 1.0 宣传片《拔锚篇》 · 1080p60 · 685 MB](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/rhongomyniad-1.0-1080p60.mp4)** · [轻量版 · 720p60 · 75 MB](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/rhongomyniad-1.0-720p60.mp4)
 

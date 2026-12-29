@@ -1,8 +1,8 @@
 # 小小魔术
 
-Minecraft Java **1.21 至 1.21.11** · NeoForge / Fabric · 生存与创造 · [正式版 1.0.0](src/main/resources/META-INF/neoforge.mods.toml)
+Minecraft Java **1.21 至 1.21.11** · NeoForge / Fabric · 生存与创造 · [正式版 1.0.2](src/main/resources/META-INF/neoforge.mods.toml)
 
-**[按版本下载 1.0.0 正式版](#下载)** · [GitHub 发布页](https://github.com/MrH0v0/xiaoxiao-moshu/releases/tag/v1.0.0) · [全部版本](https://github.com/MrH0v0/xiaoxiao-moshu/releases)
+**[按版本下载 1.0.2 正式版](#下载)** · [GitHub 发布页](https://github.com/MrH0v0/xiaoxiao-moshu/releases/tag/v1.0.2) · [全部版本](https://github.com/MrH0v0/xiaoxiao-moshu/releases)
 
 [更新日志](CHANGELOG.md) · [安装](#安装) · [创造物品栏](#创造物品栏) · [选法术](#选法术) · [刻刻帝](#刻刻帝) · [法术图鉴](docs/showcase/README.md) · [1.0 操作说明与后续兼容计划](concepts/1.0/README.md)
 
@@ -12,9 +12,15 @@ Minecraft Java **1.21 至 1.21.11** · NeoForge / Fabric · 生存与创造 · [
 
 片长 97.5 秒 · 音乐 Rentz — Alone
 
-## 1.0.0 正式版
+## 1.0.2 正式版
 
-空手按住 Tab 打开轮盘。新增闪耀于终焉之枪、刺穿死棘之枪、断链·岩窟王、花田与水中捞月，王之财宝扩充至 30 件。双圣剑支持近战连击和后撤，EA 蓄力时可以升空和悬停。[查看各招操作](concepts/1.0/README.md)。
+修复了 EA、圣剑和摩根贴脸释放时主击可能落空的问题。目标在光束中结束无敌后，仍有机会受到主击。每次释放对同一目标只结算一次主击。
+
+法术和宝具能穿透部分怪物的首次免伤、次数盾和伤害上限。常规减伤、主动格挡和明确的阶段无敌依然有效。特殊生命池等机制可能仍会限制伤害。[查看伤害规则与接入说明](docs/DAMAGE_CAPS.md)
+
+## 1.0 玩法
+
+空手按住 Tab 打开轮盘。可选择闪耀于终焉之枪、刺穿死棘之枪、断链·岩窟王、花田与水中捞月，王之财宝扩充至 30 件。双圣剑支持近战连击和后撤，EA 蓄力时可以升空和悬停。[查看各招操作](concepts/1.0/README.md)。
 
 客户端和服务端请使用相同的 Minecraft 版本、加载器和模组版本。升级前请备份世界，移走旧包。
 
@@ -37,20 +43,20 @@ Minecraft Java **1.21 至 1.21.11** · NeoForge / Fabric · 生存与创造 · [
 
 | Minecraft Java | Fabric 模组 | Fabric API（必装） | NeoForge 模组 | NeoForge 版本 |
 | --- | --- | --- | --- | --- |
-| **1.21.11** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/cleavetime-1.0.0-fabric-mc1.21.11.jar) | [0.141.7+1.21.11](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.141.7+1.21.11/fabric-api-0.141.7+1.21.11.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/cleavetime-1.0.0-mc1.21.11.jar) | `21.11.48` |
-| **1.21.10** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/cleavetime-1.0.0-fabric-mc1.21.10.jar) | [0.138.4+1.21.10](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.138.4+1.21.10/fabric-api-0.138.4+1.21.10.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/cleavetime-1.0.0-mc1.21.10.jar) | `21.10.64` |
-| **1.21.9** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/cleavetime-1.0.0-fabric-mc1.21.9.jar) | [0.134.1+1.21.9](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.134.1+1.21.9/fabric-api-0.134.1+1.21.9.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/cleavetime-1.0.0-mc1.21.9.jar) | `21.9.16-beta` |
-| **1.21.8** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/cleavetime-1.0.0-fabric-mc1.21.8.jar) | [0.136.1+1.21.8](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.136.1+1.21.8/fabric-api-0.136.1+1.21.8.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/cleavetime-1.0.0-mc1.21.8.jar) | `21.8.57` |
-| **1.21.7** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/cleavetime-1.0.0-fabric-mc1.21.7.jar) | [0.129.0+1.21.7](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.129.0+1.21.7/fabric-api-0.129.0+1.21.7.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/cleavetime-1.0.0-mc1.21.7.jar) | `21.7.25-beta` |
-| **1.21.6** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/cleavetime-1.0.0-fabric-mc1.21.6.jar) | [0.128.2+1.21.6](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.128.2+1.21.6/fabric-api-0.128.2+1.21.6.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/cleavetime-1.0.0-mc1.21.6.jar) | `21.6.20-beta` |
-| **1.21.5** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/cleavetime-1.0.0-fabric-mc1.21.5.jar) | [0.128.2+1.21.5](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.128.2+1.21.5/fabric-api-0.128.2+1.21.5.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/cleavetime-1.0.0-mc1.21.5.jar) | `21.5.101` |
-| **1.21.4** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/cleavetime-1.0.0-fabric-mc1.21.4.jar) | [0.119.4+1.21.4](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.119.4+1.21.4/fabric-api-0.119.4+1.21.4.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/cleavetime-1.0.0-mc1.21.4.jar) | `21.4.161` |
-| **1.21.3** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/cleavetime-1.0.0-fabric-mc1.21.3.jar) | [0.114.1+1.21.3](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.114.1+1.21.3/fabric-api-0.114.1+1.21.3.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/cleavetime-1.0.0-mc1.21.3.jar) | `21.3.100` |
-| **1.21.2** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/cleavetime-1.0.0-fabric-mc1.21.2.jar) | [0.106.1+1.21.2](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.106.1+1.21.2/fabric-api-0.106.1+1.21.2.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/cleavetime-1.0.0-mc1.21.2.jar) | `21.2.1-beta` |
-| **1.21.1** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/cleavetime-1.0.0-fabric-mc1.21.1.jar) | [0.116.19+1.21.1](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.116.19+1.21.1/fabric-api-0.116.19+1.21.1.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/cleavetime-1.0.0-mc1.21.1.jar) | `21.1.268` |
-| **1.21** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/cleavetime-1.0.0-fabric-mc1.21.jar) | [0.102.0+1.21](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.102.0+1.21/fabric-api-0.102.0+1.21.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/cleavetime-1.0.0-mc1.21.jar) | `21.0.167` |
+| **1.21.11** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.2/cleavetime-1.0.2-fabric-mc1.21.11.jar) | [0.141.7+1.21.11](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.141.7+1.21.11/fabric-api-0.141.7+1.21.11.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.2/cleavetime-1.0.2-mc1.21.11.jar) | `21.11.48` |
+| **1.21.10** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.2/cleavetime-1.0.2-fabric-mc1.21.10.jar) | [0.138.4+1.21.10](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.138.4+1.21.10/fabric-api-0.138.4+1.21.10.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.2/cleavetime-1.0.2-mc1.21.10.jar) | `21.10.64` |
+| **1.21.9** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.2/cleavetime-1.0.2-fabric-mc1.21.9.jar) | [0.134.1+1.21.9](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.134.1+1.21.9/fabric-api-0.134.1+1.21.9.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.2/cleavetime-1.0.2-mc1.21.9.jar) | `21.9.16-beta` |
+| **1.21.8** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.2/cleavetime-1.0.2-fabric-mc1.21.8.jar) | [0.136.1+1.21.8](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.136.1+1.21.8/fabric-api-0.136.1+1.21.8.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.2/cleavetime-1.0.2-mc1.21.8.jar) | `21.8.57` |
+| **1.21.7** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.2/cleavetime-1.0.2-fabric-mc1.21.7.jar) | [0.129.0+1.21.7](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.129.0+1.21.7/fabric-api-0.129.0+1.21.7.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.2/cleavetime-1.0.2-mc1.21.7.jar) | `21.7.25-beta` |
+| **1.21.6** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.2/cleavetime-1.0.2-fabric-mc1.21.6.jar) | [0.128.2+1.21.6](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.128.2+1.21.6/fabric-api-0.128.2+1.21.6.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.2/cleavetime-1.0.2-mc1.21.6.jar) | `21.6.20-beta` |
+| **1.21.5** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.2/cleavetime-1.0.2-fabric-mc1.21.5.jar) | [0.128.2+1.21.5](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.128.2+1.21.5/fabric-api-0.128.2+1.21.5.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.2/cleavetime-1.0.2-mc1.21.5.jar) | `21.5.101` |
+| **1.21.4** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.2/cleavetime-1.0.2-fabric-mc1.21.4.jar) | [0.119.4+1.21.4](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.119.4+1.21.4/fabric-api-0.119.4+1.21.4.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.2/cleavetime-1.0.2-mc1.21.4.jar) | `21.4.161` |
+| **1.21.3** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.2/cleavetime-1.0.2-fabric-mc1.21.3.jar) | [0.114.1+1.21.3](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.114.1+1.21.3/fabric-api-0.114.1+1.21.3.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.2/cleavetime-1.0.2-mc1.21.3.jar) | `21.3.100` |
+| **1.21.2** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.2/cleavetime-1.0.2-fabric-mc1.21.2.jar) | [0.106.1+1.21.2](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.106.1+1.21.2/fabric-api-0.106.1+1.21.2.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.2/cleavetime-1.0.2-mc1.21.2.jar) | `21.2.1-beta` |
+| **1.21.1** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.2/cleavetime-1.0.2-fabric-mc1.21.1.jar) | [0.116.19+1.21.1](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.116.19+1.21.1/fabric-api-0.116.19+1.21.1.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.2/cleavetime-1.0.2-mc1.21.1.jar) | `21.1.268` |
+| **1.21** | [Fabric JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.2/cleavetime-1.0.2-fabric-mc1.21.jar) | [0.102.0+1.21](https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.102.0+1.21/fabric-api-0.102.0+1.21.jar) | [NeoForge JAR](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.2/cleavetime-1.0.2-mc1.21.jar) | `21.0.167` |
 
-[24 个安装包的 SHA-256 校验值](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/SHA256SUMS.txt) · [构建与测试记录](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.0/record.json) · [构建与兼容说明](docs/VERSIONING.md#游戏版本兼容)
+[24 个安装包的 SHA-256 校验值](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.2/SHA256SUMS.txt) · [构建与测试记录](https://github.com/MrH0v0/xiaoxiao-moshu/releases/download/v1.0.2/record.json) · [构建与兼容说明](docs/VERSIONING.md#游戏版本兼容)
 
 ## 安装
 
