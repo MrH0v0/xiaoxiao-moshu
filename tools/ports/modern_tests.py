@@ -47,6 +47,9 @@ def adapt(path: str, text: str, minor: int) -> str:
     text = re.sub(r"^@(?:GameTestHolder|PrefixGameTestTemplate)\([^)]*\)\n", "", text, flags=re.M)
     text = re.sub(r"^    @(?:BeforeBatch|AfterBatch)\([^)]*\)\n", "", text, flags=re.M)
     text = re.sub(r"^    @GameTest\([^)]*\)\s+public static void ", "    public static void ", text, flags=re.M)
+    # In 1.21.5–1.21.8 GameTestHelper.fail has no String overload.
+    if minor < 9:
+        text = re.sub(r'\.fail\(("(?:[^"\\]|\\.)*")\)', r'.fail(net.minecraft.network.chat.Component.literal(\1))', text)
     if minor < 11:
         text = component_messages(text)
     return text

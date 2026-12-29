@@ -42,9 +42,10 @@ public final class GaeBolgGameTests {
         Duel(GameTestHelper t) { this(t,null); }
 
         // Vanilla mocks all share the same scoreboard name and can ignore entity invulnerability.
-        Duel(GameTestHelper t,String name) {
+        Duel(GameTestHelper t,String name) { this(t,name,3); }
+        Duel(GameTestHelper t,String name,int centerZ) {
             this.t=t;
-            origin=Vec3.atBottomCenterOf(t.absolutePos(new BlockPos(2,48,3)));
+            origin=Vec3.atBottomCenterOf(t.absolutePos(new BlockPos(2,48,centerZ)));
             p=name==null?player(0,0,-90):survival(t,origin,name,-90);
             victim=golem(3,0);
             var seal=MindDial.hit(222,83);
@@ -562,7 +563,8 @@ public final class GaeBolgGameTests {
     }
 
     private static void throwAtShields(GameTestHelper t,int hold) {
-        var d=new Duel(t);
+        // Keep both flanks inside the ticking arena so shields get all eight warm-up ticks.
+        var d=new Duel(t,null,6);
         d.victim.setPos(d.origin.add(7,0,0));
         var front=d.golem(6,4);
         var back=d.golem(6,-4);
